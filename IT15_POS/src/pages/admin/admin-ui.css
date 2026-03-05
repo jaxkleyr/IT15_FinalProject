@@ -1,0 +1,6166 @@
+/* ============================================================
+   SECTION: Core Admin UI Overview
+   PURPOSE: High-level admin framework, shared utilities, and base behavior.
+   DESIGN: Unified for all 5 users (Admin, Owner, Manager, Cashier, Accounting):
+   tables, buttons, cards, modals, animations, section headers, toolbars, charts.
+   ============================================================ */
+/* ========== Core admin UI (dashboard, cards, buttons, tables) ========== */
+
+/* Hide native browser clear button on all search/text inputs */
+input[type="search"]::-webkit-search-cancel-button,
+input[type="search"]::-webkit-search-decoration,
+input[type="text"]::-ms-clear,
+input[type="text"]::-ms-reveal {
+  display: none;
+  -webkit-appearance: none;
+}
+
+/* ============================================================
+   SECTION: Admin Module Shell & Global Animations
+   PURPOSE: Base admin module container styles and fade-in animation
+   ============================================================ */
+.admin-module {
+  padding: 0;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.admin-module--full {
+  max-width: 100%;
+}
+
+.admin-animate-fade-in {
+  animation: admin-fade-in 200ms ease-out;
+}
+
+@keyframes admin-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ============================================================
+   SECTION: Section Headers & Audit Toolbar
+   PURPOSE: Page section titles and audit toolbar layout foundations
+   ============================================================ */
+.admin-section-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+
+.admin-section-header h2 {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.95);
+  margin: 0 0 4px 0;
+  letter-spacing: -0.02em;
+}
+
+.admin-section-header p {
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.8);
+  margin: 0;
+}
+
+.admin-section-header .actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+/* Audit Logs toolbar: labels above, all inputs/buttons on one row – aligned */
+.admin-audit-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  width: 100%;
+}
+
+.admin-audit-actions--inside-table.admin-audit-actions {
+  align-items: center;
+  flex-wrap: nowrap;
+  min-height: 40px;
+  gap: 12px;
+}
+
+.admin-audit-actions--inside-table .admin-audit-search-wrap,
+.admin-audit-actions--inside-table .admin-audit-date-range--inline,
+.admin-audit-actions--inside-table .admin-audit-toolbar-right {
+  flex-shrink: 0;
+  align-self: center;
+  height: 40px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+}
+
+.admin-audit-actions--inside-table .admin-audit-date-range--inline .admin-audit-date-inputs {
+  height: 40px;
+}
+
+.admin-audit-search-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 260px;
+  min-width: 260px;
+  max-width: 260px;
+  padding: 0 14px;
+  height: 40px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
+  transition: border-color 0.2s ease;
+  box-sizing: border-box;
+}
+
+.admin-audit-search-wrap--toolbar {
+  height: 40px;
+  flex-shrink: 0;
+  align-self: center;
+}
+
+.admin-audit-search-wrap:focus-within {
+  border-color: rgba(167, 139, 250, 0.5);
+}
+
+.admin-audit-search-icon {
+  color: rgba(255, 255, 255, 0.5);
+  flex-shrink: 0;
+}
+
+.admin-audit-search {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.95);
+  font-size: 0.9rem;
+  outline: none;
+  padding-right: 4px;
+}
+
+.admin-audit-search-wrap:has(.admin-audit-search-clear) .admin-audit-search {
+  padding-right: 8px;
+}
+
+.admin-audit-search::placeholder {
+  color: rgba(255, 255, 255, 0.45);
+}
+
+.admin-audit-search-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.5);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+
+.admin-audit-search-clear:hover {
+  color: rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.admin-sort-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.admin-sort-label-above {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.65);
+  margin: 0;
+  display: block;
+  line-height: 1;
+}
+
+.admin-sort-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-sort-toggle button {
+  height: 40px;
+  padding: 0 14px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.admin-sort-toggle button:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.admin-sort-toggle button.active {
+  background: rgba(167, 139, 250, 0.25);
+  border-color: rgba(167, 139, 250, 0.45);
+  color: rgba(255, 255, 255, 0.95);
+}
+
+.admin-audit-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.admin-audit-toolbar-right .admin-audit-filter-dropdown-wrap {
+  flex-shrink: 0;
+}
+
+.admin-audit-toolbar-right .admin-btn-apply-filter--icon-only.admin-audit-filter-btn {
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  padding: 0;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.admin-audit-export-pdf {
+  height: 40px;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  background: #4A5568;
+  border: 1px solid rgba(71, 85, 105, 0.8);
+  color: rgba(255, 255, 255, 0.98);
+  border-radius: 10px;
+  padding: 0 18px;
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+  gap: 8px;
+}
+
+.admin-audit-export-pdf:hover {
+  background: #5a6578;
+  border-color: rgba(100, 116, 139, 0.9);
+}
+
+/* ============================================================
+   SECTION: Audit Export Modal
+   PURPOSE: Fullscreen overlay and modal used when exporting audit logs to PDF
+   ============================================================ */
+/* Export to PDF modal */
+.admin-export-pdf-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  padding: 24px;
+  box-sizing: border-box;
+}
+.admin-export-pdf-modal {
+  background: #1A1E2F;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 14px;
+  max-width: 90vw;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+}
+.admin-export-pdf-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  flex-shrink: 0;
+}
+.admin-export-pdf-modal-title {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.95);
+}
+.admin-export-pdf-modal-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.7);
+  cursor: pointer;
+}
+.admin-export-pdf-modal-close:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+.admin-export-pdf-modal-body {
+  flex: 1;
+  overflow: auto;
+  padding: 20px;
+  min-height: 200px;
+}
+.admin-export-pdf-modal-content {
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 10px;
+  padding: 20px;
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 14px;
+}
+.admin-export-pdf-modal-content.admin-print-preview table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.admin-export-pdf-modal-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+  padding: 16px 20px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  flex-shrink: 0;
+}
+
+/* ============================================================
+   SECTION: Audit Date Range & Filter Controls
+   PURPOSE: Date range picker, filter dropdowns, and inline toolbar alignment
+   ============================================================ */
+.admin-audit-date-range {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Inline: label + calendar + reset + filter on one row, 40px – aligns with search */
+.admin-audit-date-range--inline {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  box-sizing: border-box;
+}
+
+.admin-audit-date-range--inline .admin-audit-date-inputs {
+  flex: 0 0 auto;
+}
+
+.admin-audit-date-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.65);
+  margin: 0;
+  line-height: 1;
+}
+
+.admin-audit-date-label--inline {
+  flex-shrink: 0;
+  white-space: nowrap;
+  line-height: 40px;
+}
+
+.admin-audit-date-inputs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  box-sizing: border-box;
+}
+
+/* Filter beside reset: same row, 40px height */
+.admin-audit-date-inputs .admin-audit-filter-dropdown-wrap--inline {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  height: 40px;
+}
+
+.admin-audit-date-inputs .admin-audit-filter-dropdown-wrap--inline .admin-btn-apply-filter--icon-only.admin-audit-filter-btn {
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  padding: 0;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+/* Date range picker (two calendars, presets, DD/MM/YYYY) */
+.admin-drp-wrap {
+  position: relative;
+}
+
+.admin-drp-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.95);
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: border-color 0.2s ease;
+}
+
+.admin-drp-trigger:hover {
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+.admin-drp-trigger-text {
+  min-width: 140px;
+  text-align: left;
+}
+
+.admin-drp-trigger-icon {
+  color: rgba(255, 255, 255, 0.6);
+  flex-shrink: 0;
+}
+
+.admin-drp-dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  margin-top: 8px;
+  background: #1A1E2F;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  padding: 16px;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+  z-index: 1000;
+  min-width: 560px;
+}
+
+.admin-drp-header {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.9);
+  margin-bottom: 12px;
+}
+
+.admin-drp-body {
+  display: flex;
+  gap: 20px;
+}
+
+.admin-drp-presets {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 120px;
+}
+
+.admin-drp-preset {
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 0.9rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.admin-drp-preset:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.admin-drp-preset.active {
+  background: rgba(34, 197, 94, 0.35);
+  color: #fff;
+}
+
+.admin-drp-calendars {
+  display: flex;
+  gap: 20px;
+}
+
+.admin-drp-calendar {
+  min-width: 220px;
+}
+
+.admin-drp-calendar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.admin-drp-nav {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.9);
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+
+.admin-drp-nav:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.admin-drp-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  margin-bottom: 6px;
+  font-size: 0.75rem;
+  color: rgba(255, 255, 255, 0.5);
+  text-align: center;
+}
+
+.admin-drp-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+
+.admin-drp-cell {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.admin-drp-cell:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.admin-drp-cell--selected {
+  background: rgba(34, 197, 94, 0.8);
+  color: #fff;
+}
+
+.admin-drp-cell--range {
+  background: rgba(34, 197, 94, 0.25);
+}
+
+.admin-drp-cell--other {
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.admin-drp-cell--disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  background: transparent !important;
+}
+
+.admin-drp-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.admin-drp-footer-range {
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.admin-drp-footer-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.admin-drp-footer-actions .admin-btn-apply {
+  background: rgba(34, 197, 94, 0.9);
+  border-color: rgba(34, 197, 94, 0.9);
+  color: #fff;
+}
+
+.admin-drp-footer-actions .admin-btn-apply:hover {
+  background: rgba(34, 197, 94, 1);
+}
+
+.admin-audit-date-input {
+  padding: 8px 12px;
+  height: 40px;
+  box-sizing: border-box;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.95);
+  font-size: 0.9rem;
+  transition: border-color 0.2s ease;
+}
+
+.admin-audit-date-input:focus {
+  outline: none;
+  border-color: rgba(167, 139, 250, 0.5);
+}
+
+.admin-audit-date-to {
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 0.9rem;
+}
+
+.admin-audit-filter-dropdown-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+.admin-audit-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  height: 40px;
+  padding: 8px 12px;
+  box-sizing: border-box;
+}
+.admin-audit-filter-chevron {
+  opacity: 0.8;
+}
+.admin-audit-filter-dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  margin-top: 4px;
+  min-width: 160px;
+  padding: 6px;
+  background: #252a3d;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.admin-audit-filter-dropdown button {
+  padding: 8px 12px;
+  text-align: left;
+  font-size: 13px;
+  border: none;
+  border-radius: 6px;
+  background: rgba(167, 139, 250, 0.06);
+  color: rgba(224, 231, 255, 0.95);
+  cursor: pointer;
+}
+.admin-audit-filter-dropdown button:hover {
+  background: rgba(167, 139, 250, 0.18);
+  color: rgba(255, 255, 255, 1);
+}
+.admin-audit-filter-dropdown button.active {
+  background: rgba(167, 139, 250, 0.35);
+  color: #fff;
+}
+.admin-audit-filter-dropdown .admin-audit-filter-apply {
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  margin-top: 4px;
+  padding-top: 8px;
+}
+
+.admin-audit-actions--inside-table {
+  position: relative;
+  margin: -20px -20px 0 -20px;
+  padding: 16px 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  background: transparent;
+  border-radius: 0;
+}
+
+/* Pseudo-element fills toolbar background to match card border-radius perfectly */
+.admin-audit-actions--inside-table::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: -1px;
+  right: -1px;
+  bottom: 0;
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 13px 13px 0 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.admin-audit-card .admin-table-wrap {
+  margin: 0 -20px -20px -20px;
+}
+
+/* ============================================================
+   SECTION: Card Components
+   PURPOSE: Shared admin card container used across tables, stats, and detail views
+   ============================================================ */
+.admin-audit-card {
+  position: relative;
+}
+
+/* Card base - match admin background #1A1E2F */
+.admin-card {
+  background: #1A1E2F;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  padding: 20px;
+  backdrop-filter: blur(10px);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.admin-card--hover:hover {
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.admin-card--clickable {
+  cursor: pointer;
+}
+
+.admin-card--clickable:focus-visible {
+  outline: 2px solid rgba(167, 139, 250, 0.7);
+  outline-offset: 2px;
+}
+
+/* ============================================================
+   SECTION: Button Styles
+   PURPOSE: Core admin button look & contextual variants.
+   SEMANTIC MAP (same color + icon app-wide):
+   - Primary = purple (main CTA); Activate/Approve = green (CheckCircle2);
+   - Danger/Reject = red (XCircle); View = teal (FileSearch); Edit = blue (Pencil);
+   - Archive = yellow; Refresh = slate (RefreshCcw); Export = indigo (FileDown); Add = emerald (Plus).
+   ============================================================ */
+/* Buttons */
+.admin-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: 10px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  border: 1px solid transparent;
+}
+
+.admin-btn:focus-visible {
+  outline: 2px solid rgba(167, 139, 250, 0.6);
+  outline-offset: 2px;
+}
+
+.admin-btn-primary {
+  background: linear-gradient(
+    90deg,
+    rgba(139, 92, 246, 0.5),
+    rgba(167, 139, 250, 0.35)
+  );
+  border-color: rgba(255, 255, 255, 0.2);
+  color: rgba(255, 255, 255, 0.98);
+}
+
+.admin-btn-primary:hover {
+  background: linear-gradient(
+    90deg,
+    rgba(139, 92, 246, 0.6),
+    rgba(167, 139, 250, 0.45)
+  );
+}
+
+.admin-btn-secondary {
+  background: rgba(167, 139, 250, 0.12);
+  border-color: rgba(167, 139, 250, 0.35);
+  color: rgba(224, 231, 255, 0.95);
+}
+
+.admin-btn-secondary:hover {
+  background: rgba(167, 139, 250, 0.22);
+  border-color: rgba(167, 139, 250, 0.5);
+}
+
+.admin-btn-danger {
+  background: rgba(239, 68, 68, 0.25);
+  border-color: rgba(239, 68, 68, 0.4);
+  color: rgba(254, 226, 226, 0.95);
+}
+
+.admin-btn-danger:hover {
+  background: rgba(239, 68, 68, 0.35);
+}
+
+.admin-btn-danger-outline {
+  background: transparent;
+  border: 1.5px solid rgba(239, 68, 68, 0.6);
+  color: rgba(252, 165, 165, 0.95);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-btn-danger-outline:hover {
+  background: rgba(239, 68, 68, 0.15);
+  border-color: rgba(239, 68, 68, 0.8);
+  color: rgba(254, 202, 202, 1);
+}
+
+/* View = teal (info/read-only) — distinct from Edit (blue) and Archive (yellow) */
+.admin-btn-view,
+.admin-icon-btn.admin-btn-view {
+  color: rgba(20, 184, 166, 0.95);
+  border-color: rgba(20, 184, 166, 0.4);
+  background: rgba(20, 184, 166, 0.12);
+}
+.admin-btn-view:hover,
+.admin-icon-btn.admin-btn-view:hover {
+  background: rgba(20, 184, 166, 0.22);
+  color: rgba(45, 212, 191, 1);
+}
+
+/* Edit = blue (modify) */
+.admin-btn-edit,
+.admin-icon-btn.admin-btn-edit {
+  color: rgba(59, 130, 246, 0.95);
+  border-color: rgba(59, 130, 246, 0.4);
+  background: rgba(59, 130, 246, 0.12);
+}
+.admin-btn-edit:hover,
+.admin-icon-btn.admin-btn-edit:hover {
+  background: rgba(59, 130, 246, 0.25);
+  color: rgba(96, 165, 250, 1);
+}
+
+/* Archive = yellow (put away / deactivate) */
+.admin-btn-archive,
+.admin-icon-btn.admin-btn-archive {
+  color: rgba(234, 179, 8, 0.95);
+  border-color: rgba(234, 179, 8, 0.4);
+  background: rgba(234, 179, 8, 0.12);
+}
+.admin-btn-archive:hover,
+.admin-icon-btn.admin-btn-archive:hover {
+  background: rgba(234, 179, 8, 0.22);
+  color: rgba(250, 204, 21, 1);
+}
+
+.admin-btn-activate,
+.admin-icon-btn.admin-btn-activate {
+  color: rgba(34, 197, 94, 0.95);
+  border-color: rgba(34, 197, 94, 0.4);
+  background: rgba(34, 197, 94, 0.15);
+}
+.admin-btn-activate:hover,
+.admin-icon-btn.admin-btn-activate:hover {
+  background: rgba(34, 197, 94, 0.25);
+  color: rgba(34, 197, 94, 1);
+}
+
+.admin-btn--flex {
+  display: inline-flex;
+}
+
+/* ----- Semantic action buttons (distinct colors + use with same icon everywhere) ----- */
+/* Refresh = slate/blue-gray (reload data) */
+.admin-btn-refresh,
+.admin-icon-btn.admin-btn-refresh {
+  color: rgba(148, 163, 184, 0.95);
+  border-color: rgba(100, 116, 139, 0.45);
+  background: rgba(71, 85, 105, 0.2);
+}
+.admin-btn-refresh:hover,
+.admin-icon-btn.admin-btn-refresh:hover {
+  background: rgba(71, 85, 105, 0.35);
+  color: rgba(203, 213, 225, 1);
+  border-color: rgba(148, 163, 184, 0.6);
+}
+
+/* Export / Print PDF = dark blue-gray (#4A5568), white text — consistent across all users */
+.admin-btn-export,
+.admin-toolbar-export-pdf,
+.admin-icon-btn.admin-btn-export,
+.admin-btn-primary.admin-toolbar-export-pdf {
+  color: rgba(255, 255, 255, 0.98);
+  border-color: rgba(74, 85, 104, 0.7);
+  background: #4A5568;
+}
+.admin-btn-export:hover,
+.admin-toolbar-export-pdf:hover,
+.admin-icon-btn.admin-btn-export:hover,
+.admin-btn-primary.admin-toolbar-export-pdf:hover {
+  background: #3d4758;
+  color: #fff;
+  border-color: rgba(74, 85, 104, 0.9);
+}
+
+/* Add / Create = emerald (new item) */
+.admin-btn-add,
+.admin-icon-btn.admin-btn-add {
+  color: rgba(52, 211, 153, 0.95);
+  border-color: rgba(16, 185, 129, 0.45);
+  background: rgba(16, 185, 129, 0.15);
+}
+.admin-btn-add:hover,
+.admin-icon-btn.admin-btn-add:hover {
+  background: rgba(16, 185, 129, 0.28);
+  color: rgba(94, 234, 212, 1);
+  border-color: rgba(16, 185, 129, 0.6);
+}
+
+/* Confirm (modal primary submit) = green, same as approve */
+.admin-btn-confirm {
+  color: rgba(255, 255, 255, 0.98);
+  border-color: rgba(34, 197, 94, 0.5);
+  background: linear-gradient(135deg, rgba(22, 163, 74, 0.5), rgba(34, 197, 94, 0.35));
+}
+.admin-btn-confirm:hover {
+  background: linear-gradient(135deg, rgba(22, 163, 74, 0.6), rgba(34, 197, 94, 0.45));
+  border-color: rgba(34, 197, 94, 0.7);
+}
+
+/* Disabled state for all buttons */
+.admin-btn:disabled,
+.admin-icon-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.admin-btn-archived {
+  opacity: 0.85;
+}
+
+/* Back button (when in archive view): blue */
+.admin-btn-back {
+  background: rgba(59, 130, 246, 0.35);
+  border-color: rgba(59, 130, 246, 0.6);
+  color: rgba(255, 255, 255, 0.95);
+}
+.admin-btn-back:hover {
+  background: rgba(59, 130, 246, 0.5);
+  border-color: rgba(59, 130, 246, 0.8);
+}
+
+/* View Archived button (main interface): amber */
+.admin-btn-archived-view {
+  background: rgba(245, 158, 11, 0.3);
+  border-color: rgba(245, 158, 11, 0.6);
+  color: rgba(255, 255, 255, 0.95);
+}
+.admin-btn-archived-view:hover {
+  background: rgba(245, 158, 11, 0.45);
+  border-color: rgba(245, 158, 11, 0.8);
+}
+
+/* ============================================================
+   SECTION: Dashboard Stat Cards
+   PURPOSE: Overview cards for KPIs, totals, and trend indicators
+   ============================================================ */
+/* Dashboard stats grid */
+.admin-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.admin-stat-card {
+  padding: 20px;
+}
+
+.admin-stat-card-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.admin-stat-card-row--top {
+  margin-bottom: 12px;
+}
+
+.admin-stat-card-row--bottom {
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.admin-stat-label {
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.85);
+  margin: 0;
+}
+
+.admin-stat-value {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 1);
+  margin: 0;
+  text-align: left;
+}
+
+.admin-stat-change-row {
+  font-size: 0.8rem;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: flex-end;
+  text-align: right;
+}
+
+.admin-stat-icon {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.admin-stat-icon--blue {
+  background: rgba(59, 130, 246, 0.25);
+}
+
+.admin-stat-icon--emerald {
+  background: rgba(16, 185, 129, 0.25);
+}
+
+.admin-stat-icon--indigo {
+  background: rgba(99, 102, 241, 0.25);
+}
+
+.admin-stat-icon--amber {
+  background: rgba(245, 158, 11, 0.25);
+}
+
+.admin-stat-change-row .positive {
+  color: rgba(34, 197, 94, 0.95);
+  font-weight: 600;
+}
+
+.admin-stat-change-row .negative {
+  color: rgba(239, 68, 68, 0.9);
+  font-weight: 600;
+}
+
+.admin-stat-muted {
+  color: rgba(255, 255, 255, 0.5);
+}
+
+/* Unified stat grids/cards for Manager & Accounting (same as Admin for consistency) */
+.manager-stats-grid,
+.accounting-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.manager-stat-card,
+.accounting-stat-card {
+  padding: 20px;
+}
+
+.manager-stat-icon,
+.accounting-stat-icon {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.manager-stat-icon--emerald,
+.accounting-stat-icon--emerald { background: rgba(34, 197, 94, 0.25); }
+.manager-stat-icon--red,
+.accounting-stat-icon--red { background: rgba(239, 68, 68, 0.25); }
+.manager-stat-icon--amber,
+.accounting-stat-icon--amber { background: rgba(245, 158, 11, 0.25); }
+.manager-stat-icon--purple,
+.accounting-stat-icon--purple { background: rgba(167, 139, 250, 0.25); }
+.manager-stat-icon--blue,
+.accounting-stat-icon--blue { background: rgba(59, 130, 246, 0.25); }
+.accounting-stat-icon--pink { background: rgba(236, 72, 153, 0.25); }
+
+/* ========== Unified charts, cards, toolbars & text (all 5 users) ========== */
+/* Chart placeholders: Manager & Accounting use same design as admin chart bars */
+.manager-chart-placeholder,
+.accounting-chart-placeholder {
+  height: 200px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 16px 8px 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  border-left: 1px solid rgba(255, 255, 255, 0.1);
+  transition: opacity 0.2s ease;
+}
+
+.manager-chart-bar,
+.accounting-chart-bar {
+  flex: 1;
+  background: linear-gradient(180deg, rgba(167, 139, 250, 0.6), rgba(139, 92, 246, 0.4));
+  border-radius: 4px 4px 0 0;
+  transition: background 0.2s ease;
+}
+
+.manager-chart-bar:hover,
+.accounting-chart-bar:hover {
+  background: linear-gradient(180deg, rgba(167, 139, 250, 0.7), rgba(139, 92, 246, 0.5));
+}
+
+.accounting-chart-bar--green {
+  background: linear-gradient(180deg, rgba(34, 197, 94, 0.6), rgba(34, 197, 94, 0.35));
+}
+.accounting-chart-bar--green:hover {
+  background: linear-gradient(180deg, rgba(34, 197, 94, 0.7), rgba(34, 197, 94, 0.45));
+}
+.accounting-chart-bar--red {
+  background: linear-gradient(180deg, rgba(239, 68, 68, 0.6), rgba(239, 68, 68, 0.35));
+}
+.accounting-chart-bar--red:hover {
+  background: linear-gradient(180deg, rgba(239, 68, 68, 0.7), rgba(239, 68, 68, 0.45));
+}
+
+.manager-chart-labels,
+.accounting-chart-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.75rem;
+  color: rgba(255, 255, 255, 0.5);
+  margin-top: 8px;
+}
+
+/* Content cards: same padding, radius, transition as .admin-card */
+.manager-supplier-card,
+.manager-report-card,
+.accounting-quick-action {
+  padding: 20px;
+  border-radius: 14px;
+  transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.manager-report-card,
+.accounting-quick-action {
+  cursor: pointer;
+}
+
+.manager-report-card:hover,
+.accounting-quick-action:hover {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(167, 139, 250, 0.3);
+}
+
+.manager-report-icon,
+.accounting-quick-action-icon {
+  color: rgba(255, 255, 255, 0.5);
+  transition: color 0.2s ease;
+}
+
+.manager-report-card:hover .manager-report-icon,
+.accounting-quick-action:hover .accounting-quick-action-icon {
+  color: rgba(167, 139, 250, 0.9);
+}
+
+/* Summary/supplier grids: same gap and margin as admin stats */
+.manager-supplier-grid,
+.accounting-summary-grid,
+.accounting-quick-actions {
+  gap: 20px;
+  margin-bottom: 24px;
+}
+
+.manager-supplier-grid { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.accounting-summary-grid { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.accounting-quick-actions { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+
+/* Summary text colors aligned with .admin-stat-label / .admin-stat-value */
+.accounting-summary-label {
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.accounting-summary-value {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.95);
+}
+
+/* Page toolbars: same gap and margin for Manager & Accounting as admin-table-toolbar */
+.manager-toolbar,
+.accounting-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.manager-toolbar-search .admin-input,
+.accounting-toolbar-search .admin-input {
+  height: 40px;
+  padding-left: 40px;
+}
+
+.manager-toolbar-actions,
+.accounting-toolbar-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Dashboard module fade-in: same animation for all users */
+.admin-module.admin-animate-fade-in,
+.admin-dashboard .admin-animate-fade-in {
+  animation: admin-fade-in 200ms ease-out;
+}
+
+/* Dashboard toolbar: date range, reset, sort, export PDF – single row, 40px */
+.admin-dashboard-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+}
+
+.admin-dashboard-filter-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.admin-dashboard-filter-label,
+.admin-dashboard-sort-group .admin-dashboard-filter-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.65);
+  margin: 0;
+}
+
+/* Date row: calendar trigger + reset + sort button in one row, 40px */
+.admin-dashboard-date-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.admin-dashboard-date-row .admin-search-wrap {
+  flex: 0 0 auto;
+  width: 220px;
+  min-width: 0;
+}
+
+.admin-dashboard-date-row .admin-search-wrap .admin-search-input {
+  width: 100%;
+  min-width: 0;
+}
+
+.admin-dashboard-date-row .admin-drp-wrap .admin-drp-trigger {
+  height: 40px;
+  box-sizing: border-box;
+}
+
+.admin-toolbar-reset {
+  height: 40px;
+  padding: 0 14px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(15, 23, 42, 0.9); /* neutral slate for reset */
+  color: rgba(248, 250, 252, 0.9);
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.admin-toolbar-reset--icon {
+  width: 40px;
+  min-width: 40px;
+  padding: 0;
+  justify-content: center;
+}
+
+.admin-toolbar-reset:hover {
+  background: rgba(15, 23, 42, 0.98);
+  border-color: rgba(148, 163, 184, 0.6);
+  color: rgba(255, 255, 255, 0.98);
+}
+
+.admin-dashboard-sort-dropdown-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.admin-dashboard-sort-btn,
+.admin-btn-sort.admin-dashboard-sort-btn,
+.admin-btn-apply-filter.admin-dashboard-sort-btn {
+  height: 40px;
+  width: 40px;
+  min-width: 40px;
+  padding: 0;
+  box-sizing: border-box;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.admin-dashboard-sort-chevron {
+  opacity: 0.8;
+}
+
+.admin-dashboard-sort-dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  margin-top: 6px;
+  min-width: 140px;
+  padding: 6px;
+  background: #252a3d;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.admin-dashboard-sort-dropdown button {
+  padding: 8px 12px;
+  text-align: left;
+  font-size: 13px;
+  border: none;
+  border-radius: 6px;
+  background: rgba(167, 139, 250, 0.06);
+  color: rgba(224, 231, 255, 0.95);
+  cursor: pointer;
+}
+
+.admin-dashboard-sort-dropdown button:hover {
+  background: rgba(167, 139, 250, 0.18);
+  color: rgba(255, 255, 255, 1);
+}
+
+.admin-dashboard-sort-dropdown button.active {
+  background: rgba(167, 139, 250, 0.35);
+  color: #fff;
+}
+
+.admin-dashboard-date-inputs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.admin-dashboard-date-input {
+  padding: 8px 12px;
+  height: 40px;
+  box-sizing: border-box;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.95);
+  font-size: 0.9rem;
+}
+
+.admin-dashboard-date-to {
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.admin-dashboard-apply-btn {
+  flex-shrink: 0;
+}
+
+.admin-dashboard-sort-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.admin-dashboard-sort-group .admin-sort-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.admin-dashboard-export-pdf {
+  margin-left: auto;
+  height: 40px;
+  padding: 0 18px;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  background: #4A5568 !important;
+  border: 1px solid rgba(71, 85, 105, 0.8) !important;
+  color: rgba(255, 255, 255, 0.98) !important;
+}
+
+.admin-dashboard-export-pdf:hover {
+  background: #5a6578 !important;
+  border-color: rgba(100, 116, 139, 0.9) !important;
+}
+
+/* ============================================================
+   SECTION: Dashboard Charts
+   PURPOSE: Layout and visuals for line, bar, and pie charts on the admin dashboard
+   ============================================================ */
+/* Dashboard charts grid (line, bar, pie) */
+.admin-dashboard-charts-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 20px;
+  margin-bottom: 20px;
+}
+
+@media (max-width: 900px) {
+  .admin-dashboard-charts-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Line chart */
+.admin-chart-line-wrap {
+  height: 120px;
+  margin-bottom: 8px;
+  position: relative;
+}
+
+.admin-chart-line-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Pie chart */
+.admin-chart-pie-wrap {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.admin-chart-pie-svg {
+  width: 160px;
+  height: 160px;
+  flex-shrink: 0;
+}
+
+.admin-chart-pie-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.admin-chart-pie-legend em {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+  margin-right: 8px;
+  vertical-align: middle;
+}
+
+.admin-chart-interpretation {
+  margin-top: 14px;
+  padding: 12px 14px;
+  background: rgba(167, 139, 250, 0.1);
+  border: 1px solid rgba(167, 139, 250, 0.2);
+  border-radius: 10px;
+  font-size: 0.875rem;
+  color: rgba(255, 255, 255, 0.85);
+  line-height: 1.5;
+}
+
+.admin-chart-interpretation strong {
+  color: rgba(255, 255, 255, 0.95);
+}
+
+.admin-chart-interpretation--compact {
+  margin-top: 14px;
+}
+
+.admin-chart-bar--secondary {
+  background: linear-gradient(180deg, rgba(59, 130, 246, 0.6), rgba(37, 99, 235, 0.4));
+}
+
+.admin-chart-card--wide {
+  grid-column: 1 / -1;
+}
+
+/* Dashboard chart + alerts */
+.admin-dashboard-grid {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 20px;
+}
+
+@media (max-width: 900px) {
+  .admin-dashboard-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.admin-chart-card {
+  padding: 20px;
+}
+
+.admin-chart-header {
+  display: flex;
+    align-items: center;
+    justify-content: space-between;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.admin-chart-title {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.95);
+  margin: 0;
+}
+
+/* ============================================================
+   SECTION: Form Fields & Select Inputs
+   PURPOSE: Shared input/select styling used by filters, modals, and dashboard controls
+   ============================================================ */
+.admin-select {
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+/* Dark mode: dropdown list dark with visible light text (all users) */
+.admin-select option {
+  background: #252a3d;
+  color: rgba(255, 255, 255, 0.95);
+  padding: 8px 12px;
+}
+
+.admin-select option:checked,
+.admin-select option:hover {
+  background: rgba(167, 139, 250, 0.35);
+  color: rgba(255, 255, 255, 1);
+}
+
+.admin-chart-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 120px;
+  margin-bottom: 8px;
+}
+
+.admin-chart-bar {
+  flex: 1;
+  min-width: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(167, 139, 250, 0.6),
+    rgba(139, 92, 246, 0.4)
+  );
+  border-radius: 4px 4px 0 0;
+  position: relative;
+}
+
+.admin-chart-tooltip {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.7rem;
+  color: rgba(255, 255, 255, 0.8);
+  white-space: nowrap;
+  margin-bottom: 4px;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.admin-chart-bar:hover .admin-chart-tooltip {
+  opacity: 1;
+}
+
+.admin-chart-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.75rem;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.admin-alerts-card {
+  padding: 20px;
+}
+
+.admin-alerts-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.admin-alerts-title {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.95);
+  margin: 0;
+}
+
+.admin-alerts-badge {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(167, 139, 250, 0.25);
+  color: rgba(167, 139, 250, 0.95);
+}
+
+.admin-alerts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.admin-alert-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.admin-alert-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  margin-top: 6px;
+}
+
+.admin-alert-dot--warning {
+  background: rgba(245, 158, 11, 0.9);
+}
+
+.admin-alert-dot--success {
+  background: rgba(34, 197, 94, 0.9);
+}
+
+.admin-alert-dot--error {
+  background: rgba(239, 68, 68, 0.9);
+}
+
+.admin-alert-title {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.9);
+  margin: 0 0 2px 0;
+}
+
+.admin-alert-time {
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.5);
+  margin: 0;
+}
+
+/* ============================================================
+   SECTION: Badge & Status Indicators
+   PURPOSE: Text-only color system for statuses across all admin modules
+   ============================================================ */
+/* ===== Unified Badges — text-only colored (single source of truth for ALL roles) ===== */
+.admin-badge {
+  display: inline-block;
+  padding: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+  letter-spacing: 0.01em;
+  background: transparent;
+  border: none;
+}
+
+/* GREEN — Completed, Approved, Active, Paid, Verified, Matched, Cash-In, Stock-In, Open, Cash */
+.admin-badge--completed,
+.admin-badge--approved,
+.admin-badge--active,
+.admin-badge--paid,
+.admin-badge--verified,
+.admin-badge--matched,
+.admin-badge--cash-in,
+.admin-badge--stock-in,
+.admin-badge--open,
+.admin-badge--cash {
+  color: #22c55e;
+}
+
+/* ORANGE — Pending, Unpaid, Warning, Voided, Void, Expense */
+.admin-badge--pending,
+.admin-badge--unpaid,
+.admin-badge--warning,
+.admin-badge--voided,
+.admin-badge--void,
+.admin-badge--expense {
+  color: #f97316;
+}
+
+/* RED — Cancelled, Denied, Rejected, Inactive, Failed, Cash-Out, Stock-Out */
+.admin-badge--cancelled,
+.admin-badge--denied,
+.admin-badge--rejected,
+.admin-badge--inactive,
+.admin-badge--failed,
+.admin-badge--cash-out,
+.admin-badge--stock-out,
+.admin-badge--error {
+  color: #ef4444;
+}
+
+/* BRIGHT RED — Overdue, Low, Critical */
+.admin-badge--overdue,
+.admin-badge--low,
+.admin-badge--critical {
+  color: #dc2626;
+}
+
+/* BLUE — Partial, Received, Normal, PayPal, Replenished, Info */
+.admin-badge--partial,
+.admin-badge--received,
+.admin-badge--normal,
+.admin-badge--paypal,
+.admin-badge--replenished,
+.admin-badge--info {
+  color: #3b82f6;
+}
+
+/* PURPLE — Premium, Enterprise, Refund, Refunded, Adjustment */
+.admin-badge--premium,
+.admin-badge--enterprise,
+.admin-badge--refund,
+.admin-badge--refunded,
+.admin-badge--adjustment {
+  color: #a78bfa;
+}
+
+/* AMBER — Trial, Expiring, Escalated */
+.admin-badge--trial,
+.admin-badge--expiring,
+.admin-badge--escalated,
+.admin-badge--expired {
+  color: #fbbf24;
+}
+
+/* GRAY — Archived, Basic, Closed */
+.admin-badge--archived,
+.admin-badge--basic,
+.admin-badge--closed {
+  color: #94a3b8;
+}
+
+/* PINK — Discrepancy */
+.admin-badge--discrepancy {
+  color: #ec4899;
+}
+
+/* ============================================================
+   SECTION: Table Layout & Toolbars
+   PURPOSE: Admin table cards, toolbars, search, filters, and header rows
+   ============================================================ */
+/* Tables */
+.admin-table-card {
+  padding: 24px;
+  position: relative;
+}
+
+/* Table card section header (title + subtitle) — extends to upper edge of admin-table-card */
+.admin-table-card-header {
+  padding: 16px 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.02);
+  margin: -24px -24px 0 -24px;
+  border-radius: 14px 14px 0 0;
+}
+.admin-table-card-header--with-badge {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.admin-table-card-title {
+  font-size: 1rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.95);
+  margin: 0;
+}
+.admin-table-card-subtitle {
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.5);
+  margin: 4px 0 0;
+}
+.admin-table-card-pending-badge {
+  font-size: 0.72rem;
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: rgba(251, 191, 36, 0.12);
+  color: rgba(251, 191, 36, 0.9);
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.admin-table-toolbar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: -24px -24px 0 -24px;
+  padding: 16px 24px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  background: transparent;
+  border-radius: 0;
+  flex-wrap: wrap;
+}
+
+/* Pseudo-element fills toolbar background to match card border-radius perfectly */
+.admin-table-toolbar::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: -1px;
+  right: -1px;
+  bottom: 0;
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 13px 13px 0 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.admin-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.admin-search-wrap .admin-search-input {
+  width: 100%;
+}
+
+.admin-search-icon {
+  position: absolute;
+  left: 12px;
+  color: rgba(255, 255, 255, 0.5);
+  pointer-events: none;
+}
+
+.admin-search-input,
+.admin-input {
+  height: 40px;
+  padding: 0 14px 0 40px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 0.9rem;
+  min-width: 220px;
+}
+
+.admin-search-input:focus,
+.admin-input:focus {
+  outline: none;
+  border-color: rgba(167, 139, 250, 0.5);
+}
+
+/* Dark mode: dropdown list options must be readable (light bg + dark text when open) */
+select.admin-input option,
+.admin-modal-dialog select option {
+  background: #252a3d;
+  color: rgba(255, 255, 255, 0.95);
+  padding: 8px 12px;
+}
+select.admin-input option:checked,
+select.admin-input option:hover,
+.admin-modal-dialog select option:checked,
+.admin-modal-dialog select option:hover {
+  background: rgba(167, 139, 250, 0.35);
+  color: rgba(255, 255, 255, 1);
+}
+
+/* Hide native browser clear button on search inputs */
+input[type="search"]::-webkit-search-cancel-button,
+input[type="search"]::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.admin-search-wrap:has(.admin-search-clear) .admin-search-input {
+  padding-right: 40px;
+}
+
+.admin-search-clear {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.5);
+  cursor: pointer;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+
+.admin-search-clear:hover {
+  color: rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.admin-toolbar-status-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.admin-toolbar-status-label {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.6);
+  font-weight: 500;
+}
+.admin-toolbar-status-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.admin-toolbar-status-toggle button {
+  padding: 6px 10px;
+  font-size: 12px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.85);
+  cursor: pointer;
+}
+.admin-toolbar-status-toggle button:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+.admin-toolbar-status-toggle button.active {
+  background: rgba(99, 102, 241, 0.4);
+  border-color: rgba(99, 102, 241, 0.6);
+  color: #fff;
+}
+
+.admin-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Export to PDF: dark blue-gray, white text (all users) */
+.admin-toolbar-export-pdf {
+  height: 40px;
+  padding: 0 18px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  color: rgba(255, 255, 255, 0.98);
+  border: 1px solid rgba(71, 85, 105, 0.8);
+  background: #4A5568;
+}
+.admin-toolbar-export-pdf:hover {
+  background: #5a6578;
+  color: #fff;
+  border-color: rgba(100, 116, 139, 0.9);
+}
+
+/* Apply Filter button: dark gray, filter icon - consistent across admin */
+.admin-btn-apply-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 10px;
+  border: 1px solid rgba(129, 140, 248, 0.5);
+  background: linear-gradient(135deg, rgba(129, 140, 248, 0.45), rgba(167, 139, 250, 0.35));
+  color: rgba(248, 250, 252, 0.96);
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.05s ease;
+}
+
+.admin-btn-apply-filter:hover {
+  background: linear-gradient(135deg, rgba(129, 140, 248, 0.6), rgba(167, 139, 250, 0.5));
+  border-color: rgba(129, 140, 248, 0.8);
+}
+
+.admin-btn-apply-filter:active {
+  transform: translateY(1px);
+}
+
+.admin-btn-apply-filter--icon-only {
+  width: 40px;
+  padding: 0;
+  justify-content: center;
+}
+
+.admin-search-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  width: 100%;
+}
+
+.admin-toolbar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+}
+
+.admin-toolbar-left .admin-search-wrap {
+  flex: 0 1 auto;
+  min-width: 160px;
+  max-width: 260px;
+}
+
+.admin-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.admin-search-row .admin-search-wrap {
+  flex: 0 0 260px;
+  width: 260px;
+}
+
+.admin-date-filters {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.admin-date-filters--drp {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+/* User Management table toolbar: single row so search and export align */
+.admin-table-toolbar .admin-search-row {
+  align-items: center;
+}
+
+.admin-table-toolbar .admin-toolbar-left {
+  align-items: center;
+}
+
+.admin-table-toolbar .admin-date-filters--drp {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Supplier Directory & Dynamic Pricing only: no overlapping — clear spacing, wrap cleanly; toolbar slightly lower */
+.admin-table-card--supplier-pricing .admin-table-toolbar {
+  gap: 12px;
+  row-gap: 12px;
+  margin-top: 2px;
+  padding-top: 4px;
+}
+.admin-table-card--supplier-pricing .admin-table-toolbar .admin-search-row {
+  flex-wrap: wrap;
+  gap: 12px;
+  row-gap: 12px;
+  min-width: 0;
+}
+.admin-table-card--supplier-pricing .admin-table-toolbar .admin-toolbar-left {
+  flex-wrap: wrap;
+  gap: 10px;
+  row-gap: 10px;
+  min-width: 0;
+}
+.admin-table-card--supplier-pricing .admin-table-toolbar .admin-toolbar-left .admin-search-wrap {
+  flex: 0 1 auto;
+  min-width: 140px;
+  max-width: 240px;
+}
+.admin-table-card--supplier-pricing .admin-table-toolbar .admin-search-row .admin-search-wrap {
+  flex: 0 1 auto;
+  width: auto;
+  min-width: 140px;
+  max-width: 240px;
+}
+.admin-table-card--supplier-pricing .admin-table-toolbar .admin-drp-and-reset {
+  flex-wrap: nowrap;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.admin-table-card--supplier-pricing .admin-table-toolbar .admin-toolbar-right {
+  flex-shrink: 0;
+}
+
+.admin-table-toolbar .admin-date-filters--drp .admin-toolbar-status-label {
+  margin: 0;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.admin-date-filters--drp .admin-drp-wrap {
+  flex-shrink: 0;
+}
+
+/* Date range + Reset in one row (User Management table toolbar) */
+.admin-drp-and-reset {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.admin-drp-and-reset .admin-drp-trigger {
+  height: 40px;
+  box-sizing: border-box;
+}
+
+/* Calendar in table toolbar - slightly larger for readability */
+.admin-date-filters--drp .admin-drp-trigger-icon {
+  width: 20px;
+  height: 20px;
+}
+.admin-date-filters--drp .admin-drp-dropdown {
+  min-width: 460px;
+  padding: 12px;
+}
+.admin-date-filters--drp .admin-drp-header {
+  font-size: 0.85rem;
+  margin-bottom: 8px;
+}
+.admin-date-filters--drp .admin-drp-body {
+  gap: 14px;
+}
+.admin-date-filters--drp .admin-drp-presets {
+  min-width: 108px;
+}
+.admin-date-filters--drp .admin-drp-preset {
+  padding: 6px 10px;
+  font-size: 0.82rem;
+}
+.admin-date-filters--drp .admin-drp-calendars {
+  gap: 12px;
+}
+.admin-date-filters--drp .admin-drp-calendar {
+  min-width: 168px;
+}
+.admin-date-filters--drp .admin-drp-calendar-header {
+  margin-bottom: 6px;
+  font-size: 0.82rem;
+}
+.admin-date-filters--drp .admin-drp-nav {
+  width: 24px;
+  height: 24px;
+  font-size: 0.85rem;
+}
+.admin-date-filters--drp .admin-drp-weekdays {
+  gap: 3px;
+  margin-bottom: 4px;
+  font-size: 0.7rem;
+}
+.admin-date-filters--drp .admin-drp-grid {
+  gap: 3px;
+}
+.admin-date-filters--drp .admin-drp-cell {
+  width: 24px;
+  height: 24px;
+  font-size: 0.78rem;
+}
+.admin-date-filters--drp .admin-drp-footer {
+  margin-top: 10px;
+  padding-top: 10px;
+}
+.admin-date-filters--drp .admin-drp-footer-range {
+  font-size: 0.82rem;
+}
+.admin-date-filters--drp .admin-drp-footer-actions .admin-btn {
+  padding: 6px 12px;
+  font-size: 0.82rem;
+}
+
+/* Toolbar Filter dropdown (status inside filter button) */
+.admin-toolbar-filter-dropdown-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+.admin-toolbar-filter-dropdown-wrap .admin-btn-apply-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 10px;
+  width: auto;
+  min-width: 40px;
+  justify-content: center;
+}
+.admin-toolbar-filter-chevron {
+  opacity: 0.8;
+}
+.admin-toolbar-filter-dropdown {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  margin-top: 4px;
+  min-width: 140px;
+  max-height: 280px;
+  overflow-y: auto;
+  padding: 6px;
+  background: #252a3d;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.admin-toolbar-filter-dropdown-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.5);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  padding: 6px 10px 2px;
+}
+.admin-toolbar-filter-dropdown button {
+  padding: 8px 12px;
+  text-align: left;
+  font-size: 13px;
+  border: none;
+  border-radius: 6px;
+  background: rgba(167, 139, 250, 0.06);
+  color: rgba(224, 231, 255, 0.95);
+  cursor: pointer;
+}
+.admin-toolbar-filter-dropdown button:hover {
+  background: rgba(167, 139, 250, 0.18);
+  color: rgba(255, 255, 255, 1);
+}
+.admin-toolbar-filter-dropdown button.active {
+  background: rgba(167, 139, 250, 0.35);
+  color: #fff;
+}
+.admin-toolbar-filter-dropdown .admin-toolbar-filter-apply {
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  margin-top: 4px;
+  padding-top: 8px;
+}
+
+.admin-date-input {
+  padding: 10px 14px;
+  min-width: 140px;
+}
+
+.admin-date-sep {
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.admin-toolbar-actions--relative {
+  position: relative;
+}
+
+.admin-filter-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 40px;
+  width: auto;
+  padding: 0 8px;
+}
+
+.admin-filter-trigger.active {
+  border-color: rgba(167, 139, 250, 0.5);
+  background: rgba(167, 139, 250, 0.12);
+}
+
+.admin-filter-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+}
+
+.admin-filter-dropdown {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  margin-top: 6px;
+  min-width: 160px;
+  padding: 8px 0;
+  background: #1A1E2F;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+}
+
+.admin-filter-option {
+  display: block;
+  width: 100%;
+  padding: 10px 16px;
+  text-align: left;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.95);
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.admin-filter-option:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 1);
+}
+
+.admin-icon-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.8);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.admin-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.95);
+}
+
+.admin-icon-btn:focus-visible {
+  outline: 2px solid rgba(167, 139, 250, 0.6);
+  outline-offset: 2px;
+}
+
+.admin-icon-btn.admin-btn-approve {
+  color: rgba(34, 197, 94, 0.95);
+  border-color: rgba(34, 197, 94, 0.35);
+  background: rgba(34, 197, 94, 0.1);
+}
+.admin-icon-btn.admin-btn-approve:hover {
+  background: rgba(34, 197, 94, 0.22);
+  color: rgba(34, 197, 94, 1);
+}
+
+.admin-icon-btn.admin-btn-reject {
+  color: rgba(239, 68, 68, 0.95);
+  border-color: rgba(239, 68, 68, 0.35);
+  background: rgba(239, 68, 68, 0.1);
+}
+.admin-icon-btn.admin-btn-reject:hover {
+  background: rgba(239, 68, 68, 0.22);
+  color: rgba(239, 68, 68, 1);
+}
+
+.admin-btn-approve--lg,
+.admin-btn-reject--lg {
+  padding: 8px;
+}
+.admin-btn-approve--lg svg,
+.admin-btn-reject--lg svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* Permission request: approve/reject buttons when already resolved (gray, non-clickable) */
+.admin-btn-action-done,
+.admin-icon-btn.admin-btn-action-done,
+.admin-icon-btn.admin-btn-approve.admin-btn-action-done,
+.admin-icon-btn.admin-btn-reject.admin-btn-action-done {
+  opacity: 0.45;
+  cursor: not-allowed;
+  color: rgba(255, 255, 255, 0.4) !important;
+  border-color: rgba(255, 255, 255, 0.15) !important;
+  background: rgba(255, 255, 255, 0.04) !important;
+}
+.admin-icon-btn.admin-btn-action-done:hover,
+.admin-icon-btn.admin-btn-approve.admin-btn-action-done:hover,
+.admin-icon-btn.admin-btn-reject.admin-btn-action-done:hover {
+  opacity: 0.45;
+  background: rgba(255, 255, 255, 0.04) !important;
+  color: rgba(255, 255, 255, 0.4) !important;
+}
+
+/* View icon button: blue (duplicate rule removed; see .admin-btn-view above) */
+
+.admin-icon-btn.admin-btn-print {
+  color: rgba(167, 139, 250, 0.95);
+  border-color: rgba(167, 139, 250, 0.35);
+  background: rgba(167, 139, 250, 0.1);
+}
+.admin-icon-btn.admin-btn-print:hover {
+  background: rgba(167, 139, 250, 0.22);
+  color: rgba(167, 139, 250, 1);
+}
+
+.admin-table-wrap {
+  overflow-x: auto;
+  margin: 0 -24px -24px -24px;
+}
+
+.admin-table-card .admin-table-wrap {
+  margin: 0 -24px -24px -24px;
+}
+
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  table-layout: fixed;
+}
+
+.admin-table th {
+  text-align: left;
+  padding: 12px 16px;
+  font-weight: 700;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.7);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  white-space: nowrap;
+}
+
+.admin-table td {
+  padding: 14px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.95);
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Actions column: moved slightly left; uniform button sizes */
+.admin-table th:last-child,
+.admin-table td:last-child {
+  width: 140px;
+  padding-right: 16px;
+  padding-left: 4px;
+}
+
+/* First column: slight breathing room from left edge */
+.admin-table th:first-child,
+.admin-table td:first-child {
+  padding-left: 24px;
+}
+
+
+.admin-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.admin-table tbody tr:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+/* Alternating row backgrounds (e.g. Manager Supplier Directory, Dynamic Pricing tables) */
+.admin-table--striped tbody tr:nth-child(even) {
+  background: rgba(255, 255, 255, 0.02);
+}
+.admin-table--striped tbody tr:nth-child(even):hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.admin-table-user {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.admin-table-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: rgba(167, 139, 250, 0.25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.95);
+  flex-shrink: 0;
+}
+
+.admin-table-name {
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.95);
+}
+
+.admin-table-muted {
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.admin-table-cell {
+  color: rgba(255, 255, 255, 0.95);
+}
+
+.admin-table-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+}
+
+/* All action buttons in table (View, Edit, Archive, etc.) same size */
+.admin-table-actions .admin-icon-btn {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  flex-shrink: 0;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.admin-table-actions .admin-icon-btn svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+/* Action buttons with text (e.g. Approve / Reject) — allow full width and padding so they don't merge */
+.admin-table-actions--with-text {
+  gap: 10px;
+  flex-wrap: nowrap;
+}
+.admin-table-actions--with-text .admin-icon-btn {
+  width: auto;
+  min-width: auto;
+  height: 36px;
+  padding: 0 14px;
+  gap: 6px;
+}
+.admin-table-actions--with-text .admin-icon-btn svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+
+.admin-table-empty {
+  text-align: center;
+  padding: 40px 16px;
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 0.9rem;
+}
+
+/* Plan cards - modern, unified with admin #1A1E2F and purple accent */
+.admin-plans-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+  width: 100%;
+}
+
+.admin-plan-card {
+  background: #1A1E2F;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  padding: 28px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.admin-plan-card:hover {
+  border-color: rgba(167, 139, 250, 0.35);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.25);
+}
+
+.admin-plan-header {
+  margin-bottom: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.admin-plan-name {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.95);
+  margin: 0 0 6px 0;
+  letter-spacing: -0.02em;
+}
+
+.admin-plan-desc {
+  font-size: 0.875rem;
+  color: rgba(255, 255, 255, 0.55);
+  margin: 0;
+}
+
+.admin-plan-price {
+  font-size: 1.875rem;
+  font-weight: 800;
+  color: rgba(167, 139, 250, 0.95);
+  margin-bottom: 20px;
+  letter-spacing: -0.02em;
+}
+
+.admin-plan-period {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.admin-plan-features {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 24px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.admin-plan-features li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.admin-plan-check {
+  color: rgba(167, 139, 250, 0.9);
+  flex-shrink: 0;
+}
+
+.admin-plan-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+}
+
+.admin-plan-card--top {
+  border-top: 3px solid rgba(167, 139, 250, 0.5);
+}
+
+/* System Modules page: tabs and module list with toggles */
+.admin-modules-page {
+  padding-bottom: 24px;
+}
+
+.admin-modules-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+
+/* System Modules: plan selector dropdown (replaces horizontal tabs for many plans) */
+.admin-modules-plan-dropdown-wrap {
+  position: relative;
+  margin-bottom: 24px;
+  display: inline-block;
+}
+
+.admin-modules-plan-dropdown-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 20px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 10px;
+  color: rgba(255, 255, 255, 0.95);
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.admin-modules-plan-dropdown-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(167, 139, 250, 0.4);
+}
+
+.admin-modules-plan-chevron {
+  transition: transform 0.2s ease;
+  opacity: 0.9;
+}
+
+.admin-modules-plan-chevron.open {
+  transform: rotate(180deg);
+}
+
+.admin-modules-plan-dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  margin-top: 6px;
+  min-width: 200px;
+  max-height: 280px;
+  overflow-y: auto;
+  padding: 6px;
+  background: #252a3d;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.admin-modules-plan-dropdown button {
+  padding: 10px 14px;
+  text-align: left;
+  font-size: 14px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.95);
+  cursor: pointer;
+}
+
+.admin-modules-plan-dropdown button:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+
+.admin-modules-plan-dropdown button.active {
+  background: rgba(167, 139, 250, 0.35);
+  color: #fff;
+}
+
+.admin-tab-btn {
+  padding: 12px 28px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1.5px solid rgba(255, 255, 255, 0.40);
+  border-radius: 10px;
+  color: #1a1a1a;
+  font-weight: 700;
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+}
+
+.admin-tab-btn:hover {
+  background: rgba(255, 255, 255, 0.95);
+  border-color: rgba(167, 139, 250, 0.50);
+  color: #1a1a1a;
+}
+
+.admin-tab-btn.active {
+  background: rgba(167, 139, 250, 0.92);
+  border-color: rgba(167, 139, 250, 0.80);
+  color: #1a1a1a;
+  box-shadow: 0 0 14px rgba(167, 139, 250, 0.30);
+}
+
+.admin-modules-card--full {
+  padding: 24px;
+}
+
+.admin-modules-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.admin-modules-card-header h3 {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.95);
+  margin: 0 0 6px 0;
+}
+
+.admin-modules-card-desc {
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.55);
+  margin: 0;
+}
+
+.admin-modules-badge {
+  flex-shrink: 0;
+  padding: 8px 14px;
+  background: rgba(167, 139, 250, 0.2);
+  border: 1px solid rgba(167, 139, 250, 0.35);
+  border-radius: 10px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: rgba(167, 139, 250, 0.95);
+}
+
+.admin-modules-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.admin-modules-card-item {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 20px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.admin-modules-card-item:hover {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.admin-modules-card-item.enabled {
+  background: rgba(167, 139, 250, 0.08);
+  border-color: rgba(167, 139, 250, 0.25);
+}
+
+.admin-modules-card-item.enabled:hover {
+  background: rgba(167, 139, 250, 0.12);
+  border-color: rgba(167, 139, 250, 0.35);
+}
+
+.admin-modules-card-check {
+  flex-shrink: 0;
+  color: rgba(167, 139, 250, 0.9);
+}
+
+.admin-modules-card-item-inner {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.admin-modules-icon {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255, 255, 255, 0.45);
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.admin-modules-card-item.enabled .admin-modules-icon {
+  background: rgba(167, 139, 250, 0.2);
+  color: rgba(167, 139, 250, 0.95);
+}
+
+.admin-modules-name {
+  font-size: 1rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.95);
+  margin: 0 0 4px 0;
+}
+
+.admin-modules-name.muted {
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.admin-modules-desc {
+  font-size: 0.875rem;
+  color: rgba(255, 255, 255, 0.55);
+  margin: 0;
+}
+
+.admin-toggle {
+  flex-shrink: 0;
+  width: 48px;
+  height: 26px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  position: relative;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.admin-toggle-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.9);
+  transition: transform 0.2s ease;
+}
+
+.admin-toggle.on {
+  background: rgba(167, 139, 250, 0.5);
+  border-color: rgba(167, 139, 250, 0.6);
+}
+
+.admin-toggle.on .admin-toggle-thumb {
+  transform: translateX(22px);
+}
+
+/* Store management layout - only left list scrolls, both cards visible edges */
+.admin-store-layout {
+  display: grid;
+  grid-template-columns: 360px 1fr;
+  gap: 24px;
+  min-height: 0;
+  max-height: calc(100vh - 180px);
+  overflow: hidden;
+  align-items: start;
+}
+
+@media (max-width: 1000px) {
+  .admin-store-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.admin-store-list-card {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-height: 0;
+  max-height: calc(100vh - 200px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.2);
+}
+
+.admin-store-list-header {
+  flex-shrink: 0;
+}
+
+.admin-store-list-pagination {
+  flex-shrink: 0;
+  margin-top: 12px;
+}
+
+.admin-store-list-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.admin-store-list-header .admin-search-wrap {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Store Management: Filter button with dropdown (All, Pending, Active, Inactive) */
+.admin-store-filter-dropdown-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.admin-store-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(129, 140, 248, 0.5);
+  background: linear-gradient(135deg, rgba(129, 140, 248, 0.45), rgba(167, 139, 250, 0.35));
+  color: rgba(248, 250, 252, 0.96);
+  font-size: 0.85rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.05s ease;
+}
+
+.admin-store-filter-btn:hover {
+  background: linear-gradient(135deg, rgba(129, 140, 248, 0.6), rgba(167, 139, 250, 0.5));
+  border-color: rgba(129, 140, 248, 0.8);
+}
+
+.admin-store-filter-chevron {
+  opacity: 0.8;
+}
+
+.admin-store-filter-dropdown {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  margin-top: 4px;
+  min-width: 120px;
+  padding: 6px;
+  background: #252a3d;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.admin-store-filter-dropdown button {
+  padding: 8px 12px;
+  text-align: left;
+  font-size: 13px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.95);
+  cursor: pointer;
+}
+
+.admin-store-filter-dropdown button:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 1);
+}
+
+.admin-store-filter-dropdown button.active {
+  background: rgba(99, 102, 241, 0.35);
+  color: #fff;
+}
+
+.admin-store-filters {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.admin-filter-btn {
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.admin-filter-btn:hover,
+.admin-filter-btn.active {
+  background: rgba(167, 139, 250, 0.2);
+  color: rgba(255, 255, 255, 0.95);
+  border-color: rgba(167, 139, 250, 0.3);
+}
+
+.admin-store-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
+  overflow-x: hidden;
+}
+
+.admin-store-list-item {
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05);
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.admin-store-list-item:hover,
+.admin-store-list-item.active {
+  background: rgba(167, 139, 250, 0.15);
+  border-color: rgba(167, 139, 250, 0.3);
+}
+
+.admin-store-list-item-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.admin-store-list-item-header h4 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.95);
+}
+
+.admin-store-list-item-owner,
+.admin-store-list-item-meta {
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.6);
+  margin: 0;
+}
+
+.admin-store-list-empty {
+  padding: 24px;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 0.9rem;
+}
+
+.admin-store-detail-card {
+  padding: 20px;
+  align-self: start;
+  min-height: 0;
+  max-height: calc(100vh - 200px);
+  overflow-y: auto;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.2);
+}
+
+.admin-store-detail-hero {
+  margin-bottom: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.admin-store-detail-hero-inner {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.admin-store-detail-avatar,
+.admin-store-detail-logo {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  background: rgba(167, 139, 250, 0.25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.95);
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.admin-store-detail-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.admin-store-detail-code {
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.55);
+  margin: 0;
+}
+
+.admin-store-detail-owner-label {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.6);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin: 0 0 8px 0;
+}
+
+.admin-store-detail-owner-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.admin-store-detail-owner-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgba(167, 139, 250, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.9);
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.admin-store-detail-owner-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.admin-store-detail-owner-name {
+  font-size: 1rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.95);
+}
+
+.admin-store-detail-cards .admin-store-detail-card-item {
+  padding: 20px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.admin-store-detail-cards .admin-store-detail-card-label {
+  text-align: left;
+}
+
+.admin-store-detail-cards .admin-store-detail-card-value,
+.admin-store-detail-cards .admin-store-detail-card-meta {
+  text-align: right;
+}
+
+.admin-store-detail-cards .admin-store-detail-card-meta--right-icon {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.admin-store-list-pagination {
+  padding: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  justify-content: center;
+}
+
+.admin-store-detail-title--white,
+.admin-store-detail-title {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.95);
+  margin: 0 0 4px 0;
+}
+
+.admin-store-detail-location--white,
+.admin-store-detail-location {
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.6);
+  margin: 0;
+}
+
+.admin-store-detail-body {
+  margin-bottom: 16px;
+}
+
+.admin-store-detail-badges {
+  margin-bottom: 14px;
+}
+
+.admin-store-detail-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.admin-store-detail-card-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.6);
+  margin: 0 0 8px 0;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.admin-store-detail-card-value {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.95);
+  margin: 0 0 4px 0;
+}
+
+.admin-store-detail-card-meta {
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.5);
+  margin: 0;
+}
+
+.admin-store-detail-section-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.9);
+  margin: 0 0 10px 0;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.admin-store-detail-grid {
+  display: grid;
+  gap: 12px;
+}
+
+.admin-store-detail-grid--wide {
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+}
+
+.admin-field-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.6);
+  margin: 0 0 4px 0;
+  display: block;
+}
+
+.admin-field-value {
+  font-size: 0.95rem;
+  color: rgba(255, 255, 255, 0.9);
+  margin: 0;
+}
+
+.admin-store-detail-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.admin-store-detail-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 300px;
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 0.95rem;
+}
+
+.admin-store-detail-empty-icon {
+  color: rgba(255, 255, 255, 0.3);
+  margin-bottom: 16px;
+}
+
+/* Store Audit Logs modal - higher specificity so base .admin-modal-dialog doesn't override */
+.admin-modal-dialog.admin-store-audit-modal {
+  max-width: 1600px;
+  width: 98vw;
+  max-height: 90vh;
+  height: 90vh;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+
+.admin-store-audit-body {
+  overflow-y: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.admin-store-audit-body .admin-table-wrap {
+  margin: 0;
+  overflow-x: visible;
+}
+
+.admin-store-audit-body .admin-table {
+  table-layout: fixed;
+  min-width: 100%;
+}
+
+.admin-store-audit-body .admin-table td.admin-audit-entity {
+  white-space: nowrap;
+  min-width: 120px;
+}
+
+/* Store Manage Subscription modal - higher specificity so base .admin-modal-dialog doesn't override */
+.admin-modal-dialog.admin-store-subscription-modal {
+  max-width: 1400px;
+  width: 98vw;
+  max-height: 90vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  box-sizing: border-box;
+}
+
+.admin-store-subscription-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.admin-store-subscription-store {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.admin-store-subscription-store strong {
+  font-size: 1.1rem;
+  color: rgba(255, 255, 255, 0.95);
+}
+
+.admin-store-subscription-code {
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.admin-store-subscription-plans-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.9);
+  margin: 0 0 8px 0;
+}
+
+.admin-store-subscription-plans {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+}
+
+.admin-store-subscription-plan-card {
+  padding: 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.admin-store-subscription-plan-card.current {
+  border-color: rgba(167, 139, 250, 0.4);
+  background: rgba(167, 139, 250, 0.08);
+}
+
+.admin-store-subscription-plan-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.admin-store-subscription-plan-name {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.95);
+}
+
+.admin-store-subscription-plan-price {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.admin-store-subscription-plan-desc {
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.55);
+  margin: 0;
+  line-height: 1.35;
+}
+
+/* ============================================================
+   SECTION: Pagination
+   PURPOSE: Shared pagination controls for tables and list views
+   ============================================================ */
+/* Pagination */
+.admin-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px 24px;
+  margin: 16px -24px -24px -24px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  flex-wrap: wrap;
+}
+
+.admin-audit-card .admin-pagination {
+  margin: 16px -20px -20px -20px;
+  padding: 14px 20px;
+}
+
+.admin-pagination-numbers {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.admin-pagination-num {
+  min-width: 36px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.admin-pagination-num:hover:not(.active) {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.admin-pagination-num.active {
+  background: rgba(167, 139, 250, 0.35);
+  border-color: rgba(167, 139, 250, 0.5);
+  color: #fff;
+}
+
+.admin-pagination-ellipsis {
+  padding: 0 6px;
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 0.9rem;
+}
+
+.admin-pagination-btn {
+  min-width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.9);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s ease;
+}
+
+.admin-pagination-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.admin-pagination-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* ============================================================
+   SECTION: Modal & Dialog Base
+   PURPOSE: Shared modal backdrops, dialogs, confirmation layouts, and form fields
+   ============================================================ */
+/* ========== Modal overlay: blurs whole page when modal or confirmation is open ========== */
+.admin-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(7, 10, 20, 0.5);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  animation: admin-backdrop-in 200ms ease-out;
+}
+
+/* Confirmation overlay on top of another modal: blurs the modal behind it */
+.admin-modal-backdrop--confirmation {
+  z-index: 1001;
+  background: rgba(7, 10, 20, 0.4);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+@keyframes admin-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.admin-modal-dialog {
+  background: #1a1628;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 16px;
+  padding: 24px;
+  max-width: 440px;
+  width: 100%;
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.5);
+  animation: admin-modal-in 200ms ease-out;
+}
+
+@keyframes admin-modal-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.admin-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.admin-modal-title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.95);
+  margin: 0;
+}
+
+.admin-modal-close {
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.7);
+  cursor: pointer;
+  padding: 8px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+
+.admin-modal-close:hover {
+  color: rgba(255, 255, 255, 0.95);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.admin-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.admin-modal-field label {
+  display: block;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.9);
+  margin-bottom: 8px;
+}
+
+/* Compact inline checkbox layout for modal fields (e.g. "Active" toggle in Create Plan) */
+.admin-modal-field.admin-modal-field--checkbox label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 0;
+}
+.admin-modal-field.admin-modal-field--checkbox input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+
+.admin-modal-field input,
+.admin-modal-field textarea {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.95);
+  font-size: 0.9rem;
+  box-sizing: border-box;
+}
+
+.admin-modal-field input:focus,
+.admin-modal-field textarea:focus {
+  outline: none;
+  border-color: rgba(167, 139, 250, 0.6);
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.2);
+}
+
+.admin-modal-field textarea {
+  min-height: 80px;
+  resize: vertical;
+}
+
+/* Field-level validation error */
+.admin-modal-field--error input,
+.admin-modal-field--error textarea,
+.admin-modal-field--error .admin-modal-select {
+  border-color: rgba(239, 68, 68, 0.7);
+  background: rgba(239, 68, 68, 0.08);
+}
+.admin-modal-field--error input:focus,
+.admin-modal-field--error textarea:focus {
+  border-color: rgba(239, 68, 68, 0.9);
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.2);
+}
+.admin-modal-field-error-message {
+  font-size: 0.8rem;
+  color: rgba(254, 202, 202, 0.98);
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.admin-modal-field-error-message::before {
+  content: '';
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: rgba(239, 68, 68, 0.95);
+  flex-shrink: 0;
+}
+
+/* Inline toast for error (danger) */
+.admin-toast--error .admin-toast__content {
+  color: rgba(254, 226, 226, 0.98);
+  background: rgba(239, 68, 68, 0.25);
+  border-color: rgba(239, 68, 68, 0.45);
+}
+.admin-toast--error .admin-toast__content svg {
+  color: rgba(239, 68, 68, 0.95);
+}
+
+.admin-modal-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+/* Confirmation dialog (e.g. delete) */
+.admin-confirm-dialog {
+  text-align: center;
+  max-width: 360px;
+}
+
+/* Archive/Restore admin modal: same background as admin pages */
+.admin-modal-dialog--admin-page {
+  background: #1A1E2F;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.admin-confirm-dialog p {
+  margin: 0 0 20px 0;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+.admin-confirm-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+/* ============================================================
+   SECTION: Confirmation Messages & Toasts
+   PURPOSE: Inline confirmation banners and floating toast notifications
+   ============================================================ */
+/* Success/confirmation message toast with blur behind */
+.admin-confirm-message {
+  padding: 16px 24px;
+  border-radius: 12px;
+  background: rgba(34, 197, 94, 0.2);
+  border: 1px solid rgba(34, 197, 94, 0.4);
+  color: rgba(34, 197, 94, 0.95);
+  font-weight: 600;
+  font-size: 0.95rem;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.admin-confirm-message.danger {
+  background: rgba(239, 68, 68, 0.2);
+  border-color: rgba(239, 68, 68, 0.4);
+  color: rgba(254, 226, 226, 0.95);
+}
+
+/* Toast: rectangle above page, 5s, fades upwards */
+.admin-toast {
+  position: fixed;
+  top: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1100;
+  animation: admin-toast-enter 0.3s ease-out;
+}
+
+.admin-toast--exiting {
+  animation: admin-toast-exit 0.5s ease-in forwards;
+}
+
+@keyframes admin-toast-enter {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+}
+
+@keyframes admin-toast-exit {
+  from {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-30px);
+  }
+}
+
+.admin-toast__content {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 24px;
+  border-radius: 12px;
+  background: rgba(34, 197, 94, 0.25);
+  border: 1px solid rgba(34, 197, 94, 0.45);
+  color: rgba(255, 255, 255, 0.98);
+  font-weight: 600;
+  font-size: 0.95rem;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+}
+
+.admin-toast__content svg {
+  flex-shrink: 0;
+  color: rgba(34, 197, 94, 0.95);
+}
+
+/* Page wrapper that can be blurred (optional, if we blur via backdrop only we don't need this) */
+.admin-module-with-overlay {
+  position: relative;
+}
+
+/* Blur page content when modal or confirmation is open (Plans & Pricing, Owner accounts) */
+.admin-module-content--blurred {
+  filter: blur(8px);
+  pointer-events: none;
+  user-select: none;
+  transition: filter 150ms ease-out;
+}
+
+/* Create Admin modal: wider, admin background + glass, two-column layout */
+.admin-modal-dialog--create-admin,
+.admin-modal-dialog--edit-owner {
+  max-width: 640px;
+  width: 100%;
+  max-height: calc(100vh - 48px);
+  display: flex;
+  flex-direction: column;
+  background: #1A1E2F;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.4);
+}
+
+.admin-modal-body--edit-owner-layout {
+  display: flex;
+  flex-direction: row;
+  gap: 24px;
+  align-items: flex-start;
+  overflow: visible;
+  flex: 0 0 auto;
+  min-height: 0;
+}
+
+/* Edit Owner: no scroll – compact grid so everything fits */
+.admin-create-fields-column.admin-edit-owner-fields {
+  overflow: visible;
+  max-height: none;
+  gap: 12px;
+}
+
+.admin-edit-owner-editable {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.admin-edit-owner-editable .admin-modal-field-row {
+  gap: 12px;
+}
+
+.admin-edit-owner-full-width {
+  width: 100%;
+}
+
+.admin-edit-owner-readonly {
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.admin-edit-owner-readonly-title {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.5);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 8px;
+}
+
+.admin-edit-owner-readonly-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 16px;
+}
+
+.admin-edit-owner-readonly-grid .admin-modal-field label {
+  font-size: 0.8rem;
+}
+
+.admin-edit-owner-readonly-grid .admin-modal-select--readonly {
+  padding: 8px 12px;
+  font-size: 0.85rem;
+}
+
+.admin-modal-body--create-admin-layout {
+  display: flex;
+  flex-direction: row;
+  gap: 28px;
+  align-items: flex-start;
+  overflow: hidden;
+  flex: 1 1 auto;
+  min-height: 200px;
+}
+
+.admin-create-profile-column {
+  flex-shrink: 0;
+  width: 180px;
+  min-width: 180px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.admin-create-profile-label {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.9);
+  margin: 0;
+}
+
+.admin-create-profile-hint {
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.5);
+  margin: 0;
+}
+
+.admin-create-fields-column {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow-y: auto;
+  max-height: calc(100vh - 220px);
+  padding-right: 4px;
+  margin-right: -4px;
+}
+
+.admin-modal-field-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.admin-modal-select {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.95);
+  font-size: 0.9rem;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.admin-modal-select:focus {
+  outline: none;
+  border-color: rgba(167, 139, 250, 0.6);
+}
+
+/* Left column: Role & Status (Create Admin modal) */
+.admin-create-left-fields {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.admin-create-profile-column .admin-modal-field label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.9);
+  margin-bottom: 6px;
+}
+
+/* Role dropdown: dark field, white text, chevron; list always readable (light bg + dark text when open) */
+.admin-modal-select--role {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  background-color: #3C3E49;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 10px;
+  color: #fff;
+  padding: 10px 36px 10px 14px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='rgba(255,255,255,0.9)' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  cursor: pointer;
+}
+
+.admin-modal-select--role:focus {
+  outline: none;
+  border-color: rgba(167, 139, 250, 0.5);
+}
+
+/* Dark mode: option list dark with visible light text */
+.admin-modal-select--role option,
+.admin-modal-select option {
+  background: #252a3d;
+  color: rgba(255, 255, 255, 0.95);
+  padding: 10px 14px;
+}
+
+.admin-modal-select--role option:checked,
+.admin-modal-select--role option:hover,
+.admin-modal-select option:checked,
+.admin-modal-select option:hover {
+  background: rgba(167, 139, 250, 0.35);
+  color: rgba(255, 255, 255, 1);
+}
+
+/* Status: read-only, same look as Role field */
+/* Permission Request view modal */
+.admin-modal-dialog--permission-view {
+  max-width: 420px;
+}
+
+.admin-modal-body--permission-view {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.admin-permission-view-user {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.admin-permission-view-avatar {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: rgba(167, 139, 250, 0.2);
+  border: 1px solid rgba(167, 139, 250, 0.3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.admin-permission-view-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.admin-permission-view-avatar span {
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.admin-permission-view-name {
+  font-size: 1rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.95);
+}
+
+.admin-permission-view-description {
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.admin-modal-select--readonly {
+  background-color: #3C3E49;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 10px;
+  color: #fff;
+  padding: 10px 14px;
+  font-size: 0.9rem;
+  cursor: default;
+  opacity: 0.9;
+}
+
+/* Profile picture upload */
+.admin-profile-upload-wrap label:first-child {
+  display: block;
+  margin-bottom: 8px;
+}
+
+.admin-profile-upload {
+  position: relative;
+}
+
+.admin-profile-upload-input {
+  position: absolute;
+  width: 0.1px;
+  height: 0.1px;
+  opacity: 0;
+  overflow: hidden;
+  z-index: -1;
+}
+
+.admin-profile-upload-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 120px;
+  padding: 20px;
+  border: 2px dashed rgba(255, 255, 255, 0.25);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease;
+  gap: 8px;
+}
+
+.admin-profile-upload-label:hover {
+  border-color: rgba(167, 139, 250, 0.5);
+  background: rgba(167, 139, 250, 0.08);
+  color: rgba(255, 255, 255, 0.9);
+}
+
+/* Circular profile upload (Create Admin modal left column) */
+.admin-profile-upload-label--circle {
+  width: 128px;
+  height: 128px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.admin-profile-upload-label--circle:hover {
+  border-color: rgba(167, 139, 250, 0.5);
+  background: rgba(167, 139, 250, 0.08);
+}
+
+.admin-profile-upload-preview {
+  max-width: 100%;
+  max-height: 100px;
+  border-radius: 8px;
+  object-fit: contain;
+}
+
+.admin-profile-upload-preview--circle {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.admin-edit-avatar-initial {
+  width: 128px;
+  height: 128px;
+  min-height: 0;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2.5rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.9);
+  background: rgba(167, 139, 250, 0.25);
+  border: 2px solid rgba(167, 139, 250, 0.4);
+}
+
+.admin-default-pw-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 60;
+}
+
+.admin-default-pw-card {
+  max-width: 420px;
+  width: 100%;
+  padding: 24px 28px;
+  border-radius: 16px;
+  background: #1A1E2F;
+  border: 1px solid rgba(251, 191, 36, 0.65);
+  border-left-width: 4px;
+  border-left-color: #FBBF24;
+  box-shadow: 0 24px 80px rgba(15, 23, 42, 0.95);
+}
+
+.admin-default-pw-title {
+  margin: 0 0 8px;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #FBBF24;
+}
+
+.admin-default-pw-body {
+  margin: 0 0 18px;
+  font-size: 0.9rem;
+  color: rgba(254, 249, 195, 0.9);
+}
+
+.admin-default-pw-card::before {
+  content: '!';
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  margin-bottom: 10px;
+  background: rgba(251, 191, 36, 0.18);
+  color: #FBBF24;
+  font-weight: 800;
+  font-size: 1rem;
+}
+
+.admin-default-pw-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.admin-input-with-icon {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.admin-input-with-icon .admin-input-icon-left {
+  position: absolute;
+  left: 14px;
+  color: rgba(255, 255, 255, 0.5);
+  pointer-events: none;
+}
+
+.admin-input-with-icon input {
+  width: 100%;
+  padding: 10px 14px 10px 42px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.95);
+  font-size: 0.9rem;
+  box-sizing: border-box;
+}
+
+.admin-input-with-icon input:focus {
+  outline: none;
+  border-color: rgba(167, 139, 250, 0.6);
+}
+
+/* Password field with eye toggle on the right */
+.admin-input-with-icon--password {
+  position: relative;
+}
+.admin-input-with-icon--password input {
+  padding-right: 42px;
+}
+.admin-input-with-icon--password .admin-input-icon-right {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  padding: 4px;
+  cursor: pointer;
+  color: rgba(255, 255, 255, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.admin-input-with-icon--password .admin-input-icon-right:hover {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+/* Create Account / Save / Archive button: center icon + text */
+.admin-btn--loading-wrap {
+  min-width: 140px;
+  justify-content: center;
+}
+
+.admin-btn-loading-spinner {
+  animation: admin-spin 0.8s linear infinite;
+}
+
+@keyframes admin-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Table loading / error (Super Admin accounts from API) */
+.admin-table-loading,
+.admin-table-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 48px 24px;
+  color: var(--admin-muted, #94a3b8);
+}
+.admin-table-loading span {
+  font-size: 0.9375rem;
+}
+.admin-table-error p {
+  margin: 0;
+  color: var(--admin-text, #e2e8f0);
+}
+.admin-table-error .admin-btn {
+  margin-top: 8px;
+}
+
+/* ========== Settings page: layout and nav ========== */
+.admin-settings {
+  padding-bottom: 24px;
+}
+
+.admin-settings-layout {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  gap: 32px;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .admin-settings-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.admin-settings-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  position: sticky;
+  top: 24px;
+}
+
+.admin-settings-nav-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.admin-settings-nav-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: rgba(255, 255, 255, 0.95);
+}
+
+.admin-settings-nav-btn.active {
+  background: rgba(167, 139, 250, 0.2);
+  border-color: rgba(167, 139, 250, 0.45);
+  color: rgba(255, 255, 255, 0.98);
+}
+
+.admin-settings-nav-btn--danger.active {
+  background: rgba(239, 68, 68, 0.15);
+  border-color: rgba(239, 68, 68, 0.4);
+}
+
+.admin-settings-nav-icon {
+  flex-shrink: 0;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.admin-settings-nav-btn.active .admin-settings-nav-icon {
+  color: rgba(167, 139, 250, 0.95);
+}
+
+.admin-settings-nav-btn--danger.active .admin-settings-nav-icon {
+  color: rgba(239, 68, 68, 0.9);
+}
+
+.admin-settings-content {
+  min-width: 0;
+}
+
+.admin-settings-card {
+  padding: 28px;
+}
+
+.admin-settings-card-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.95);
+  margin: 0 0 8px 0;
+}
+
+.admin-settings-title-icon {
+  flex-shrink: 0;
+  color: rgba(167, 139, 250, 0.9);
+}
+
+.admin-settings-title-icon--danger {
+  color: rgba(239, 68, 68, 0.9);
+}
+
+.admin-settings-card-desc {
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.75);
+  margin: 0 0 20px 0;
+  line-height: 1.5;
+}
+
+.admin-settings-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  margin-bottom: 24px;
+}
+
+.admin-settings-profile-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 32px;
+  flex-wrap: wrap;
+}
+
+.admin-settings-profile-upload {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+  text-align: center;
+}
+
+.admin-settings-profile-upload .admin-field-label {
+  margin: 0 0 4px 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.admin-settings-profile-hint {
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.5);
+  margin: 0;
+}
+
+.admin-settings-profile-fields {
+  flex: 1;
+  min-width: 280px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.admin-settings-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.admin-settings-form .admin-field-label {
+  margin: 0 0 4px 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.admin-settings-form .admin-input {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.admin-settings-form .admin-field-hint {
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.5);
+  margin: 4px 0 0 0;
+}
+
+.admin-settings-form--narrow {
+  max-width: 520px;
+}
+
+.admin-settings-form--narrow .admin-input {
+  max-width: 100%;
+}
+
+.admin-settings-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+@media (max-width: 600px) {
+  .admin-settings-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.admin-settings-card-actions {
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.admin-settings-notifications {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.admin-settings-notification-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 18px 20px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+}
+
+.admin-settings-notification-label {
+  display: block;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.9);
+  margin-bottom: 4px;
+  font-size: 0.95rem;
+}
+
+.admin-settings-notification-desc {
+  display: block;
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.55);
+  line-height: 1.45;
+}
+
+.admin-settings-status-alert {
+  padding: 20px;
+  background: rgba(239, 68, 68, 0.08);
+  border: 1px solid rgba(239, 68, 68, 0.25);
+  border-radius: 12px;
+  margin-bottom: 24px;
+}
+
+.admin-settings-status-alert-icon {
+  margin-bottom: 12px;
+}
+
+.admin-settings-status-alert-title {
+  font-size: 1rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.95);
+  margin: 0 0 6px 0;
+}
+
+.admin-settings-status-alert-desc {
+  font-size: 0.875rem;
+  color: rgba(255, 255, 255, 0.65);
+  margin: 0;
+  line-height: 1.5;
+}
+
+/* Settings confirmation overlay */
+.admin-settings-confirm-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10000;
+  padding: 20px;
+}
+
+.admin-settings-confirm-dialog {
+  background: #1A1E2F;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  padding: 24px;
+  max-width: 420px;
+  width: 100%;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+}
+
+.admin-settings-confirm-title {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.95);
+  margin: 0 0 12px 0;
+}
+
+.admin-settings-confirm-desc {
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.65);
+  margin: 0 0 20px 0;
+  line-height: 1.5;
+}
+
+.admin-settings-confirm-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+}
+
+/* Dashboard: print / Export to PDF */
+@media print {
+  .admin-dashboard-module .admin-dashboard-toolbar {
+    display: none !important;
+  }
+
+  .admin-dashboard-module,
+  .admin-dashboard-module .admin-card,
+  .admin-dashboard-module .admin-stat-card,
+  .admin-dashboard-module .admin-chart-card,
+  .admin-dashboard-module .admin-alerts-card {
+    background: #fff !important;
+    color: #000 !important;
+    border-color: #333 !important;
+  }
+
+  .admin-dashboard-module .admin-stat-label,
+  .admin-dashboard-module .admin-stat-value,
+  .admin-dashboard-module .admin-chart-title,
+  .admin-dashboard-module .admin-alerts-title,
+  .admin-dashboard-module .admin-chart-interpretation,
+  .admin-dashboard-module .admin-alert-title,
+  .admin-dashboard-module .admin-section-header h2,
+  .admin-dashboard-module .admin-section-header p {
+    color: #000 !important;
+  }
+
+  .admin-dashboard-module .admin-stat-muted,
+  .admin-dashboard-module .admin-chart-labels,
+  .admin-dashboard-module .admin-alert-time {
+    color: #333 !important;
+  }
+
+  .admin-dashboard-module .admin-chart-bar {
+    background: rgba(99, 102, 241, 0.35) !important;
+  }
+
+  .admin-dashboard-module .admin-chart-bar--secondary {
+    background: rgba(59, 130, 246, 0.35) !important;
+  }
+
+  .admin-dashboard-module .admin-chart-interpretation {
+    background: #f0f0f0 !important;
+    border-color: #ccc !important;
+  }
+}
+
+/* Print-only store header: hidden on screen */
+.print-store-header {
+  display: none !important;
+}
+
+/* ============================================================
+   SECTION: Global Print / Export to PDF (all users)
+   PURPOSE: Industry-standard PDF: page setup, store header, hide chrome,
+            professional tables (borders, header bg, zebra), full data, dark text.
+   ============================================================ */
+@media print {
+  /* ----- Page setup: A4, margins ----- */
+  @page {
+    size: A4;
+    margin: 1.25cm;
+  }
+
+  /* ----- Hide entire sidebar, navbar, backdrop, modals, toasts ----- */
+  .admin-sidebar,
+  .admin-sidebar-backdrop,
+  .admin-navbar,
+  .admin-default-pw-overlay,
+  .admin-logout-confirm-overlay,
+  .admin-export-pdf-overlay,
+  .admin-notifications-overlay,
+  .admin-notifications-modal,
+  .admin-toast,
+  [role="dialog"] {
+    display: none !important;
+  }
+
+  /* ----- Main content full width (no sidebar offset) ----- */
+  .admin-body {
+    display: block !important;
+    margin-left: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: auto !important;
+  }
+
+  .admin-main {
+    flex: none !important;
+    max-width: 100% !important;
+    padding: 16px 0 0 !important;
+    overflow: visible !important;
+    min-height: auto !important;
+    height: auto !important;
+  }
+
+  /* ----- Store information header (visible only in print) ----- */
+  .print-store-header {
+    display: block !important;
+    padding: 10px 0 14px;
+    margin: 0 0 18px 0;
+    border-bottom: 2px solid #1a1a1a;
+    break-after: avoid;
+  }
+
+  .print-store-header__inner {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  /* Store logo (circle) beside store information */
+  .print-store-header__store-block {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 14px;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .print-store-header__logo-wrap {
+    flex-shrink: 0;
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    overflow: hidden;
+    border: 1px solid #333;
+    background: #f0f0f0;
+  }
+
+  .print-store-header__logo,
+  .print-store-header__logo--circle {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .print-store-header__logo-placeholder {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: #000 !important;
+    background: #e5e5e5 !important;
+    border: 1px solid #333;
+  }
+
+  .print-store-header__system-logo-wrap {
+    flex-shrink: 0;
+  }
+
+  .print-store-header__system-logo {
+    width: 120px;
+    height: auto;
+    object-fit: contain;
+  }
+
+  .print-store-header__name {
+    margin: 0 0 2px 0;
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: #000 !important;
+  }
+
+  .print-store-header__info {
+    text-align: left;
+    min-width: 0;
+  }
+
+  .print-store-header__location,
+  .print-store-header__code,
+  .print-store-header__contact {
+    margin: 0 0 1px 0;
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: #1a1a1a !important;
+  }
+
+  .print-store-header__generated {
+    margin: 6px 0 0 0;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: #333 !important;
+  }
+
+  /* ----- Hide all interactive UI in print (buttons, toolbars only; do not hide content) ----- */
+  button,
+  .admin-btn,
+  .admin-icon-btn,
+  .admin-toolbar-export-pdf,
+  .admin-dashboard-export-pdf,
+  .admin-audit-export-pdf,
+  .admin-table-actions,
+  .admin-section-header .actions,
+  .admin-dashboard-toolbar,
+  .admin-audit-actions,
+  .admin-table-toolbar,
+  .admin-toolbar-actions,
+  .admin-pagination,
+  .admin-filters-row button,
+  .reports-filters-row button,
+  .admin-search-row button,
+  .admin-drp-and-reset button,
+  [class*="-toolbar"] button {
+    display: none !important;
+  }
+
+  /* ----- Page and content: white background, black/dark text ----- */
+  body,
+  .admin-layout,
+  .admin-body,
+  .admin-main,
+  .admin-module,
+  .admin-page {
+    background: #fff !important;
+    color: #000 !important;
+    font-weight: 500;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* ----- Ensure report/list content containers are visible (date range data, tables, cards) ----- */
+  .admin-module,
+  .admin-table-card,
+  .admin-table-wrap,
+  .admin-card,
+  .admin-report-chart-card,
+  .admin-report-chart-placeholder-card {
+    display: block !important;
+    visibility: visible !important;
+    overflow: visible !important;
+    max-height: none !important;
+    opacity: 1 !important;
+  }
+
+  /* Ensure main content area (everything after print header) is visible and not clipped */
+  .admin-main > *:not(.print-store-header):not(.admin-banner) {
+    display: block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    max-height: none !important;
+  }
+
+  /* Tables: force correct display so table body and rows print (critical for data) */
+  .admin-table-wrap {
+    overflow: visible !important;
+    display: block !important;
+  }
+  table.admin-table,
+  .admin-table,
+  table {
+    display: table !important;
+    width: 100% !important;
+    visibility: visible !important;
+  }
+  .admin-table thead,
+  thead {
+    display: table-header-group !important;
+    visibility: visible !important;
+  }
+  .admin-table tbody,
+  tbody {
+    display: table-row-group !important;
+    visibility: visible !important;
+  }
+  .admin-table tr,
+  .admin-table tbody tr,
+  tr {
+    display: table-row !important;
+    visibility: visible !important;
+  }
+  .admin-table th,
+  .admin-table td,
+  .admin-table-cell,
+  th,
+  td {
+    display: table-cell !important;
+    visibility: visible !important;
+  }
+
+  /* ----- Force dashboard/report data to show in PDF (stats grid, charts, report cards) ----- */
+  .admin-stats-grid,
+  .admin-dashboard-charts-grid,
+  .admin-dashboard-grid,
+  .manager-stats-grid,
+  .accounting-stats-grid {
+    display: grid !important;
+    visibility: visible !important;
+    max-height: none !important;
+    opacity: 1 !important;
+  }
+
+  /* Superadmin dashboard: chart headers, alerts card, alert items */
+  .admin-chart-header,
+  .admin-alerts-header,
+  .admin-alerts-list,
+  .admin-alert-item,
+  .admin-alerts-badge {
+    display: block !important;
+    visibility: visible !important;
+  }
+  .admin-alerts-list {
+    display: block !important;
+  }
+  .admin-alert-item {
+    display: flex !important;
+  }
+
+  /* Audit logs & My Audit Log: ensure module content prints (no blur) */
+  .admin-module-content,
+  .admin-module-content--blurred {
+    display: block !important;
+    visibility: visible !important;
+    filter: none !important;
+    pointer-events: auto !important;
+    opacity: 1 !important;
+  }
+
+  /* Reports Health: status and error logs card */
+  .admin-health-ok,
+  .admin-health-logs {
+    display: block !important;
+    visibility: visible !important;
+    color: #000 !important;
+    background: #fff !important;
+    border: 1px solid #333 !important;
+  }
+
+  /* Report content wrapper (Financial/Growth/Health animate-fade-in blocks) */
+  .admin-animate-fade-in {
+    opacity: 1 !important;
+    visibility: visible !important;
+  }
+
+  /* Audit log table: user cell layout */
+  .admin-table-user,
+  .admin-table-avatar,
+  .admin-table-name,
+  .admin-table-muted {
+    visibility: visible !important;
+    color: #000 !important;
+  }
+  .admin-table-user {
+    display: flex !important;
+  }
+
+  /* Accounting/Manager dashboard layout: two-col and cards must print */
+  .accounting-two-col,
+  .manager-two-col {
+    display: grid !important;
+    visibility: visible !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  .admin-dashboard-module .admin-stat-card,
+  .admin-dashboard-module .admin-chart-card,
+  .admin-report-chart-card,
+  .admin-chart-card {
+    display: block !important;
+    visibility: visible !important;
+    overflow: visible !important;
+    max-height: none !important;
+  }
+
+  .card-header,
+  .admin-chart-interpretation,
+  .accounting-summary-item,
+  .accounting-indicator-row,
+  .accounting-progress-bar,
+  .accounting-progress-fill {
+    display: block !important;
+    visibility: visible !important;
+  }
+
+  .accounting-summary-item {
+    display: flex !important;
+  }
+
+  /* ECharts container (SVG/canvas wrapper) must be visible and sized for print */
+  .admin-main [class*="echarts"],
+  .admin-module [class*="echarts"] {
+    visibility: visible !important;
+    opacity: 1 !important;
+    height: 220px !important;
+    min-height: 200px !important;
+    width: 100% !important;
+    display: block !important;
+  }
+  .admin-main [class*="echarts"] canvas,
+  .admin-main [class*="echarts"] svg,
+  .admin-module [class*="echarts"] canvas,
+  .admin-module [class*="echarts"] svg {
+    visibility: visible !important;
+    opacity: 1 !important;
+    max-width: 100% !important;
+  }
+
+  .admin-card,
+  .admin-stat-card,
+  .admin-chart-card,
+  .admin-alerts-card,
+  .summary-card,
+  .report-section,
+  .reports-filters {
+    background: #fff !important;
+    color: #000 !important;
+    border: 1px solid #333 !important;
+    break-inside: avoid;
+  }
+
+  .admin-section-header h2,
+  .admin-section-header p,
+  .page-title,
+  .page-subtitle,
+  .summary-label,
+  .summary-value,
+  .section-header h3,
+  .admin-stat-label,
+  .admin-stat-value,
+  .admin-chart-title,
+  .admin-alerts-title,
+  .filter-group label,
+  .card-header h3,
+  .admin-report-chart-header h3 {
+    color: #000 !important;
+    font-weight: 600;
+  }
+
+  /* Section header container must be visible (title + subtitle above reports) */
+  .admin-section-header {
+    display: block !important;
+    visibility: visible !important;
+  }
+
+  .admin-stat-muted,
+  .admin-chart-labels,
+  .admin-alert-time {
+    color: #1a1a1a !important;
+    font-weight: 500;
+  }
+
+  /* ----- Professional tables: header background, borders, zebra rows ----- */
+  .admin-table,
+  .data-table,
+  table {
+    width: 100% !important;
+    background: #fff !important;
+    border-collapse: collapse;
+    break-inside: avoid;
+    font-size: 0.85rem;
+  }
+
+  .admin-table thead,
+  .data-table thead {
+    background: #e8e8e8 !important;
+    border-bottom: 2px solid #1a1a1a !important;
+  }
+
+  .admin-table thead th,
+  .data-table thead th {
+    color: #000 !important;
+    font-weight: 700;
+    padding: 10px 12px !important;
+    border: 1px solid #333 !important;
+    background: #e8e8e8 !important;
+    text-align: left;
+  }
+
+  .admin-table tbody td,
+  .data-table tbody td,
+  .admin-table td,
+  .data-table td,
+  .admin-table-cell {
+    color: #000 !important;
+    border: 1px solid #ccc !important;
+    padding: 8px 12px !important;
+    font-weight: 500;
+  }
+
+  .admin-table tbody tr:nth-child(even) td,
+  .data-table tbody tr:nth-child(even) td {
+    background: #f5f5f5 !important;
+  }
+
+  .admin-table tbody tr:nth-child(odd) td,
+  .data-table tbody tr:nth-child(odd) td {
+    background: #fff !important;
+  }
+
+  .admin-table-wrap,
+  .admin-table-card {
+    break-inside: avoid;
+  }
+
+  /* Status badges: readable colors in print */
+  .status-badge,
+  .status-success {
+    color: #0a4a0a !important;
+    font-weight: 600;
+  }
+
+  .status-pending {
+    color: #5c4a00 !important;
+    font-weight: 600;
+  }
+
+  .status-error,
+  .status-failed,
+  .status-rejected {
+    color: #8b0000 !important;
+    font-weight: 600;
+  }
+
+  .admin-chart-bar {
+    background: #a0a0c0 !important;
+  }
+
+  .admin-chart-bar--secondary {
+    background: #7ba3d4 !important;
+  }
+
+  .admin-chart-interpretation {
+    background: #f0f0f0 !important;
+    border: 1px solid #333 !important;
+    color: #000 !important;
+    font-weight: 500;
+  }
+
+  /* Force all text in main content to be dark and readable */
+  .admin-main p,
+  .admin-main span,
+  .admin-main li,
+  .admin-main a,
+  .admin-main label {
+    color: #000 !important;
+  }
+
+  .admin-main .admin-stat-value,
+  .admin-main .summary-value,
+  .admin-main .admin-report-stat-value {
+    font-weight: 600;
+    color: #000 !important;
+  }
+
+  /* Links: no underline in print, keep black */
+  .admin-main a[href] {
+    text-decoration: none;
+  }
+
+  /* ----- Role-specific: Manager, Cashier, Accounting (all five users PDF) ----- */
+  .manager-stat-card,
+  .manager-stat-icon,
+  .manager-low-stock-item,
+  .manager-two-col,
+  .accounting-stat-icon,
+  .accounting-summary-label,
+  .accounting-summary-value,
+  .accounting-two-col,
+  .accounting-progress-bar,
+  .accounting-progress-fill,
+  .cashier-stat-card,
+  .admin-table-name,
+  .admin-table-muted {
+    color: #000 !important;
+    background: transparent !important;
+    border-color: #333 !important;
+  }
+
+  .manager-stat-card,
+  .accounting-stat-card,
+  .cashier-stat-card {
+    background: #fff !important;
+    border: 1px solid #333 !important;
+  }
+
+  .admin-table-name,
+  .admin-table-muted {
+    color: #1a1a1a !important;
+  }
+}
+
+/* ============================================================
+   SECTION: Responsive Breakpoints
+   PURPOSE: Tablet and mobile adjustments for layout, tables, cards, modals, and filters
+   ============================================================ */
+/* ==========================================
+   RESPONSIVE BREAKPOINTS
+   ========================================== */
+
+/* ========== Tablet (<=1024px) ========== */
+@media (max-width: 1024px) {
+  /* Stats grid — unified for Admin, Manager, Accounting, Owner, Cashier */
+  .admin-stats-grid,
+  .manager-stats-grid,
+  .accounting-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  /* Dashboard charts */
+  .admin-dashboard-charts-grid {
+    grid-template-columns: 1fr;
+  }
+
+  /* Dashboard grid (chart + alerts) */
+  .admin-dashboard-grid {
+    grid-template-columns: 1fr;
+  }
+
+  /* Store layout */
+  .admin-store-layout {
+    grid-template-columns: 1fr;
+    max-height: none;
+    overflow: visible;
+  }
+
+  .admin-store-list-card {
+    max-height: 400px;
+  }
+
+  .admin-store-detail-card {
+    max-height: none;
+  }
+
+  /* Settings layout */
+  .admin-settings-layout {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+
+  .admin-settings-nav {
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .admin-settings-nav-btn {
+    padding: 10px 14px;
+    font-size: 0.85rem;
+  }
+
+  /* Plans grid */
+  .admin-plans-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  /* Subscription plans in store modal */
+  .admin-store-subscription-plans {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  /* Wider modals */
+  .admin-modal-dialog--create-admin,
+  .admin-modal-dialog--edit-owner {
+    max-width: 95vw;
+  }
+
+  /* Create admin modal: stack columns */
+  .admin-modal-body--create-admin-layout {
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .admin-create-profile-column {
+    width: 100%;
+    min-width: 0;
+    flex-direction: row;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .admin-profile-upload-label--circle {
+    width: 80px;
+    height: 80px;
+  }
+
+  .admin-create-fields-column {
+    max-height: none;
+    overflow-y: visible;
+  }
+
+  /* Edit owner modal: stack columns */
+  .admin-modal-body--edit-owner-layout {
+    flex-direction: column;
+  }
+
+  .admin-edit-owner-readonly-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ========== Mobile (<=768px) ========== */
+@media (max-width: 768px) {
+  /* Section header */
+  .admin-section-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .admin-section-header h2 {
+    font-size: 1.25rem;
+  }
+
+  .admin-section-header .actions {
+    width: 100%;
+  }
+
+  /* Stats grid — unified across all users */
+  .admin-stats-grid,
+  .manager-stats-grid,
+  .accounting-stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+  }
+
+  .manager-chart-placeholder,
+  .accounting-chart-placeholder {
+    height: 150px;
+  }
+
+  /* Dashboard toolbar */
+  .admin-dashboard-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .admin-dashboard-filter-group {
+    width: 100%;
+  }
+
+  .admin-dashboard-date-row {
+    flex-wrap: wrap;
+  }
+
+  .admin-dashboard-export-pdf {
+    margin-left: 0;
+    width: 100%;
+    justify-content: center;
+  }
+
+  /* Ensure section subtitle wraps nicely */
+  .admin-section-header p {
+    max-width: 100%;
+    white-space: normal;
+  }
+
+  /* Charts */
+  .admin-dashboard-charts-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .admin-dashboard-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  /* Table toolbar */
+  .admin-table-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    margin: -16px -16px 0 -16px;
+    padding: 12px 16px;
+  }
+
+  .admin-table-card .admin-table-wrap {
+    margin: 0 -16px -16px -16px;
+  }
+
+  .admin-audit-card .admin-table-wrap {
+    margin: 0 -16px -16px -16px;
+  }
+
+  .admin-pagination {
+    margin: 12px -16px -16px -16px;
+    padding: 10px 16px;
+  }
+
+  .admin-audit-card .admin-pagination {
+    margin: 12px -16px -16px -16px;
+    padding: 10px 16px;
+  }
+
+  .admin-search-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .admin-toolbar-left {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .admin-toolbar-left .admin-search-wrap {
+    max-width: 100%;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .admin-search-row .admin-search-wrap {
+    flex: 1;
+    width: 100%;
+  }
+
+  .admin-toolbar-right {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .admin-search-input,
+  .admin-input {
+    min-width: 0;
+    width: 100%;
+  }
+
+  /* Touch-friendly buttons & controls */
+  .admin-btn,
+  .admin-toolbar-reset,
+  .admin-toolbar-export-pdf,
+  .admin-dashboard-export-pdf,
+  .admin-audit-export-pdf,
+  .admin-pagination-btn,
+  .admin-pagination-num,
+  .admin-icon-btn,
+  .admin-store-filter-btn,
+  .admin-filter-btn,
+  .admin-tab-btn,
+  .admin-settings-nav-btn,
+  .admin-btn-apply-filter,
+  .admin-toolbar-status-toggle button {
+    min-height: 44px;
+  }
+
+  /* Touch-friendly form fields */
+  .admin-input,
+  .admin-search-input,
+  .admin-audit-date-input,
+  .admin-dashboard-date-input,
+  .admin-modal-field input,
+  .admin-modal-select,
+  .admin-select,
+  .admin-date-input {
+    min-height: 44px;
+  }
+
+  /* Audit search/filter toolbar */
+  .admin-audit-actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .admin-audit-actions--inside-table.admin-audit-actions {
+    flex-wrap: wrap;
+    margin: -16px -16px 0 -16px;
+    padding: 12px 16px;
+  }
+
+  .admin-audit-search-wrap {
+    flex: 1;
+    min-width: 0;
+    max-width: 100%;
+    width: 100%;
+  }
+
+  .admin-audit-toolbar-right {
+    margin-left: 0;
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  /* Date range picker */
+  .admin-audit-date-range--inline {
+    flex-wrap: wrap;
+    height: auto;
+  }
+
+  .admin-drp-dropdown {
+    min-width: 0;
+    width: calc(100vw - 32px);
+    max-width: 560px;
+    left: auto;
+    right: 0;
+  }
+
+  .admin-drp-body {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .admin-drp-calendars {
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .admin-drp-presets {
+    flex-direction: row;
+    flex-wrap: wrap;
+    min-width: 0;
+    gap: 4px;
+  }
+
+  .admin-drp-preset {
+    padding: 6px 10px;
+    font-size: 0.82rem;
+  }
+
+  .admin-drp-footer {
+    flex-direction: column;
+    gap: 10px;
+    align-items: stretch;
+  }
+
+  .admin-drp-footer-actions {
+    justify-content: flex-end;
+  }
+
+  /* Date filters in toolbar (DRP variant) */
+  .admin-date-filters--drp .admin-drp-dropdown {
+    min-width: 0;
+    width: calc(100vw - 32px);
+    max-width: 460px;
+  }
+
+  .admin-date-filters--drp .admin-drp-body {
+    flex-direction: column;
+  }
+
+  .admin-date-filters--drp .admin-drp-calendars {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  /* DRP and Reset row */
+  .admin-drp-and-reset {
+    flex-wrap: wrap;
+  }
+
+  /* Table responsiveness */
+  .admin-table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    margin: 0 -16px;
+    padding: 0 16px;
+  }
+
+  .admin-table {
+    min-width: 600px;
+  }
+
+  .admin-table th,
+  .admin-table td {
+    padding: 10px 12px;
+    font-size: 0.82rem;
+  }
+
+  .admin-table th:first-child,
+  .admin-table td:first-child {
+    padding-left: 16px;
+  }
+
+  .admin-table th:last-child,
+  .admin-table td:last-child {
+    padding-right: 16px;
+  }
+
+  .admin-table-card {
+    padding: 16px;
+  }
+
+  .admin-table-card-header {
+    margin: -16px -16px 0 -16px;
+    border-radius: 14px 14px 0 0;
+  }
+
+  /* Cards — unified across all users */
+  .admin-card,
+  .manager-stat-card,
+  .accounting-stat-card {
+    padding: 16px;
+  }
+
+  .admin-chart-card {
+    padding: 16px;
+  }
+
+  .admin-alerts-card {
+    padding: 16px;
+  }
+
+  /* Modals */
+  .admin-modal-backdrop {
+    padding: 12px;
+    align-items: flex-end;
+  }
+
+  .admin-modal-dialog {
+    width: 95vw;
+    max-width: 95vw;
+    max-height: 90vh;
+    border-radius: 16px 16px 0 0;
+    padding: 20px;
+  }
+
+  .admin-modal-dialog--create-admin,
+  .admin-modal-dialog--edit-owner {
+    max-width: 95vw;
+    max-height: 90vh;
+  }
+
+  .admin-modal-dialog.admin-store-audit-modal {
+    width: 95vw;
+    max-width: 95vw;
+    height: 90vh;
+    max-height: 90vh;
+  }
+
+  .admin-modal-dialog.admin-store-subscription-modal {
+    width: 95vw;
+    max-width: 95vw;
+    max-height: 90vh;
+  }
+
+  .admin-store-subscription-plans {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .admin-modal-field-row {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .admin-modal-title {
+    font-size: 1.1rem;
+  }
+
+  /* Plans grid */
+  .admin-plans-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .admin-plan-card {
+    padding: 20px;
+  }
+
+  /* Modules grid */
+  .admin-modules-tabs {
+    gap: 6px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    flex-wrap: nowrap;
+    padding-bottom: 4px;
+  }
+
+  .admin-modules-plan-dropdown-wrap {
+    width: 100%;
+  }
+
+  .admin-modules-plan-dropdown-btn {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .admin-modules-plan-dropdown {
+    min-width: 100%;
+    max-height: 240px;
+  }
+
+  .admin-tab-btn {
+    padding: 10px 16px;
+    font-size: 0.85rem;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .admin-modules-card--full {
+    padding: 16px;
+  }
+
+  .admin-modules-card-header {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .admin-modules-card-item {
+    padding: 14px 16px;
+    gap: 12px;
+  }
+
+  .admin-modules-card-item-inner {
+    gap: 12px;
+  }
+
+  /* Settings */
+  .admin-settings-layout {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .admin-settings-nav {
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .admin-settings-nav-btn {
+    padding: 10px 14px;
+    font-size: 0.85rem;
+    flex: 1;
+    min-width: 0;
+    justify-content: center;
+    text-align: center;
+    gap: 8px;
+  }
+
+  .admin-settings-card {
+    padding: 20px;
+  }
+
+  .admin-settings-profile-row {
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+  }
+
+  .admin-settings-profile-fields {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .admin-settings-row {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-settings-notification-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px 16px;
+  }
+
+  /* Pagination */
+  .admin-pagination {
+    gap: 4px;
+    padding-top: 12px;
+    margin-top: 12px;
+  }
+
+  .admin-pagination-num {
+    min-width: 32px;
+    height: 32px;
+    font-size: 0.82rem;
+  }
+
+  .admin-pagination-btn {
+    min-width: 32px;
+    height: 32px;
+  }
+
+  /* Store layout */
+  .admin-store-layout {
+    grid-template-columns: 1fr;
+    max-height: none;
+    overflow: visible;
+  }
+
+  .admin-store-list-card {
+    max-height: 350px;
+  }
+
+  .admin-store-detail-card {
+    max-height: none;
+  }
+
+  .admin-store-detail-cards {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .admin-store-detail-grid--wide {
+    grid-template-columns: 1fr;
+  }
+
+  /* Sort toggles */
+  .admin-sort-toggle {
+    flex-wrap: wrap;
+  }
+
+  /* Toolbar status toggles */
+  .admin-toolbar-status-toggle {
+    flex-wrap: wrap;
+  }
+
+  /* Filter dropdowns on mobile */
+  .admin-audit-filter-dropdown,
+  .admin-store-filter-dropdown,
+  .admin-toolbar-filter-dropdown,
+  .admin-dashboard-sort-dropdown {
+    right: 0;
+    left: auto;
+  }
+
+  /* Toast */
+  .admin-toast {
+    left: 12px;
+    right: 12px;
+    transform: none;
+  }
+
+  .admin-toast--exiting {
+    animation: admin-toast-exit-mobile 0.5s ease-in forwards;
+  }
+
+  @keyframes admin-toast-exit-mobile {
+    from { opacity: 1; transform: translateY(0); }
+    to { opacity: 0; transform: translateY(-30px); }
+  }
+
+  .admin-toast__content {
+    width: 100%;
+    justify-content: center;
+    padding: 12px 16px;
+    font-size: 0.9rem;
+  }
+
+  /* Export PDF modal */
+  .admin-export-pdf-modal {
+    max-width: 100%;
+    max-height: 85vh;
+  }
+
+  /* Confirmation dialog */
+  .admin-confirm-dialog {
+    max-width: 100%;
+  }
+
+  .admin-settings-confirm-dialog {
+    max-width: 100%;
+    margin: 0 8px;
+  }
+}
+
+/* ========== Small mobile (<=480px) ========== */
+@media (max-width: 480px) {
+  .admin-stats-grid,
+  .manager-stats-grid,
+  .accounting-stats-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .admin-stat-value {
+    font-size: 1.25rem;
+  }
+
+  .admin-section-header h2 {
+    font-size: 1.1rem;
+  }
+
+  .manager-chart-placeholder,
+  .accounting-chart-placeholder {
+    height: 120px;
+  }
+
+  .admin-btn {
+    padding: 8px 14px;
+    font-size: 0.82rem;
+  }
+
+  .admin-tab-btn {
+    padding: 8px 12px;
+    font-size: 0.8rem;
+  }
+
+  /* Export buttons full-width on very small screens */
+  .admin-toolbar-export-pdf,
+  .admin-audit-export-pdf,
+  .admin-dashboard-export-pdf {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .admin-table {
+    min-width: 500px;
+    font-size: 0.8rem;
+  }
+
+  .admin-table th,
+  .admin-table td {
+    padding: 6px 8px;
+  }
+
+  .admin-table th:first-child,
+  .admin-table td:first-child {
+    padding-left: 14px;
+  }
+
+  .admin-table th:last-child,
+  .admin-table td:last-child {
+    padding-right: 14px;
+  }
+
+  .admin-card,
+  .manager-stat-card,
+  .accounting-stat-card {
+    padding: 14px;
+    border-radius: 12px;
+  }
+
+  .admin-table-toolbar {
+    margin: -14px -14px 0 -14px;
+    padding: 10px 14px;
+  }
+
+  .admin-table-toolbar::before,
+  .admin-audit-actions--inside-table::before {
+    border-radius: 11px 11px 0 0;
+  }
+
+  .admin-audit-actions--inside-table.admin-audit-actions {
+    margin: -14px -14px 0 -14px;
+    padding: 10px 14px;
+  }
+
+  .admin-table-card .admin-table-wrap {
+    margin: 0 -14px -14px -14px;
+  }
+
+  .admin-table-card-header {
+    margin: -14px -14px 0 -14px;
+    border-radius: 12px 12px 0 0;
+  }
+
+  .admin-audit-card .admin-table-wrap {
+    margin: 0 -14px -14px -14px;
+  }
+
+  .admin-pagination {
+    margin: 10px -14px -14px -14px;
+    padding: 10px 14px;
+  }
+
+  .admin-audit-card .admin-pagination {
+    margin: 10px -14px -14px -14px;
+    padding: 10px 14px;
+  }
+
+  .admin-store-detail-cards {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-store-detail-hero-inner {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  /* Modals */
+  .admin-modal-dialog {
+    padding: 16px;
+    border-radius: 14px 14px 0 0;
+  }
+
+  .admin-modal-header {
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+  }
+
+  .admin-modal-actions {
+    margin-top: 16px;
+    padding-top: 12px;
+    flex-wrap: wrap;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .admin-modal-actions .admin-btn {
+    flex: 1 0 auto;
+    min-width: 0;
+    justify-content: center;
+  }
+
+  /* Settings nav - vertical on very small screens */
+  .admin-settings-nav {
+    flex-direction: column;
+  }
+
+  .admin-settings-nav-btn {
+    justify-content: flex-start;
+    text-align: left;
+  }
+
+  .admin-settings-card {
+    padding: 16px;
+  }
+
+  .admin-plans-grid {
+    gap: 12px;
+  }
+
+  .admin-plan-card {
+    padding: 16px;
+  }
+}

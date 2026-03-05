@@ -1,0 +1,439 @@
+/* ============================================================
+   FILE: AccountingLayout.css
+   PURPOSE: Accounting dashboard stats, charts, summaries,
+            P&L, petty cash and toolbar layouts
+   ============================================================ */
+
+/* ----------------------------------------------------------
+   SECTION: Dashboard stats & chart placeholders
+   ---------------------------------------------------------- */
+
+/* Accounting Layout - inherits from admin-ui.css and AdminLayout.css */
+/* Badge colors are unified in admin-ui.css */
+
+/* Stats, chart placeholders, summary grid, quick-actions, toolbars: admin-ui.css (unified for all users) */
+
+/* ========== Financial Summary Items (row layout inside cards) ========== */
+.accounting-summary-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.accounting-summary-item:last-child {
+  border-bottom: none;
+}
+
+/* .accounting-summary-label, .accounting-summary-value base in admin-ui.css */
+.accounting-summary-value--positive {
+  color: rgba(34, 197, 94, 0.95);
+}
+
+.accounting-summary-value--negative {
+  color: rgba(239, 68, 68, 0.95);
+}
+
+/* ========== Financial Indicator Row ========== */
+.accounting-indicator-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.accounting-indicator-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.accounting-indicator-dot--green { background: rgba(34, 197, 94, 0.9); }
+.accounting-indicator-dot--red { background: rgba(239, 68, 68, 0.9); }
+.accounting-indicator-dot--amber { background: rgba(251, 191, 36, 0.9); }
+
+.accounting-indicator-text {
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+/* ========== Two-Column Layout ========== */
+.accounting-two-col {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 20px;
+}
+
+/* Dashboard cards: ensure clickable area and cursor */
+.admin-dashboard-module .admin-card--clickable,
+.admin-dashboard-module .admin-stat-card.admin-card--clickable {
+  cursor: pointer;
+}
+
+.admin-dashboard-module .admin-card--clickable:focus-visible,
+.admin-dashboard-module .admin-stat-card.admin-card--clickable:focus-visible {
+  outline: 2px solid rgba(167, 139, 250, 0.7);
+  outline-offset: 2px;
+}
+
+.accounting-three-col {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+}
+
+/* ----------------------------------------------------------
+   SECTION: P&L, progress bars & petty cash
+   ---------------------------------------------------------- */
+
+/* ========== P&L Specific ========== */
+.accounting-pl-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.accounting-pl-row:last-child {
+  border-bottom: none;
+}
+
+.accounting-pl-row--total {
+  border-top: 2px solid rgba(255, 255, 255, 0.15);
+  border-bottom: none;
+  padding-top: 16px;
+  margin-top: 8px;
+}
+
+.accounting-pl-label {
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.accounting-pl-label--bold {
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.95);
+  font-size: 0.95rem;
+}
+
+.accounting-pl-amount {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.95);
+}
+
+.accounting-pl-amount--profit {
+  color: rgba(34, 197, 94, 0.95);
+  font-weight: 700;
+}
+
+/* ========== Tax Summary card (table format & design) ========== */
+.accounting-tax-summary-card .card-header {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  padding-bottom: 14px;
+  margin-bottom: 16px;
+}
+
+.accounting-tax-summary-section {
+  margin-bottom: 24px;
+}
+
+.accounting-tax-summary-section:last-of-type {
+  margin-bottom: 0;
+}
+
+.accounting-tax-summary-section__title {
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 10px 0;
+  margin-bottom: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.accounting-tax-summary-section__title--output {
+  color: rgba(167, 139, 250, 0.95);
+}
+
+.accounting-tax-summary-section__title--deductions {
+  color: rgba(34, 197, 94, 0.9);
+}
+
+.accounting-tax-summary-table-wrap {
+  overflow-x: auto;
+  margin-top: 0;
+}
+
+.accounting-tax-summary-table-wrap .admin-table {
+  margin-bottom: 0;
+}
+
+.accounting-tax-summary-table-wrap .admin-table th {
+  background: rgba(255, 255, 255, 0.06);
+  padding: 10px 14px;
+  font-size: 0.72rem;
+}
+
+.accounting-tax-summary-table-wrap .admin-table td {
+  padding: 12px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.accounting-tax-summary-total-row {
+  border-top: 2px solid rgba(255, 255, 255, 0.14) !important;
+  background: rgba(255, 255, 255, 0.03) !important;
+}
+
+.accounting-tax-summary-total-row td {
+  border-bottom: none !important;
+  padding-top: 12px !important;
+}
+
+.accounting-tax-summary-net {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 18px 0 0;
+  margin-top: 20px;
+  border-top: 2px solid rgba(167, 139, 250, 0.35);
+}
+
+.accounting-tax-summary-net__label {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.95);
+}
+
+.accounting-tax-summary-net__amount {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: rgba(239, 68, 68, 0.95);
+}
+
+.accounting-pl-amount--loss {
+  color: rgba(239, 68, 68, 0.95);
+  font-weight: 700;
+}
+
+/* ========== Progress Bar ========== */
+.accounting-progress-bar {
+  width: 100%;
+  height: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 4px;
+  overflow: hidden;
+  margin: 8px 0;
+}
+
+.accounting-progress-fill {
+  height: 100%;
+  border-radius: 4px;
+  transition: width 0.3s ease;
+}
+
+.accounting-progress-fill--green {
+  background: linear-gradient(90deg, rgba(34, 197, 94, 0.6), rgba(34, 197, 94, 0.9));
+}
+
+.accounting-progress-fill--purple {
+  background: linear-gradient(90deg, rgba(139, 92, 246, 0.6), rgba(167, 139, 250, 0.9));
+}
+
+.accounting-progress-fill--amber {
+  background: linear-gradient(90deg, rgba(251, 191, 36, 0.6), rgba(251, 191, 36, 0.9));
+}
+
+.accounting-progress-fill--red {
+  background: linear-gradient(90deg, rgba(239, 68, 68, 0.6), rgba(239, 68, 68, 0.9));
+}
+
+/* ========== Petty Cash Specific ========== */
+.accounting-petty-cash-balance {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px;
+  margin-bottom: 20px;
+}
+
+.accounting-petty-cash-amount {
+  font-size: 2rem;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.95);
+}
+
+.accounting-petty-cash-label {
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+/* Toolbar search icon (toolbar layout in admin-ui.css) */
+.accounting-toolbar-search {
+  position: relative;
+  min-width: 240px;
+}
+
+.accounting-toolbar-search-icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: rgba(255, 255, 255, 0.4);
+  pointer-events: none;
+}
+
+/* ========== Form layouts ========== */
+.accounting-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+}
+
+.accounting-form-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* ========== Notification badge on Bell ========== */
+.admin-navbar-notif-badge {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: rgba(239, 68, 68, 0.9);
+  color: #fff;
+  font-size: 0.65rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.admin-navbar-icon {
+  position: relative;
+}
+
+/* ----------------------------------------------------------
+   SECTION: Quick actions & responsive layouts
+   ---------------------------------------------------------- */
+
+/* Quick action label (card/icon/hover in admin-ui.css) */
+.accounting-quick-action-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+/* Accounting modal container (desktop / base) */
+.accounting-modal {
+  max-width: 720px;
+  width: 100%;
+}
+
+.accounting-modal-body {
+  max-height: calc(100vh - 200px);
+  overflow-y: auto;
+}
+
+/* ========== Tablet (<=1024px) ========== */
+@media (max-width: 1024px) {
+  .accounting-two-col {
+    grid-template-columns: 1fr;
+  }
+
+  .accounting-three-col {
+    grid-template-columns: 1fr;
+  }
+
+  .accounting-summary-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ========== Mobile (<=768px) ========== */
+@media (max-width: 768px) {
+  /* Stats grid/card responsive in admin-ui.css */
+
+  .accounting-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .accounting-toolbar-search {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .accounting-toolbar-actions {
+    margin-left: 0;
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .accounting-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .accounting-chart-placeholder {
+    height: 150px;
+  }
+
+  .accounting-quick-actions {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+  }
+
+  .accounting-petty-cash-amount {
+    font-size: 1.5rem;
+  }
+
+  /* Make quick actions and form buttons tappable */
+  .accounting-quick-action {
+    min-height: 44px;
+  }
+
+  .accounting-form-actions .admin-button {
+    min-height: 44px;
+  }
+
+  /* Ensure accounting-specific grids collapse cleanly on mobile */
+  .accounting-summary-grid,
+  .accounting-two-col,
+  .accounting-three-col {
+    grid-auto-flow: row;
+  }
+
+  /* Mobile-friendly accounting modal */
+  .accounting-modal {
+    max-width: 100%;
+    margin: 0 12px;
+  }
+
+  .accounting-modal-body {
+    max-height: 70vh;
+  }
+}
+
+/* ========== Small Mobile (<=480px) ========== */
+@media (max-width: 480px) {
+  /* Stats grid, chart placeholder responsive in admin-ui.css */
+
+  .accounting-quick-actions {
+    grid-template-columns: 1fr;
+  }
+
+  .accounting-petty-cash-amount {
+    font-size: 1.25rem;
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "Files": [
+    {
+      "Id": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\wwwroot\\index.html",
+      "PackagePath": "staticwebassets\\index.html"
+    },
+    {
+      "Id": "obj\\Debug\\net8.0\\staticwebassets\\msbuild.IT15_Backend.Microsoft.AspNetCore.StaticWebAssets.props",
+      "PackagePath": "build\\Microsoft.AspNetCore.StaticWebAssets.props"
+    },
+    {
+      "Id": "obj\\Debug\\net8.0\\staticwebassets\\msbuild.build.IT15_Backend.props",
+      "PackagePath": "build\\IT15_Backend.props"
+    },
+    {
+      "Id": "obj\\Debug\\net8.0\\staticwebassets\\msbuild.buildMultiTargeting.IT15_Backend.props",
+      "PackagePath": "buildMultiTargeting\\IT15_Backend.props"
+    },
+    {
+      "Id": "obj\\Debug\\net8.0\\staticwebassets\\msbuild.buildTransitive.IT15_Backend.props",
+      "PackagePath": "buildTransitive\\IT15_Backend.props"
+    }
+  ],
+  "ElementsToRemove": []
+}

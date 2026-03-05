@@ -1,0 +1,53 @@
+/* ============================================================
+   FILE: DashboardPage.css
+   PURPOSE: Simple dashboard shell, card and button styles
+   ============================================================ */
+
+/* ----------------------------------------------------------
+   SECTION: Dashboard shell, card and CTA button
+   ---------------------------------------------------------- */
+
+.dash {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 28px;
+}
+
+.dash-card {
+  width: min(760px, 100%);
+  padding: 22px;
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(12px);
+}
+
+.dash-title {
+  margin: 0 0 6px;
+  color: var(--text);
+  font-size: 1.5rem;
+}
+
+.dash-sub {
+  margin: 0 0 16px;
+  color: var(--muted);
+}
+
+.dash-btn {
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(18, 27, 49, 0.08);
+  background: linear-gradient(
+    90deg,
+    var(--brand-2) 0%,
+    var(--brand-1) 55%,
+    var(--brand-3) 120%
+  );
+  color: #fff;
+  font-weight: 800;
+  cursor: pointer;
+}
+

@@ -1,0 +1,3070 @@
+/* ============================================================
+   FILE: theme-light.css
+   PURPOSE: Light mode theme overrides for admin, accounting,
+            manager, and POS layouts
+   ============================================================ */
+
+/* ============================================================
+   POSÉRA Light Mode Theme
+   Applied when <html data-theme="light"> is set.
+   Overrides the default dark mode colors.
+   ============================================================ */
+
+/* ----------------------------------------------------------
+   SECTION: Core layout & root variables
+   ---------------------------------------------------------- */
+
+/* ===== Root & Body ===== */
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #F3F4F8;
+  --surface: rgba(0, 0, 0, 0.85);
+  --surface-strong: #000000;
+  --text: rgba(15, 23, 42, 0.92);
+  --muted: rgba(71, 85, 105, 0.7);
+  --ring: rgba(99, 102, 241, 0.2);
+  --border: rgba(0, 0, 0, 0.18);
+  --shadow: 0 28px 80px rgba(0, 0, 0, 0.08);
+  --link: #4f46e5;
+  --link-hover: #4338ca;
+  color: var(--text);
+}
+
+[data-theme="light"] body {
+  background: linear-gradient(180deg, #F0F2F8 0%, #E8EAF2 100%);
+  color: rgba(15, 23, 42, 0.92);
+}
+
+/* ===== Layout ===== */
+[data-theme="light"] .admin-layout,
+[data-theme="light"] .accounting-layout {
+  background: #F0F2F8;
+  color: rgba(15, 23, 42, 0.85);
+  color: rgba(15, 23, 42, 0.92);
+}
+
+/* ----------------------------------------------------------
+   SECTION: Sidebar & navigation overrides
+   ---------------------------------------------------------- */
+
+/* ===== Sidebar ===== */
+[data-theme="light"] .admin-sidebar {
+  background: #FFFFFF;
+  border-right: 1px solid rgba(0, 0, 0, 0.14);
+}
+
+[data-theme="light"] .admin-sidebar-brand {
+  border-bottom: 1px solid rgba(0, 0, 0, 0.14);
+}
+
+[data-theme="light"] .admin-sidebar-logo {
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .admin-sidebar-role {
+  color: rgba(100, 116, 139, 0.8);
+}
+
+[data-theme="light"] .admin-nav-link {
+  color: rgba(15, 23, 42, 0.85);
+}
+
+[data-theme="light"] .admin-nav-link:hover {
+  color: rgba(15, 23, 42, 0.95);
+  background: rgba(167, 139, 250, 0.12);
+}
+
+[data-theme="light"] .admin-nav-link.active {
+  color: rgba(124, 58, 237, 1);
+  background: rgba(167, 139, 250, 0.15);
+}
+
+[data-theme="light"] .admin-nav-group-title {
+  color: rgba(15, 23, 42, 0.85);
+}
+
+[data-theme="light"] .admin-nav-group-title:hover {
+  color: rgba(15, 23, 42, 0.95);
+  background: rgba(99, 102, 241, 0.06);
+}
+
+[data-theme="light"] .admin-nav-group-title.expanded {
+  color: rgba(15, 23, 42, 0.95);
+  background: rgba(99, 102, 241, 0.08);
+}
+
+[data-theme="light"] .admin-nav-link--sub {
+  color: rgba(15, 23, 42, 0.85);
+}
+
+[data-theme="light"] .admin-nav-link--sub:hover {
+  color: rgba(15, 23, 42, 0.95);
+  background: rgba(167, 139, 250, 0.1);
+}
+
+[data-theme="light"] .admin-nav-link--sub.active {
+  color: rgba(124, 58, 237, 1);
+  background: rgba(167, 139, 250, 0.12);
+}
+
+[data-theme="light"] .admin-sidebar-nav::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.1);
+}
+
+/* ===== Navbar ===== */
+[data-theme="light"] .admin-navbar {
+  background: #FFFFFF;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.14);
+}
+
+[data-theme="light"] .admin-navbar-title {
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .admin-navbar-menu {
+  border: 1px solid rgba(0, 0, 0, 0.16);
+  background: rgba(0, 0, 0, 0.04);
+  color: rgba(15, 23, 42, 0.8);
+}
+
+[data-theme="light"] .admin-navbar-menu:hover {
+  background: rgba(167, 139, 250, 0.12);
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .admin-navbar-icon {
+  background: rgba(0, 0, 0, 0.04);
+  color: rgba(51, 65, 85, 0.8);
+}
+
+[data-theme="light"] .admin-navbar-icon:hover {
+  background: rgba(167, 139, 250, 0.12);
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .admin-navbar-user-trigger {
+  border: 1px solid rgba(0, 0, 0, 0.16);
+  background: rgba(0, 0, 0, 0.03);
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .admin-navbar-user-trigger:hover {
+  background: rgba(167, 139, 250, 0.12);
+  border-color: rgba(167, 139, 250, 0.3);
+}
+
+[data-theme="light"] .admin-navbar-user-email {
+  color: rgba(15, 23, 42, 0.8);
+}
+
+[data-theme="light"] .admin-navbar-profile-menu {
+  background: #FFFFFF;
+  border: 1px solid rgba(167, 139, 250, 0.4);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12), 0 0 0 1px rgba(167, 139, 250, 0.06);
+}
+
+[data-theme="light"] .admin-navbar-profile-item {
+  color: rgba(15, 23, 42, 0.9);
+}
+
+[data-theme="light"] .admin-navbar-profile-item:hover {
+  background: rgba(167, 139, 250, 0.18);
+  color: rgba(124, 58, 237, 0.95);
+}
+
+[data-theme="light"] .admin-navbar-profile-item--logout {
+  color: rgba(220, 38, 38, 0.95);
+}
+
+[data-theme="light"] .admin-navbar-profile-item--logout:hover {
+  background: rgba(220, 38, 38, 0.08);
+}
+
+/* ===== Main Content Area ===== */
+[data-theme="light"] .admin-main {
+  background: #F0F2F8;
+}
+
+/* ----------------------------------------------------------
+   SECTION: Cards, stat cards & dashboard surfaces
+   ---------------------------------------------------------- */
+
+/* ===== Cards ===== */
+[data-theme="light"] .admin-card {
+  background: #FFFFFF;
+  border: 1px solid rgba(0, 0, 0, 0.16);
+}
+
+[data-theme="light"] .admin-card--hover:hover {
+  border-color: rgba(0, 0, 0, 0.25);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+}
+
+/* Default password warning overlay/card in light mode */
+[data-theme="light"] .admin-default-pw-overlay {
+  background: rgba(15, 23, 42, 0.55);
+}
+
+[data-theme="light"] .admin-default-pw-card {
+  background: #FFFBEB;
+  border-color: rgba(245, 158, 11, 0.8);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.18);
+}
+
+[data-theme="light"] .admin-default-pw-title {
+  color: #9A3412;
+}
+
+[data-theme="light"] .admin-default-pw-body {
+  color: #92400E;
+}
+
+[data-theme="light"] .admin-default-pw-card::before {
+  background: rgba(252, 211, 77, 0.35);
+  color: #92400E;
+}
+
+/* ===== Module text colors ===== */
+[data-theme="light"] .admin-module {
+  color: rgba(15, 23, 42, 0.92);
+}
+
+[data-theme="light"] .admin-section-header h2 {
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .admin-section-header p {
+  color: rgba(51, 65, 85, 0.85);
+}
+
+/* ===== Stat cards ===== */
+[data-theme="light"] .admin-stat-label {
+  color: rgba(51, 65, 85, 0.9);
+}
+
+[data-theme="light"] .admin-stat-value {
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .admin-stat-muted {
+  color: rgba(100, 116, 139, 0.6);
+}
+
+[data-theme="light"] .admin-stat-change--up {
+  color: rgba(22, 163, 74, 0.95);
+}
+
+[data-theme="light"] .admin-stat-change--down {
+  color: rgba(220, 38, 38, 0.95);
+}
+
+/* ===== Chart headers & content ===== */
+[data-theme="light"] .admin-chart-title {
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .admin-chart-interpretation {
+  color: rgba(51, 65, 85, 0.8);
+}
+
+[data-theme="light"] .admin-chart-labels {
+  color: rgba(100, 116, 139, 0.6);
+}
+
+/* ===== Alerts ===== */
+[data-theme="light"] .admin-alerts-title {
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .admin-alert-title {
+  color: rgba(15, 23, 42, 0.9);
+}
+
+/* ===== Tabs ===== */
+[data-theme="light"] .admin-tab-btn {
+  color: rgba(51, 65, 85, 0.7);
+}
+
+[data-theme="light"] .admin-tab-btn:hover {
+  color: rgba(15, 23, 42, 0.9);
+}
+
+[data-theme="light"] .admin-tab-btn.active {
+  color: rgba(99, 102, 241, 1);
+  border-color: rgba(99, 102, 241, 0.8);
+}
+
+/* ===== Confirm dialogs ===== */
+[data-theme="light"] .admin-confirm-dialog p {
+  color: rgba(51, 65, 85, 0.85);
+}
+
+/* ===== Store management cards ===== */
+[data-theme="light"] .admin-store-list-item-header h4 {
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .admin-store-list-item-owner {
+  color: rgba(100, 116, 139, 0.7);
+}
+
+[data-theme="light"] .admin-store-detail-title {
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .admin-store-detail-location {
+  color: rgba(100, 116, 139, 0.7);
+}
+
+[data-theme="light"] .admin-store-detail-card-value {
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .admin-store-detail-card-label {
+  color: rgba(100, 116, 139, 0.7);
+}
+
+[data-theme="light"] .admin-store-detail-card-meta {
+  color: rgba(100, 116, 139, 0.55);
+}
+
+[data-theme="light"] .admin-store-detail-section-title {
+  color: rgba(15, 23, 42, 0.9);
+}
+
+[data-theme="light"] .admin-store-subscription-store strong {
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .admin-store-subscription-plan-name {
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .admin-store-subscription-plan-price {
+  color: rgba(51, 65, 85, 0.7);
+}
+
+[data-theme="light"] .admin-store-subscription-plan-desc {
+  color: rgba(100, 116, 139, 0.6);
+}
+
+/* ----------------------------------------------------------
+   SECTION: Buttons & icon buttons
+   ---------------------------------------------------------- */
+
+/* ===== Buttons ===== */
+[data-theme="light"] .admin-btn {
+  color: rgba(15, 23, 42, 0.9);
+  border-color: rgba(0, 0, 0, 0.18);
+}
+
+[data-theme="light"] .admin-btn-primary {
+  background: linear-gradient(90deg, rgba(99, 102, 241, 0.85), rgba(139, 92, 246, 0.8));
+  border-color: rgba(99, 102, 241, 0.5);
+  color: #FFFFFF;
+}
+
+[data-theme="light"] .admin-btn-primary:hover {
+  background: linear-gradient(90deg, rgba(99, 102, 241, 0.95), rgba(139, 92, 246, 0.9));
+}
+
+[data-theme="light"] .admin-btn-secondary {
+  background: rgba(167, 139, 250, 0.1);
+  border-color: rgba(167, 139, 250, 0.35);
+  color: rgba(124, 58, 237, 0.9);
+}
+
+[data-theme="light"] .admin-btn-secondary:hover {
+  background: rgba(167, 139, 250, 0.18);
+  border-color: rgba(167, 139, 250, 0.5);
+  color: rgba(124, 58, 237, 1);
+}
+
+[data-theme="light"] .admin-btn-danger {
+  background: rgba(220, 38, 38, 0.1);
+  border-color: rgba(220, 38, 38, 0.3);
+  color: rgba(185, 28, 28, 0.95);
+}
+
+[data-theme="light"] .admin-btn-danger:hover {
+  background: rgba(220, 38, 38, 0.18);
+}
+
+[data-theme="light"] .admin-btn-danger-outline {
+  background: transparent;
+  border-color: rgba(220, 38, 38, 0.5);
+  color: rgba(185, 28, 28, 0.95);
+}
+
+[data-theme="light"] .admin-btn-danger-outline:hover {
+  background: rgba(220, 38, 38, 0.08);
+  border-color: rgba(220, 38, 38, 0.7);
+}
+
+/* ----------------------------------------------------------
+   SECTION: Form inputs, selects & field helpers
+   ---------------------------------------------------------- */
+
+/* ===== Inputs & Selects ===== */
+[data-theme="light"] .admin-input,
+[data-theme="light"] .admin-select,
+[data-theme="light"] .admin-modal-select,
+[data-theme="light"] .admin-audit-search-input,
+[data-theme="light"] .admin-search-input {
+  background: #FFFFFF;
+  border-color: rgba(0, 0, 0, 0.15);
+  color: rgba(15, 23, 42, 0.92);
+}
+
+[data-theme="light"] .admin-input::placeholder,
+[data-theme="light"] .admin-search-input::placeholder {
+  color: rgba(100, 116, 139, 0.6);
+}
+
+[data-theme="light"] .admin-input:focus,
+[data-theme="light"] .admin-select:focus {
+  border-color: rgba(99, 102, 241, 0.5);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+}
+
+/* Light theme: dropdown list light with dark text (all users) */
+[data-theme="light"] .admin-select option,
+[data-theme="light"] select.admin-input option,
+[data-theme="light"] .admin-modal-dialog select option,
+[data-theme="light"] .admin-modal-select--role option,
+[data-theme="light"] .admin-modal-select option {
+  background: #FFFFFF;
+  color: rgba(15, 23, 42, 0.92);
+}
+[data-theme="light"] .admin-select option:checked,
+[data-theme="light"] .admin-select option:hover,
+[data-theme="light"] select.admin-input option:checked,
+[data-theme="light"] select.admin-input option:hover,
+[data-theme="light"] .admin-modal-dialog select option:checked,
+[data-theme="light"] .admin-modal-dialog select option:hover,
+[data-theme="light"] .admin-modal-select--role option:checked,
+[data-theme="light"] .admin-modal-select--role option:hover,
+[data-theme="light"] .admin-modal-select option:checked,
+[data-theme="light"] .admin-modal-select option:hover {
+  background: rgba(99, 102, 241, 0.12);
+  color: rgba(15, 23, 42, 0.95);
+}
+
+/* Modal field inputs & textareas */
+[data-theme="light"] .admin-modal-field input,
+[data-theme="light"] .admin-modal-field textarea {
+  background: #FFFFFF;
+  border-color: rgba(0, 0, 0, 0.15);
+  color: rgba(15, 23, 42, 0.92);
+}
+
+[data-theme="light"] .admin-modal-field input::placeholder,
+[data-theme="light"] .admin-modal-field textarea::placeholder {
+  color: rgba(100, 116, 139, 0.6);
+}
+
+[data-theme="light"] .admin-modal-field input:focus,
+[data-theme="light"] .admin-modal-field textarea:focus {
+  border-color: rgba(99, 102, 241, 0.5);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+}
+
+/* Input with icon (e.g. settings forms) */
+[data-theme="light"] .admin-input-with-icon input {
+  background: #FFFFFF;
+  border-color: rgba(0, 0, 0, 0.15);
+  color: rgba(15, 23, 42, 0.92);
+}
+
+[data-theme="light"] .admin-input-with-icon input::placeholder {
+  color: rgba(100, 116, 139, 0.6);
+}
+
+[data-theme="light"] .admin-input-with-icon input:focus {
+  border-color: rgba(99, 102, 241, 0.5);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+}
+
+[data-theme="light"] .admin-input-with-icon .admin-input-icon-left {
+  color: rgba(100, 116, 139, 0.6);
+}
+
+/* Field hints */
+[data-theme="light"] .admin-settings-form .admin-field-hint {
+  color: rgba(100, 116, 139, 0.7);
+}
+
+/* Settings form border dividers */
+[data-theme="light"] .admin-settings-actions {
+  border-color: rgba(0, 0, 0, 0.16);
+}
+
+/* ----------------------------------------------------------
+   SECTION: Tables, data grids & toolbars
+   ---------------------------------------------------------- */
+
+/* ===== Tables ===== */
+[data-theme="light"] .admin-table-card {
+  background: #FFFFFF;
+  border: 1px solid rgba(0, 0, 0, 0.16);
+}
+
+[data-theme="light"] .admin-table-card-header {
+  border-bottom-color: rgba(0, 0, 0, 0.1);
+  background: rgba(241, 245, 249, 0.5);
+}
+
+[data-theme="light"] .admin-table-card-title {
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .admin-table-card-subtitle {
+  color: rgba(100, 116, 139, 0.7);
+}
+
+[data-theme="light"] .admin-table-card-pending-badge {
+  background: rgba(251, 191, 36, 0.15);
+  color: rgba(180, 83, 9, 0.95);
+}
+
+[data-theme="light"] .admin-table--striped tbody tr:nth-child(even) {
+  background: rgba(0, 0, 0, 0.02);
+}
+
+[data-theme="light"] .admin-table--striped tbody tr:nth-child(even):hover {
+  background: rgba(99, 102, 241, 0.06);
+}
+
+[data-theme="light"] .admin-table {
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .admin-table th {
+  background: rgba(241, 245, 249, 1);
+  color: rgba(51, 65, 85, 0.95);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+[data-theme="light"] .admin-table td {
+  border-bottom: 1px solid rgba(0, 0, 0, 0.12);
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .admin-table tbody tr:hover {
+  background: rgba(99, 102, 241, 0.04);
+}
+
+/* Toolbar inside table cards: light background */
+[data-theme="light"] .admin-table-card .admin-table-toolbar {
+  background: transparent;
+  border-bottom-color: rgba(0, 0, 0, 0.12);
+}
+
+[data-theme="light"] .admin-table-card .admin-table-toolbar::before {
+  background: rgba(241, 245, 249, 0.6);
+}
+
+/* Pagination: light background */
+[data-theme="light"] .admin-table-card .admin-pagination,
+[data-theme="light"] .admin-audit-card .admin-pagination {
+  border-top-color: rgba(0, 0, 0, 0.12);
+  background: #FFFFFF;
+}
+
+/* ===== Page-level table containers (UserManagement, AuditLogs, etc.) ===== */
+[data-theme="light"] .table-container .table-header {
+  background: rgba(241, 245, 249, 0.6);
+  border-bottom-color: rgba(0, 0, 0, 0.12);
+}
+
+[data-theme="light"] .data-table th {
+  background: rgba(241, 245, 249, 1);
+  color: rgba(51, 65, 85, 0.95);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+[data-theme="light"] .data-table thead {
+  border-bottom-color: rgba(0, 0, 0, 0.1);
+}
+
+[data-theme="light"] .data-table td {
+  color: rgba(15, 23, 42, 0.95);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+[data-theme="light"] .data-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+[data-theme="light"] .data-table tbody tr:hover {
+  background: rgba(99, 102, 241, 0.04);
+}
+
+[data-theme="light"] .admin-table-cell {
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .admin-table-name {
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .admin-table-muted {
+  color: rgba(71, 85, 105, 0.85);
+}
+
+[data-theme="light"] .admin-table-empty {
+  color: rgba(100, 116, 139, 0.6);
+}
+
+[data-theme="light"] .admin-table-user .admin-table-avatar {
+  background: linear-gradient(135deg, #6366f1, #a855f7);
+  color: #FFFFFF;
+}
+
+[data-theme="light"] .admin-table-avatar {
+  color: #FFFFFF;
+}
+
+/* Table toolbar search — the wrap is just a position container, no border */
+[data-theme="light"] .admin-search-wrap {
+  background: transparent;
+}
+
+/* Audit search wrap HAS its own border (combined input field) */
+[data-theme="light"] .admin-audit-search-wrap {
+  background: #FFFFFF;
+  border-color: rgba(0, 0, 0, 0.18);
+}
+
+[data-theme="light"] .admin-audit-search-wrap:focus-within {
+  border-color: rgba(99, 102, 241, 0.4);
+}
+
+[data-theme="light"] .admin-search-icon,
+[data-theme="light"] .admin-audit-search-icon {
+  color: rgba(100, 116, 139, 0.6);
+}
+
+[data-theme="light"] .admin-search-clear,
+[data-theme="light"] .admin-audit-search-clear {
+  color: rgba(100, 116, 139, 0.5);
+}
+
+[data-theme="light"] .admin-search-clear:hover,
+[data-theme="light"] .admin-audit-search-clear:hover {
+  color: rgba(15, 23, 42, 0.8);
+  background: rgba(0, 0, 0, 0.06);
+}
+
+[data-theme="light"] .admin-audit-search {
+  color: rgba(15, 23, 42, 0.92);
+}
+
+[data-theme="light"] .admin-audit-search::placeholder {
+  color: rgba(100, 116, 139, 0.5);
+}
+
+/* ----------------------------------------------------------
+   SECTION: Modals, toasts & overlays
+   ---------------------------------------------------------- */
+
+/* ===== Modals ===== */
+[data-theme="light"] .admin-modal-backdrop {
+  background: rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+[data-theme="light"] .admin-modal-dialog {
+  background: #FFFFFF;
+  border: 1px solid rgba(0, 0, 0, 0.16);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
+}
+
+[data-theme="light"] .admin-modal-header {
+  border-bottom-color: rgba(0, 0, 0, 0.14);
+}
+
+[data-theme="light"] .admin-modal-title {
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .admin-modal-close {
+  color: rgba(100, 116, 139, 0.7);
+}
+
+[data-theme="light"] .admin-modal-close:hover {
+  color: rgba(15, 23, 42, 0.9);
+  background: rgba(0, 0, 0, 0.06);
+}
+
+[data-theme="light"] .admin-modal-body label {
+  color: rgba(71, 85, 105, 0.85);
+}
+
+[data-theme="light"] .admin-modal-value {
+  color: rgba(15, 23, 42, 0.9);
+}
+
+[data-theme="light"] .admin-modal-actions {
+  border-top-color: rgba(0, 0, 0, 0.14);
+}
+
+[data-theme="light"] .admin-modal-field label {
+  color: rgba(71, 85, 105, 0.85);
+}
+
+/* ===== Toasts ===== */
+[data-theme="light"] .admin-toast {
+  background: #FFFFFF;
+  color: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(0, 0, 0, 0.16);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+}
+
+/* ===== Pagination ===== */
+[data-theme="light"] .admin-pagination {
+  border-top-color: rgba(0, 0, 0, 0.14);
+}
+
+[data-theme="light"] .admin-pagination-info {
+  color: rgba(71, 85, 105, 0.7);
+}
+
+[data-theme="light"] .admin-pagination-num {
+  color: rgba(15, 23, 42, 0.9);
+  border-color: rgba(0, 0, 0, 0.18);
+  background: #FFFFFF;
+}
+
+[data-theme="light"] .admin-pagination-num:hover:not(.active) {
+  background: rgba(99, 102, 241, 0.06);
+  border-color: rgba(0, 0, 0, 0.25);
+}
+
+[data-theme="light"] .admin-pagination-num.active {
+  background: rgba(99, 102, 241, 0.14);
+  color: rgba(67, 56, 202, 1);
+  border-color: rgba(99, 102, 241, 0.5);
+}
+
+[data-theme="light"] .admin-pagination-ellipsis {
+  color: rgba(71, 85, 105, 0.5);
+}
+
+[data-theme="light"] .admin-pagination-btn {
+  color: rgba(15, 23, 42, 0.8);
+  border-color: rgba(0, 0, 0, 0.18);
+  background: #FFFFFF;
+}
+
+[data-theme="light"] .admin-pagination-btn:hover:not(:disabled) {
+  background: rgba(99, 102, 241, 0.06);
+}
+
+[data-theme="light"] .admin-pagination-btn:disabled {
+  color: rgba(148, 163, 184, 0.5);
+}
+
+/* ===== Logout Confirmation ===== */
+[data-theme="light"] .admin-logout-confirm-overlay {
+  background: rgba(0, 0, 0, 0.35);
+}
+
+[data-theme="light"] .admin-logout-confirm-dialog {
+  background: #FFFFFF;
+  border: 1px solid rgba(0, 0, 0, 0.16);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
+}
+
+[data-theme="light"] .admin-logout-confirm-title {
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .admin-logout-confirm-desc {
+  color: rgba(71, 85, 105, 0.8);
+}
+
+/* ===== Notifications Panel ===== */
+[data-theme="light"] .admin-notifications-overlay {
+  background: rgba(0, 0, 0, 0.35);
+}
+
+[data-theme="light"] .admin-notifications-modal {
+  background: #FFFFFF;
+  border: 1px solid rgba(0, 0, 0, 0.16);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
+}
+
+[data-theme="light"] .admin-notifications-header {
+  border-bottom-color: rgba(0, 0, 0, 0.14);
+}
+
+[data-theme="light"] .admin-notifications-title {
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .admin-notifications-close {
+  color: rgba(100, 116, 139, 0.7);
+}
+
+[data-theme="light"] .admin-notifications-close:hover {
+  background: rgba(0, 0, 0, 0.06);
+  color: rgba(15, 23, 42, 0.9);
+}
+
+[data-theme="light"] .admin-notifications-empty {
+  color: rgba(100, 116, 139, 0.6);
+}
+
+[data-theme="light"] .admin-notification-item {
+  background: rgba(0, 0, 0, 0.025);
+  border: 1px solid rgba(0, 0, 0, 0.16);
+  border-left: 3px solid rgba(99, 102, 241, 0.5);
+}
+
+[data-theme="light"] .admin-notification-item--warning {
+  border-left-color: rgba(245, 158, 11, 0.7);
+}
+
+[data-theme="light"] .admin-notification-item--success {
+  border-left-color: rgba(34, 197, 94, 0.7);
+}
+
+[data-theme="light"] .admin-notification-item--error {
+  border-left-color: rgba(239, 68, 68, 0.7);
+}
+
+[data-theme="light"] .admin-notification-item--info {
+  border-left-color: rgba(99, 102, 241, 0.5);
+}
+
+[data-theme="light"] .admin-notification-item.read {
+  opacity: 0.7;
+}
+
+[data-theme="light"] .admin-notification-title {
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .admin-notification-message {
+  color: rgba(71, 85, 105, 0.75);
+}
+
+[data-theme="light"] .admin-notification-time {
+  color: rgba(100, 116, 139, 0.55);
+}
+
+/* ----------------------------------------------------------
+   SECTION: Settings & preferences UI
+   ---------------------------------------------------------- */
+
+/* ===== Settings ===== */
+[data-theme="light"] .admin-settings-nav {
+  background: transparent;
+  border: none;
+}
+
+[data-theme="light"] .admin-settings-nav-btn {
+  color: rgba(51, 65, 85, 0.8);
+}
+
+[data-theme="light"] .admin-settings-nav-btn:hover {
+  background: rgba(99, 102, 241, 0.06);
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .admin-settings-nav-btn.active {
+  background: rgba(99, 102, 241, 0.1);
+  color: rgba(99, 102, 241, 1);
+}
+
+[data-theme="light"] .admin-settings-card {
+  background: #FFFFFF;
+  border: 1px solid rgba(0, 0, 0, 0.16);
+}
+
+[data-theme="light"] .admin-settings-card-title {
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .admin-settings-card-desc {
+  color: rgba(71, 85, 105, 0.7);
+}
+
+[data-theme="light"] .admin-settings-card button {
+  color: rgba(15, 23, 42, 0.85);
+}
+
+[data-theme="light"] .admin-settings-card button span {
+  color: rgba(15, 23, 42, 0.85);
+}
+
+[data-theme="light"] .admin-settings-card .admin-settings-title-icon {
+  color: rgba(99, 102, 241, 0.9);
+}
+
+/* Fix settings nav icons not showing in light mode */
+[data-theme="light"] .admin-settings-nav-btn svg,
+[data-theme="light"] .admin-settings-nav-btn .admin-settings-nav-icon {
+  color: rgba(71, 85, 105, 0.85) !important;
+}
+
+[data-theme="light"] .admin-settings-nav-btn:hover svg,
+[data-theme="light"] .admin-settings-nav-btn:hover .admin-settings-nav-icon {
+  color: rgba(15, 23, 42, 0.95) !important;
+}
+
+[data-theme="light"] .admin-settings-nav-btn.active svg,
+[data-theme="light"] .admin-settings-nav-btn.active .admin-settings-nav-icon {
+  color: rgba(99, 102, 241, 1) !important;
+}
+
+/* Settings preference cards - text visibility */
+[data-theme="light"] .admin-settings-card button {
+  color: rgba(15, 23, 42, 0.85);
+}
+[data-theme="light"] .admin-settings-card button span {
+  color: rgba(15, 23, 42, 0.85);
+}
+[data-theme="light"] .admin-settings-card button svg {
+  color: rgba(71, 85, 105, 0.9) !important;
+}
+[data-theme="light"] .admin-settings-card .admin-field-label {
+  color: rgba(15, 23, 42, 0.85);
+}
+
+/* Inactive theme/font card border visibility */
+[data-theme="light"] .admin-settings-card button[style*="transparent"] {
+  border-color: rgba(0, 0, 0, 0.12) !important;
+}
+
+[data-theme="light"] .admin-field-label {
+  color: rgba(15, 23, 42, 0.8);
+}
+
+[data-theme="light"] .admin-field-label {
+  color: rgba(51, 65, 85, 0.85);
+}
+
+/* ----------------------------------------------------------
+   SECTION: Date range picker & filter dropdowns
+   ---------------------------------------------------------- */
+
+/* ===== Date Range Picker ===== */
+[data-theme="light"] .admin-drp-trigger {
+  background: rgba(167, 139, 250, 0.06);
+  border-color: rgba(167, 139, 250, 0.35);
+  color: rgba(124, 58, 237, 0.9);
+}
+
+[data-theme="light"] .admin-drp-trigger:hover {
+  background: rgba(167, 139, 250, 0.12);
+  border-color: rgba(167, 139, 250, 0.5);
+}
+
+[data-theme="light"] .admin-drp-trigger-icon {
+  color: rgba(124, 58, 237, 0.75);
+}
+
+[data-theme="light"] .admin-drp-dropdown {
+  background: #FFFFFF;
+  border: 1px solid rgba(0, 0, 0, 0.16);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
+}
+
+[data-theme="light"] .admin-drp-header {
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .admin-drp-calendar-header {
+  color: rgba(15, 23, 42, 0.9);
+}
+
+[data-theme="light"] .admin-drp-nav {
+  border-color: rgba(0, 0, 0, 0.18);
+  background: rgba(0, 0, 0, 0.03);
+  color: rgba(15, 23, 42, 0.8);
+}
+
+[data-theme="light"] .admin-drp-nav:hover {
+  background: rgba(0, 0, 0, 0.06);
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .admin-drp-weekdays {
+  color: rgba(100, 116, 139, 0.7);
+}
+
+[data-theme="light"] .admin-drp-cell {
+  color: rgba(15, 23, 42, 0.8);
+}
+
+[data-theme="light"] .admin-drp-cell:hover {
+  background: rgba(99, 102, 241, 0.08);
+}
+
+[data-theme="light"] .admin-drp-cell--selected {
+  background: rgba(34, 197, 94, 0.8);
+  color: #FFFFFF;
+}
+
+[data-theme="light"] .admin-drp-cell--range {
+  background: rgba(34, 197, 94, 0.12);
+}
+
+[data-theme="light"] .admin-drp-cell--other {
+  color: rgba(0, 0, 0, 0.3);
+}
+
+[data-theme="light"] .admin-drp-cell--disabled {
+  color: rgba(0, 0, 0, 0.2);
+}
+
+[data-theme="light"] .admin-drp-preset {
+  color: rgba(51, 65, 85, 0.85);
+}
+
+[data-theme="light"] .admin-drp-preset:hover {
+  background: rgba(167, 139, 250, 0.12);
+}
+
+[data-theme="light"] .admin-drp-preset.active {
+  background: rgba(34, 197, 94, 0.15);
+  color: rgba(22, 101, 52, 0.95);
+}
+
+[data-theme="light"] .admin-drp-footer {
+  border-top-color: rgba(0, 0, 0, 0.14);
+}
+
+[data-theme="light"] .admin-drp-footer-range {
+  color: rgba(51, 65, 85, 0.8);
+}
+
+/* ===== Filter Dropdown ===== */
+[data-theme="light"] .admin-toolbar-filter-dropdown {
+  background: #FFFFFF;
+  border: 1px solid rgba(0, 0, 0, 0.16);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+}
+
+[data-theme="light"] .admin-toolbar-filter-dropdown button {
+  background: rgba(167, 139, 250, 0.06);
+  color: rgba(124, 58, 237, 0.9);
+}
+
+[data-theme="light"] .admin-toolbar-filter-dropdown button:hover,
+[data-theme="light"] .admin-toolbar-filter-dropdown button.active {
+  background: rgba(167, 139, 250, 0.18);
+  color: rgba(124, 58, 237, 1);
+}
+
+[data-theme="light"] .admin-toolbar-filter-dropdown-label {
+  color: rgba(100, 116, 139, 0.7);
+}
+
+/* ===== Charts (placeholder bars) ===== */
+[data-theme="light"] .manager-chart-placeholder,
+[data-theme="light"] .accounting-chart-placeholder {
+  border-bottom-color: rgba(0, 0, 0, 0.14);
+  border-left-color: rgba(0, 0, 0, 0.14);
+}
+
+[data-theme="light"] .manager-chart-labels span,
+[data-theme="light"] .accounting-chart-labels span {
+  color: rgba(100, 116, 139, 0.7);
+}
+
+/* ===== Manager stat cards ===== */
+[data-theme="light"] .manager-stat-card {
+  background: #FFFFFF;
+  border-color: rgba(0, 0, 0, 0.16);
+}
+
+/* ----------------------------------------------------------
+   SECTION: Badges & status indicators
+   ---------------------------------------------------------- */
+
+/* ===== Unified Badges & Status — text-only colored for light mode ===== */
+
+/* GREEN — Completed, Approved, Active, Paid, Verified, Matched, Cash-In, Stock-In, Open, Cash */
+[data-theme="light"] .admin-badge--completed,
+[data-theme="light"] .admin-badge--approved,
+[data-theme="light"] .admin-badge--active,
+[data-theme="light"] .admin-badge--paid,
+[data-theme="light"] .admin-badge--verified,
+[data-theme="light"] .admin-badge--matched,
+[data-theme="light"] .admin-badge--cash-in,
+[data-theme="light"] .admin-badge--stock-in,
+[data-theme="light"] .admin-badge--open,
+[data-theme="light"] .admin-badge--cash,
+[data-theme="light"] .status-active,
+[data-theme="light"] .status-success,
+[data-theme="light"] .status-badge.active,
+[data-theme="light"] .status-badge.success {
+  color: #16a34a !important;
+  background: transparent !important;
+}
+
+/* ORANGE — Pending, Unpaid, Warning, Voided, Void, Expense */
+[data-theme="light"] .admin-badge--pending,
+[data-theme="light"] .admin-badge--unpaid,
+[data-theme="light"] .admin-badge--warning,
+[data-theme="light"] .admin-badge--voided,
+[data-theme="light"] .admin-badge--void,
+[data-theme="light"] .admin-badge--expense,
+[data-theme="light"] .status-pending,
+[data-theme="light"] .status-badge.pending {
+  color: #ea580c !important;
+  background: transparent !important;
+}
+
+/* RED — Cancelled, Denied, Rejected, Inactive, Failed, Cash-Out, Stock-Out */
+[data-theme="light"] .admin-badge--cancelled,
+[data-theme="light"] .admin-badge--denied,
+[data-theme="light"] .admin-badge--rejected,
+[data-theme="light"] .admin-badge--inactive,
+[data-theme="light"] .admin-badge--failed,
+[data-theme="light"] .admin-badge--cash-out,
+[data-theme="light"] .admin-badge--stock-out,
+[data-theme="light"] .admin-badge--error,
+[data-theme="light"] .status-inactive,
+[data-theme="light"] .status-badge.inactive {
+  color: #dc2626 !important;
+  background: transparent !important;
+}
+
+/* BRIGHT RED — Overdue, Low, Critical */
+[data-theme="light"] .admin-badge--overdue,
+[data-theme="light"] .admin-badge--low,
+[data-theme="light"] .admin-badge--critical {
+  color: #b91c1c !important;
+  background: transparent !important;
+}
+
+/* BLUE — Partial, Received, Normal, PayPal, Replenished, Info */
+[data-theme="light"] .admin-badge--partial,
+[data-theme="light"] .admin-badge--received,
+[data-theme="light"] .admin-badge--normal,
+[data-theme="light"] .admin-badge--paypal,
+[data-theme="light"] .admin-badge--replenished,
+[data-theme="light"] .admin-badge--info {
+  color: #2563eb !important;
+  background: transparent !important;
+}
+
+/* PURPLE — Premium, Enterprise, Refund, Refunded, Adjustment */
+[data-theme="light"] .admin-badge--premium,
+[data-theme="light"] .admin-badge--enterprise,
+[data-theme="light"] .admin-badge--refund,
+[data-theme="light"] .admin-badge--refunded,
+[data-theme="light"] .admin-badge--adjustment,
+[data-theme="light"] .status-premium {
+  color: #7c3aed !important;
+  background: transparent !important;
+}
+
+/* AMBER — Trial, Expiring, Escalated, Expired */
+[data-theme="light"] .admin-badge--trial,
+[data-theme="light"] .admin-badge--expiring,
+[data-theme="light"] .admin-badge--escalated,
+[data-theme="light"] .admin-badge--expired {
+  color: #b45309 !important;
+  background: transparent !important;
+}
+
+/* GRAY — Archived, Basic, Closed */
+[data-theme="light"] .admin-badge--archived,
+[data-theme="light"] .admin-badge--basic,
+[data-theme="light"] .admin-badge--closed {
+  color: #475569 !important;
+  background: transparent !important;
+}
+
+/* PINK — Discrepancy */
+[data-theme="light"] .admin-badge--discrepancy {
+  color: #db2777 !important;
+  background: transparent !important;
+}
+
+/* ===== Mobile Sidebar Backdrop ===== */
+[data-theme="light"] .admin-sidebar-backdrop.active {
+  background: rgba(0, 0, 0, 0.2);
+}
+
+/* ===== Icon Buttons ===== */
+[data-theme="light"] .admin-icon-btn {
+  color: rgba(71, 85, 105, 0.7);
+  border-color: rgba(0, 0, 0, 0.12);
+  background: rgba(0, 0, 0, 0.03);
+}
+
+[data-theme="light"] .admin-icon-btn:hover {
+  background: rgba(0, 0, 0, 0.06);
+}
+
+[data-theme="light"] .admin-icon-btn.admin-btn-view,
+[data-theme="light"] .admin-btn-view {
+  color: #0d9488;
+  border-color: rgba(13, 148, 136, 0.35);
+  background: rgba(13, 148, 136, 0.1);
+}
+[data-theme="light"] .admin-icon-btn.admin-btn-view:hover,
+[data-theme="light"] .admin-btn-view:hover {
+  background: rgba(13, 148, 136, 0.18);
+  color: #0f766e;
+}
+
+[data-theme="light"] .admin-icon-btn.admin-btn-edit,
+[data-theme="light"] .admin-btn-edit {
+  color: #2563eb;
+  border-color: rgba(37, 99, 235, 0.35);
+  background: rgba(37, 99, 235, 0.1);
+}
+[data-theme="light"] .admin-icon-btn.admin-btn-edit:hover,
+[data-theme="light"] .admin-btn-edit:hover {
+  background: rgba(37, 99, 235, 0.18);
+  color: #1d4ed8;
+}
+
+[data-theme="light"] .admin-icon-btn.admin-btn-archive,
+[data-theme="light"] .admin-btn-archive {
+  color: #ca8a04;
+  border-color: rgba(202, 138, 4, 0.35);
+  background: rgba(202, 138, 4, 0.1);
+}
+[data-theme="light"] .admin-icon-btn.admin-btn-archive:hover,
+[data-theme="light"] .admin-btn-archive:hover {
+  background: rgba(202, 138, 4, 0.18);
+  color: #a16207;
+}
+
+[data-theme="light"] .admin-icon-btn.admin-btn-approve {
+  color: #16a34a;
+  border-color: rgba(22, 163, 74, 0.3);
+  background: rgba(22, 163, 74, 0.08);
+}
+[data-theme="light"] .admin-icon-btn.admin-btn-approve:hover {
+  background: rgba(22, 163, 74, 0.15);
+}
+
+[data-theme="light"] .admin-icon-btn.admin-btn-reject {
+  color: #dc2626;
+  border-color: rgba(220, 38, 38, 0.3);
+  background: rgba(220, 38, 38, 0.08);
+}
+[data-theme="light"] .admin-icon-btn.admin-btn-reject:hover {
+  background: rgba(220, 38, 38, 0.15);
+}
+
+[data-theme="light"] .admin-icon-btn.admin-btn-print {
+  color: #7c3aed;
+  border-color: rgba(124, 58, 237, 0.3);
+  background: rgba(124, 58, 237, 0.08);
+}
+[data-theme="light"] .admin-icon-btn.admin-btn-print:hover {
+  background: rgba(124, 58, 237, 0.15);
+}
+
+/* Login & Register pages are excluded from light/dark theming — they keep their original dark design. */
+
+/* ----------------------------------------------------------
+   SECTION: Typography & text color overrides
+   ---------------------------------------------------------- */
+
+/* ============================================================
+   GLOBAL OVERRIDES for inline rgba(255,255,255,...) text colors
+   These use broad selectors to fix text visibility in light mode
+   ============================================================ */
+
+/* Override white-alpha text inside admin layouts */
+[data-theme="light"] .admin-layout h1,
+[data-theme="light"] .admin-layout h2,
+[data-theme="light"] .admin-layout h3,
+[data-theme="light"] .admin-layout h4,
+[data-theme="light"] .admin-layout h5,
+[data-theme="light"] .admin-layout h6 {
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .admin-layout p {
+  color: rgba(15, 23, 42, 0.85);
+}
+
+[data-theme="light"] .admin-layout span {
+  color: inherit;
+}
+
+[data-theme="light"] .admin-layout label {
+  color: rgba(15, 23, 42, 0.85);
+}
+
+/* Fix inline-styled elements that use rgba(255,255,255,...) */
+[data-theme="light"] .admin-module [style*="rgba(255"] {
+  --_color-fix: 1;
+}
+
+/* Broad text color fix for common containers */
+[data-theme="light"] .admin-card h3,
+[data-theme="light"] .admin-card p,
+[data-theme="light"] .admin-card span,
+[data-theme="light"] .admin-card label,
+[data-theme="light"] .admin-card div {
+  color: inherit;
+}
+
+/* Force readable text in cards and modals */
+[data-theme="light"] .admin-card {
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .admin-modal-dialog {
+  color: rgba(15, 23, 42, 0.85);
+}
+
+[data-theme="light"] .admin-modal-dialog h3,
+[data-theme="light"] .admin-modal-dialog p,
+[data-theme="light"] .admin-modal-dialog span,
+[data-theme="light"] .admin-modal-dialog label,
+[data-theme="light"] .admin-modal-dialog div {
+  color: inherit;
+}
+
+/* Badges keep their own accent colors */
+
+/* Fix stat icons backgrounds  */
+[data-theme="light"] .admin-stat-icon--emerald,
+[data-theme="light"] .manager-stat-icon--emerald { background: rgba(22, 163, 74, 0.1); }
+[data-theme="light"] .admin-stat-icon--red,
+[data-theme="light"] .manager-stat-icon--red { background: rgba(220, 38, 38, 0.08); }
+[data-theme="light"] .admin-stat-icon--amber,
+[data-theme="light"] .manager-stat-icon--amber { background: rgba(217, 119, 6, 0.08); }
+[data-theme="light"] .admin-stat-icon--purple,
+[data-theme="light"] .manager-stat-icon--purple { background: rgba(139, 92, 246, 0.08); }
+[data-theme="light"] .admin-stat-icon--blue,
+[data-theme="light"] .manager-stat-icon--blue { background: rgba(37, 99, 235, 0.08); }
+
+/* ===== Accounting specific ===== */
+[data-theme="light"] .accounting-stat-card {
+  background: #FFFFFF;
+}
+
+[data-theme="light"] .accounting-stat-icon--emerald { background: rgba(22, 163, 74, 0.1); }
+[data-theme="light"] .accounting-stat-icon--red { background: rgba(220, 38, 38, 0.08); }
+[data-theme="light"] .accounting-stat-icon--amber { background: rgba(217, 119, 6, 0.08); }
+[data-theme="light"] .accounting-stat-icon--purple { background: rgba(139, 92, 246, 0.08); }
+[data-theme="light"] .accounting-stat-icon--blue { background: rgba(37, 99, 235, 0.08); }
+
+/* ===== Reports page ===== */
+[data-theme="light"] .reports-store-select {
+  background: #FFFFFF;
+  border-color: rgba(0, 0, 0, 0.18);
+  color: rgba(15, 23, 42, 0.85);
+}
+
+/* ----------------------------------------------------------
+   SECTION: Scrollbar, selection & global chrome
+   ---------------------------------------------------------- */
+
+/* ===== Scrollbar ===== */
+[data-theme="light"] ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+[data-theme="light"] ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+[data-theme="light"] ::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.12);
+  border-radius: 4px;
+}
+
+[data-theme="light"] ::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 0, 0, 0.2);
+}
+
+/* ===== Selection ===== */
+[data-theme="light"] ::selection {
+  background: rgba(99, 102, 241, 0.15);
+  color: #1e1b4b;
+}
+
+/* ----------------------------------------------------------
+   SECTION: Inline style overrides for white-on-light fixes
+   ---------------------------------------------------------- */
+
+/* ============================================================
+   INLINE STYLE OVERRIDES
+   ============================================================
+   Many JSX elements use inline style={{ color: 'rgba(255,255,255,X)' }}
+   which becomes invisible on light backgrounds. These overrides
+   use !important to fix the most critical cases.
+   ============================================================ */
+
+/* Override inline-styled white-alpha colors in module containers.
+   The [style*=...] selector catches elements whose inline style attribute
+   contains the rgba(255,255,255,...) pattern — typically used for text,
+   backgrounds, and borders in dark mode that need inverting for light. */
+
+/* Text color — make readable on light background.
+   React renders inline styles without spaces, e.g. color: rgba(255, 255, 255, 0.95)
+   becomes style="color: rgba(255, 255, 255, 0.95)" in the DOM. */
+[data-theme="light"] .admin-module [style*="color: rgba(255"],
+[data-theme="light"] .admin-module [style*="color:rgba(255"],
+[data-theme="light"] .admin-layout [style*="color: rgba(255"],
+[data-theme="light"] .admin-layout [style*="color:rgba(255"],
+[data-theme="light"] .admin-modal-dialog [style*="color: rgba(255"],
+[data-theme="light"] .admin-modal-dialog [style*="color:rgba(255"] {
+  color: inherit !important;
+}
+
+/* Also catch the #fff / #ffffff inline text */
+[data-theme="light"] .admin-module [style*="color: #fff"],
+[data-theme="light"] .admin-module [style*="color:#fff"],
+[data-theme="light"] .admin-layout [style*="color: #fff"],
+[data-theme="light"] .admin-layout [style*="color:#fff"] {
+  color: inherit !important;
+}
+
+/* Preserve accent-colored inline styles (green, red, amber, blue, purple).
+   These must appear AFTER the broad "color: inherit !important" rule
+   to have higher priority. We use the same specificity + later position. */
+
+/* Green accents */
+[data-theme="light"] .admin-layout [style*="color: rgba(34, 197"],
+[data-theme="light"] .admin-layout [style*="color:rgba(34, 197"],
+[data-theme="light"] .admin-module [style*="color: rgba(34, 197"],
+[data-theme="light"] .admin-module [style*="color:rgba(34, 197"],
+[data-theme="light"] .admin-modal-dialog [style*="color: rgba(34, 197"],
+[data-theme="light"] .admin-layout [style*="color: #22c55e"],
+[data-theme="light"] .admin-module [style*="color: #22c55e"] {
+  color: rgba(22, 163, 74, 0.95) !important;
+}
+
+/* Red accents */
+[data-theme="light"] .admin-layout [style*="color: rgba(239, 68"],
+[data-theme="light"] .admin-layout [style*="color:rgba(239, 68"],
+[data-theme="light"] .admin-module [style*="color: rgba(239, 68"],
+[data-theme="light"] .admin-module [style*="color:rgba(239, 68"],
+[data-theme="light"] .admin-modal-dialog [style*="color: rgba(239, 68"],
+[data-theme="light"] .admin-layout [style*="color: #ef4444"],
+[data-theme="light"] .admin-module [style*="color: #ef4444"] {
+  color: rgba(220, 38, 38, 0.95) !important;
+}
+
+/* Amber/Yellow accents */
+[data-theme="light"] .admin-layout [style*="color: rgba(245, 158"],
+[data-theme="light"] .admin-layout [style*="color:rgba(245, 158"],
+[data-theme="light"] .admin-module [style*="color: rgba(245, 158"],
+[data-theme="light"] .admin-module [style*="color:rgba(245, 158"],
+[data-theme="light"] .admin-layout [style*="color: rgba(251, 191"],
+[data-theme="light"] .admin-layout [style*="color:rgba(251, 191"],
+[data-theme="light"] .admin-module [style*="color: rgba(251, 191"],
+[data-theme="light"] .admin-module [style*="color:rgba(251, 191"],
+[data-theme="light"] .admin-layout [style*="color: #f59e0b"],
+[data-theme="light"] .admin-module [style*="color: #f59e0b"] {
+  color: rgba(180, 83, 9, 0.95) !important;
+}
+
+/* Blue accents */
+[data-theme="light"] .admin-layout [style*="color: rgba(59, 130"],
+[data-theme="light"] .admin-layout [style*="color:rgba(59, 130"],
+[data-theme="light"] .admin-module [style*="color: rgba(59, 130"],
+[data-theme="light"] .admin-module [style*="color:rgba(59, 130"],
+[data-theme="light"] .admin-layout [style*="color: #3b82f6"],
+[data-theme="light"] .admin-module [style*="color: #3b82f6"] {
+  color: rgba(37, 99, 235, 0.95) !important;
+}
+
+/* Purple/Violet accents */
+[data-theme="light"] .admin-layout [style*="color: rgba(139, 92"],
+[data-theme="light"] .admin-layout [style*="color:rgba(139, 92"],
+[data-theme="light"] .admin-module [style*="color: rgba(139, 92"],
+[data-theme="light"] .admin-module [style*="color:rgba(139, 92"],
+[data-theme="light"] .admin-layout [style*="color: rgba(167, 139"],
+[data-theme="light"] .admin-layout [style*="color:rgba(167, 139"],
+[data-theme="light"] .admin-module [style*="color: rgba(167, 139"],
+[data-theme="light"] .admin-module [style*="color:rgba(167, 139"],
+[data-theme="light"] .admin-layout [style*="color: #8b5cf6"],
+[data-theme="light"] .admin-module [style*="color: #8b5cf6"] {
+  color: rgba(109, 40, 217, 0.95) !important;
+}
+
+/* Pink accents */
+[data-theme="light"] .admin-layout [style*="color: rgba(236, 72"],
+[data-theme="light"] .admin-layout [style*="color:rgba(236, 72"],
+[data-theme="light"] .admin-module [style*="color: rgba(236, 72"],
+[data-theme="light"] .admin-module [style*="color:rgba(236, 72"] {
+  color: rgba(219, 39, 119, 0.95) !important;
+}
+
+/* Background color — convert white-alpha backgrounds to black-alpha.
+   We target both .admin-module and .admin-layout to catch all contexts. */
+[data-theme="light"] .admin-layout [style*="background: rgba(255, 255, 255, 0.0"],
+[data-theme="light"] .admin-layout [style*="background:rgba(255, 255, 255, 0.0"],
+[data-theme="light"] .admin-layout [style*="background: rgba(255,255,255, 0.0"],
+[data-theme="light"] .admin-layout [style*="background:rgba(255,255,255, 0.0"],
+[data-theme="light"] .admin-layout [style*="background: rgba(255,255,255,0.0"],
+[data-theme="light"] .admin-layout [style*="background:rgba(255,255,255,0.0"] {
+  background: rgba(0, 0, 0, 0.025) !important;
+}
+
+[data-theme="light"] .admin-layout [style*="background: rgba(255, 255, 255, 0.06"],
+[data-theme="light"] .admin-layout [style*="background:rgba(255,255,255,0.06"] {
+  background: rgba(0, 0, 0, 0.03) !important;
+}
+
+[data-theme="light"] .admin-layout [style*="background: rgba(255, 255, 255, 0.08"],
+[data-theme="light"] .admin-layout [style*="background:rgba(255,255,255,0.08"] {
+  background: rgba(0, 0, 0, 0.04) !important;
+}
+
+[data-theme="light"] .admin-layout [style*="background: rgba(255, 255, 255, 0.1"],
+[data-theme="light"] .admin-layout [style*="background:rgba(255,255,255,0.1"] {
+  background: rgba(0, 0, 0, 0.05) !important;
+}
+
+/* Also handle background in modal overlays */
+[data-theme="light"] .admin-modal-dialog [style*="background: rgba(255, 255, 255"],
+[data-theme="light"] .admin-modal-dialog [style*="background:rgba(255,255,255"] {
+  background: rgba(241, 245, 249, 0.5) !important;
+}
+
+/* Border color — convert white-alpha borders to dark-alpha borders */
+[data-theme="light"] .admin-layout [style*="border"][style*="rgba(255, 255, 255"],
+[data-theme="light"] .admin-layout [style*="border"][style*="rgba(255,255,255"],
+[data-theme="light"] .admin-modal-dialog [style*="border"][style*="rgba(255, 255, 255"],
+[data-theme="light"] .admin-modal-dialog [style*="border"][style*="rgba(255,255,255"] {
+  border-color: rgba(0, 0, 0, 0.16) !important;
+}
+
+/* Background #1A1E2F in inline styles (used in some cards) */
+[data-theme="light"] .admin-layout [style*="background: #1A1E2F"],
+[data-theme="light"] .admin-layout [style*="background:#1A1E2F"],
+[data-theme="light"] .admin-layout [style*="background: rgb(26, 30, 47"],
+[data-theme="light"] .admin-layout [style*="background:rgb(26, 30, 47"] {
+  background: #FFFFFF !important;
+}
+
+/* ===== Settings.css (admin settings page) overrides ===== */
+[data-theme="light"] .admin-page {
+  color: rgba(15, 23, 42, 0.92);
+}
+
+[data-theme="light"] .page-title {
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .page-subtitle {
+  color: rgba(71, 85, 105, 0.7);
+}
+
+[data-theme="light"] .settings-container {
+  background: #FFFFFF;
+  border: 1px solid rgba(0, 0, 0, 0.16);
+}
+
+[data-theme="light"] .section-title {
+  color: rgba(15, 23, 42, 0.95);
+  border-bottom-color: rgba(0, 0, 0, 0.14);
+}
+
+[data-theme="light"] .setting-item {
+  background: rgba(241, 245, 249, 0.5);
+  border-color: rgba(0, 0, 0, 0.16);
+}
+
+[data-theme="light"] .setting-info label {
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .setting-description {
+  color: rgba(71, 85, 105, 0.7);
+}
+
+[data-theme="light"] .setting-input {
+  background: #FFFFFF;
+  border-color: rgba(0, 0, 0, 0.15);
+  color: rgba(15, 23, 42, 0.9);
+}
+
+[data-theme="light"] .setting-input::placeholder {
+  color: rgba(100, 116, 139, 0.6);
+}
+
+[data-theme="light"] .setting-input:focus {
+  border-color: rgba(99, 102, 241, 0.5);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+}
+
+[data-theme="light"] .settings-actions {
+  border-top-color: rgba(0, 0, 0, 0.14);
+}
+
+/* ===== Comprehensive text visibility overrides for all pages ===== */
+
+/* --- AdminDashboard.css elements --- */
+[data-theme="light"] .admin-dashboard {
+  color: rgba(15, 23, 42, 0.85);
+}
+
+[data-theme="light"] .breadcrumbs {
+  color: rgba(100, 116, 139, 0.7);
+}
+
+[data-theme="light"] .breadcrumbs span:last-child {
+  color: rgba(15, 23, 42, 0.85);
+}
+
+[data-theme="light"] .kpi-value,
+[data-theme="light"] .kpi-stat-value,
+[data-theme="light"] .stat-amount,
+[data-theme="light"] .module-stat-value {
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .kpi-label,
+[data-theme="light"] .stat-label,
+[data-theme="light"] .module-stat-label,
+[data-theme="light"] .summary-header {
+  color: rgba(71, 85, 105, 0.7);
+}
+
+[data-theme="light"] .card-header h3,
+[data-theme="light"] .module-header h3 {
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .chart-labels {
+  color: rgba(100, 116, 139, 0.6);
+}
+
+/* --- Data tables — consolidated overrides are in the main table section above --- */
+
+/* --- Table/panel headers --- */
+[data-theme="light"] .table-header h3,
+[data-theme="light"] .panel-header h3 {
+  color: rgba(15, 23, 42, 0.95);
+}
+
+/* --- Search inputs (page-specific .search-input class) --- */
+[data-theme="light"] .search-input {
+  background: #FFFFFF;
+  border-color: rgba(0, 0, 0, 0.15);
+  color: rgba(15, 23, 42, 0.9);
+}
+
+[data-theme="light"] .search-input::placeholder {
+  color: rgba(100, 116, 139, 0.6);
+}
+
+[data-theme="light"] .search-input:focus {
+  border-color: rgba(99, 102, 241, 0.5);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+}
+
+/* --- Tab buttons (UserManagement.css, SubscriptionManagement.css) --- */
+[data-theme="light"] .tab-button {
+  color: rgba(51, 65, 85, 0.7);
+}
+
+[data-theme="light"] .tab-button:hover {
+  color: rgba(15, 23, 42, 0.9);
+}
+
+[data-theme="light"] .tab-button.active {
+  color: rgba(99, 102, 241, 1);
+  border-color: rgba(99, 102, 241, 0.8);
+}
+
+/* --- Text small / inline text --- */
+[data-theme="light"] .text-small {
+  color: rgba(15, 23, 42, 0.9);
+}
+
+/* --- StoreManagement.css elements --- */
+[data-theme="light"] .store-name {
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .store-item-meta {
+  color: rgba(71, 85, 105, 0.7);
+}
+
+[data-theme="light"] .detail-header h2 {
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .detail-item label {
+  color: rgba(71, 85, 105, 0.7);
+}
+
+[data-theme="light"] .detail-item > div {
+  color: rgba(15, 23, 42, 0.9);
+}
+
+[data-theme="light"] .empty-state,
+[data-theme="light"] .empty-text,
+[data-theme="light"] .empty-list {
+  color: rgba(100, 116, 139, 0.6);
+}
+
+/* --- SubscriptionManagement.css elements --- */
+[data-theme="light"] .plan-header h3,
+[data-theme="light"] .info-card h3 {
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .plan-duration {
+  color: rgba(71, 85, 105, 0.7);
+}
+
+[data-theme="light"] .plan-feature {
+  color: rgba(51, 65, 85, 0.85);
+}
+
+[data-theme="light"] .billing-label {
+  color: rgba(15, 23, 42, 0.9);
+}
+
+[data-theme="light"] .module-name {
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .module-plans label {
+  color: rgba(51, 65, 85, 0.85);
+}
+
+/* --- AdminProfile.css elements --- */
+[data-theme="light"] .profile-card h2 {
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .profile-email {
+  color: rgba(71, 85, 105, 0.8);
+}
+
+[data-theme="light"] .profile-role {
+  color: rgba(100, 116, 139, 0.7);
+}
+
+/* --- Reports.css elements --- */
+[data-theme="light"] .summary-label {
+  color: rgba(100, 116, 139, 0.65);
+}
+
+[data-theme="light"] .summary-value {
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .section-header h3 {
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .date-inputs span {
+  color: rgba(71, 85, 105, 0.7);
+}
+
+/* --- admin-ui.css additional elements --- */
+[data-theme="light"] .admin-sort-label-above {
+  color: rgba(71, 85, 105, 0.65);
+}
+
+[data-theme="light"] .admin-sort-toggle button {
+  color: rgba(124, 58, 237, 0.9);
+  border-color: rgba(167, 139, 250, 0.4);
+  background: rgba(167, 139, 250, 0.1);
+}
+
+[data-theme="light"] .admin-sort-toggle button:hover {
+  background: rgba(167, 139, 250, 0.18);
+  color: rgba(124, 58, 237, 1);
+}
+
+[data-theme="light"] .admin-sort-toggle button.active {
+  background: rgba(124, 58, 237, 0.85);
+  color: #FFFFFF;
+  border-color: rgba(124, 58, 237, 0.9);
+}
+
+[data-theme="light"] .admin-dashboard-filter-label {
+  color: rgba(71, 85, 105, 0.65);
+}
+
+[data-theme="light"] .admin-dashboard-sort-dropdown button {
+  background: rgba(167, 139, 250, 0.06);
+  color: rgba(124, 58, 237, 0.9);
+}
+
+[data-theme="light"] .admin-dashboard-sort-dropdown button:hover {
+  background: rgba(167, 139, 250, 0.14);
+  color: rgba(124, 58, 237, 1);
+}
+
+[data-theme="light"] .admin-dashboard-sort-dropdown button.active {
+  background: rgba(167, 139, 250, 0.25);
+  color: rgba(124, 58, 237, 1);
+}
+
+[data-theme="light"] .admin-dashboard-date-input {
+  background: #FFFFFF;
+  border-color: rgba(0, 0, 0, 0.15);
+  color: rgba(15, 23, 42, 0.9);
+}
+
+[data-theme="light"] .admin-dashboard-date-to {
+  color: rgba(100, 116, 139, 0.6);
+}
+
+[data-theme="light"] .admin-chart-pie-legend {
+  color: rgba(51, 65, 85, 0.85);
+}
+
+[data-theme="light"] .admin-chart-interpretation strong {
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .admin-alert-time {
+  color: rgba(100, 116, 139, 0.55);
+}
+
+[data-theme="light"] .admin-btn-back,
+[data-theme="light"] .admin-btn-archived-view {
+  color: rgba(15, 23, 42, 0.9);
+}
+
+[data-theme="light"] .admin-audit-export-pdf {
+  background: #4A5568 !important;
+  border: 1px solid rgba(71, 85, 105, 0.8) !important;
+  color: #FFFFFF !important;
+}
+
+[data-theme="light"] .admin-audit-export-pdf:hover {
+  background: #5a6578 !important;
+  border-color: rgba(100, 116, 139, 0.9) !important;
+}
+
+[data-theme="light"] .admin-toolbar-export-pdf,
+[data-theme="light"] .admin-btn-export {
+  background: #4A5568 !important;
+  border: 1px solid rgba(71, 85, 105, 0.8) !important;
+  color: #FFFFFF !important;
+}
+
+[data-theme="light"] .admin-toolbar-export-pdf:hover,
+[data-theme="light"] .admin-btn-export:hover {
+  background: #5a6578 !important;
+  border-color: rgba(100, 116, 139, 0.9) !important;
+}
+
+[data-theme="light"] .admin-dashboard-export-pdf {
+  background: #4A5568 !important;
+  border: 1px solid rgba(71, 85, 105, 0.8) !important;
+  color: #FFFFFF !important;
+}
+
+[data-theme="light"] .admin-dashboard-export-pdf:hover {
+  background: #5a6578 !important;
+  border-color: rgba(100, 116, 139, 0.9) !important;
+}
+
+[data-theme="light"] .admin-export-pdf-modal-title {
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .admin-export-pdf-modal-close {
+  color: rgba(71, 85, 105, 0.7);
+}
+
+[data-theme="light"] .admin-export-pdf-modal-close:hover {
+  color: rgba(15, 23, 42, 0.9);
+}
+
+[data-theme="light"] .admin-export-pdf-modal-content {
+  color: rgba(15, 23, 42, 0.9);
+}
+
+/* --- Plan / Module cards (admin-ui.css) --- */
+[data-theme="light"] .admin-plan-name {
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .admin-plan-desc {
+  color: rgba(100, 116, 139, 0.6);
+}
+
+[data-theme="light"] .admin-plan-period {
+  color: rgba(100, 116, 139, 0.55);
+}
+
+[data-theme="light"] .admin-plan-features li {
+  color: rgba(51, 65, 85, 0.85);
+}
+
+[data-theme="light"] .admin-modules-card-header h3 {
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .admin-modules-card-desc {
+  color: rgba(100, 116, 139, 0.6);
+}
+
+[data-theme="light"] .admin-modules-name {
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .admin-modules-name.muted {
+  color: rgba(100, 116, 139, 0.55);
+}
+
+[data-theme="light"] .admin-modules-desc {
+  color: rgba(100, 116, 139, 0.6);
+}
+
+/* --- Store detail extras --- */
+[data-theme="light"] .admin-store-list-item-meta {
+  color: rgba(100, 116, 139, 0.65);
+}
+
+[data-theme="light"] .admin-store-detail-code {
+  color: rgba(100, 116, 139, 0.6);
+}
+
+[data-theme="light"] .admin-store-detail-owner-label {
+  color: rgba(100, 116, 139, 0.65);
+}
+
+[data-theme="light"] .admin-store-detail-owner-name {
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .admin-store-subscription-code {
+  color: rgba(100, 116, 139, 0.55);
+}
+
+[data-theme="light"] .admin-store-subscription-plans-title {
+  color: rgba(15, 23, 42, 0.9);
+}
+
+/* --- Permission & profile management --- */
+[data-theme="light"] .admin-permission-view-name {
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .admin-permission-view-description {
+  color: rgba(51, 65, 85, 0.85);
+}
+
+[data-theme="light"] .admin-create-profile-label {
+  color: rgba(15, 23, 42, 0.9);
+}
+
+[data-theme="light"] .admin-create-profile-hint {
+  color: rgba(100, 116, 139, 0.55);
+}
+
+[data-theme="light"] .admin-settings-profile-hint {
+  color: rgba(100, 116, 139, 0.55);
+}
+
+/* --- Settings status alerts & confirm dialogs --- */
+[data-theme="light"] .admin-settings-status-alert-title,
+[data-theme="light"] .admin-settings-confirm-title {
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .admin-settings-status-alert-desc,
+[data-theme="light"] .admin-settings-confirm-desc {
+  color: rgba(71, 85, 105, 0.7);
+}
+
+/* --- AccountingLayout.css elements --- */
+[data-theme="light"] .accounting-summary-label {
+  color: rgba(71, 85, 105, 0.7);
+}
+
+[data-theme="light"] .accounting-summary-value {
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .accounting-pl-label {
+  color: rgba(51, 65, 85, 0.85);
+}
+
+[data-theme="light"] .accounting-pl-label--bold {
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .accounting-pl-amount {
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .accounting-petty-cash-label {
+  color: rgba(100, 116, 139, 0.65);
+}
+
+[data-theme="light"] .accounting-toolbar-search-icon {
+  color: rgba(100, 116, 139, 0.5);
+}
+
+[data-theme="light"] .accounting-quick-action-label {
+  color: rgba(51, 65, 85, 0.85);
+}
+
+/* --- ManagerLayout.css elements --- */
+[data-theme="light"] .manager-toolbar-search-icon {
+  color: rgba(100, 116, 139, 0.5);
+}
+
+[data-theme="light"] .manager-report-icon {
+  color: rgba(100, 116, 139, 0.5);
+}
+
+/* --- UserAuditLogs.css data table specifics --- */
+[data-theme="light"] .admin-page .data-table th {
+  color: rgba(71, 85, 105, 0.7);
+}
+
+[data-theme="light"] .admin-page .data-table td {
+  color: rgba(15, 23, 42, 0.8);
+}
+
+/* ----------------------------------------------------------
+   SECTION: Toggles, switches & interactive controls
+   ---------------------------------------------------------- */
+
+/* ===== Toggle Switches (used in settings & store management) ===== */
+
+/* .toggle-slider variant (Settings.css) */
+[data-theme="light"] .toggle-slider {
+  background-color: rgba(203, 213, 225, 0.6);
+}
+
+[data-theme="light"] .toggle-slider:before {
+  background-color: #FFFFFF;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+}
+
+/* .admin-toggle variant (admin-ui.css) — OFF state */
+[data-theme="light"] .admin-toggle {
+  background: rgba(203, 213, 225, 0.5);
+  border-color: rgba(0, 0, 0, 0.18);
+}
+
+[data-theme="light"] .admin-toggle-thumb {
+  background: #FFFFFF;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+}
+
+/* .admin-toggle ON state */
+[data-theme="light"] .admin-toggle.on {
+  background: rgba(139, 92, 246, 0.5);
+  border-color: rgba(139, 92, 246, 0.6);
+}
+
+[data-theme="light"] .admin-toggle.on .admin-toggle-thumb {
+  background: #FFFFFF;
+}
+
+/* (Login & Register excluded from theming — see note above) */
+
+/* ----------------------------------------------------------
+   SECTION: POS / cashier layout overrides
+   ---------------------------------------------------------- */
+
+/* ===== POS / Cashier ===== */
+[data-theme="light"] .cashier-pos-toolbar {
+  background: transparent;
+}
+
+[data-theme="light"] .cashier-pos-filter-label {
+  color: rgba(71, 85, 105, 0.75);
+}
+
+[data-theme="light"] .cashier-pos-product-card {
+  background: #FFFFFF;
+  border-color: rgba(0, 0, 0, 0.16);
+}
+
+[data-theme="light"] .cashier-pos-product-card:hover:not(.out-of-stock) {
+  border-color: rgba(99, 102, 241, 0.35);
+  background: rgba(99, 102, 241, 0.04);
+}
+
+[data-theme="light"] .cashier-pos-cart {
+  background: #FFFFFF;
+  border: 1px solid rgba(0, 0, 0, 0.16);
+}
+
+[data-theme="light"] .cashier-pos-cart-header {
+  border-bottom-color: rgba(0, 0, 0, 0.14);
+}
+
+[data-theme="light"] .cashier-pos-cart-footer {
+  border-top-color: rgba(0, 0, 0, 0.14);
+}
+
+[data-theme="light"] .cashier-pos-cart-item {
+  border-bottom-color: rgba(0, 0, 0, 0.12);
+}
+
+[data-theme="light"] .cashier-pos-select {
+  background: #FFFFFF;
+  border-color: rgba(0, 0, 0, 0.18);
+  color: rgba(15, 23, 42, 0.85);
+}
+
+/* ===== Dashboard Page ===== */
+[data-theme="light"] .dashboard-page {
+  color: rgba(15, 23, 42, 0.92);
+}
+
+/* ===== Admin-specific: Audit Logs, Reports, User Mgmt ===== */
+[data-theme="light"] .admin-audit-card {
+  background: #FFFFFF;
+  border-color: rgba(0, 0, 0, 0.16);
+}
+
+[data-theme="light"] .admin-audit-actions--inside-table {
+  background: transparent;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.12);
+}
+
+[data-theme="light"] .admin-audit-actions--inside-table::before {
+  background: rgba(241, 245, 249, 0.6);
+}
+
+[data-theme="light"] .admin-audit-date-input {
+  background: #FFFFFF;
+  border-color: rgba(0, 0, 0, 0.18);
+  color: rgba(15, 23, 42, 0.85);
+}
+
+[data-theme="light"] .admin-audit-date-label {
+  color: rgba(71, 85, 105, 0.75);
+}
+
+[data-theme="light"] .admin-audit-date-to {
+  color: rgba(100, 116, 139, 0.6);
+}
+
+[data-theme="light"] .admin-audit-filter-dropdown,
+[data-theme="light"] .admin-filter-dropdown {
+  background: #FFFFFF;
+  border-color: rgba(0, 0, 0, 0.16);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+}
+
+[data-theme="light"] .admin-audit-filter-dropdown button {
+  background: rgba(167, 139, 250, 0.05);
+  color: rgba(124, 58, 237, 0.9);
+}
+
+[data-theme="light"] .admin-audit-filter-dropdown button:hover {
+  background: rgba(167, 139, 250, 0.14);
+  color: rgba(124, 58, 237, 1);
+}
+
+[data-theme="light"] .admin-audit-filter-dropdown button.active {
+  background: rgba(167, 139, 250, 0.22);
+  color: rgba(124, 58, 237, 1);
+}
+
+[data-theme="light"] .admin-audit-filter-apply,
+[data-theme="light"] .admin-toolbar-filter-apply {
+  border-top-color: rgba(0, 0, 0, 0.14);
+}
+
+/* ===== Dropdown Menus ===== */
+[data-theme="light"] .admin-toolbar-dropdown {
+  background: #FFFFFF;
+  border-color: rgba(0, 0, 0, 0.16);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+}
+
+/* System Modules: plan selector dropdown (Basic / Premium / Enterprise) — light panel and options */
+[data-theme="light"] .admin-modules-plan-dropdown-btn {
+  background: #FFFFFF;
+  border: 1px solid rgba(0, 0, 0, 0.18);
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .admin-modules-plan-dropdown-btn:hover {
+  background: rgba(241, 245, 249, 0.9);
+  border-color: rgba(99, 102, 241, 0.4);
+}
+
+[data-theme="light"] .admin-modules-plan-dropdown {
+  background: #FFFFFF;
+  border: 1px solid rgba(0, 0, 0, 0.16);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+
+[data-theme="light"] .admin-modules-plan-dropdown button {
+  color: rgba(15, 23, 42, 0.9);
+}
+
+[data-theme="light"] .admin-modules-plan-dropdown button:hover {
+  background: rgba(241, 245, 249, 0.9);
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .admin-modules-plan-dropdown button.active {
+  background: rgba(99, 102, 241, 0.14);
+  color: rgba(79, 70, 229, 1);
+}
+
+/* Dashboard sort dropdown panel (Daily / Monthly / Annual, etc.) */
+[data-theme="light"] .admin-dashboard-sort-dropdown {
+  background: #FFFFFF;
+  border: 1px solid rgba(0, 0, 0, 0.16);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+}
+
+/* ===== Reports page — full light mode ===== */
+
+/* Filters bar */
+[data-theme="light"] .reports-filters {
+  background: #FFFFFF;
+  border-color: rgba(0, 0, 0, 0.16);
+}
+
+[data-theme="light"] .filter-inline-group label,
+[data-theme="light"] .filter-group label {
+  color: rgba(51, 65, 85, 0.85);
+}
+
+/* Date input */
+[data-theme="light"] .date-input {
+  background: #FFFFFF;
+  border-color: rgba(0, 0, 0, 0.15);
+  color: rgba(15, 23, 42, 0.9);
+}
+
+[data-theme="light"] .date-input:focus {
+  border-color: rgba(99, 102, 241, 0.5);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+}
+
+/* Store select */
+[data-theme="light"] .reports-store-select-wrap .admin-select,
+[data-theme="light"] .reports-store-select {
+  background: #FFFFFF url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='rgba(51,65,85,0.6)' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center;
+  border-color: rgba(0, 0, 0, 0.18);
+  color: rgba(15, 23, 42, 0.85);
+}
+
+[data-theme="light"] .reports-store-select option {
+  background: #FFFFFF;
+  color: rgba(15, 23, 42, 0.9);
+}
+
+/* Filter dropdown */
+[data-theme="light"] .reports-filter-dropdown {
+  background: #FFFFFF;
+  border-color: rgba(0, 0, 0, 0.18);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+}
+
+[data-theme="light"] .reports-filter-dropdown button {
+  background: rgba(167, 139, 250, 0.06);
+  color: rgba(124, 58, 237, 0.9);
+}
+
+[data-theme="light"] .reports-filter-dropdown button:hover {
+  background: rgba(167, 139, 250, 0.14);
+  color: rgba(124, 58, 237, 1);
+}
+
+[data-theme="light"] .reports-filter-dropdown button.active {
+  background: rgba(167, 139, 250, 0.22);
+  color: rgba(124, 58, 237, 1);
+}
+
+[data-theme="light"] .reports-filter-dropdown .admin-toolbar-filter-apply {
+  border-top-color: rgba(0, 0, 0, 0.14);
+}
+
+/* Summary cards */
+[data-theme="light"] .summary-card {
+  background: #FFFFFF;
+  border-color: rgba(0, 0, 0, 0.16);
+}
+
+[data-theme="light"] .summary-card:hover {
+  border-color: rgba(99, 102, 241, 0.3);
+}
+
+[data-theme="light"] .summary-label {
+  color: rgba(100, 116, 139, 0.7);
+}
+
+[data-theme="light"] .summary-value {
+  color: rgba(15, 23, 42, 0.95);
+}
+
+/* Report sections (table wrappers) */
+[data-theme="light"] .report-section {
+  background: #FFFFFF;
+  border-color: rgba(0, 0, 0, 0.16);
+}
+
+[data-theme="light"] .report-section .section-header {
+  background: rgba(241, 245, 249, 0.5);
+  border-bottom-color: rgba(0, 0, 0, 0.12);
+}
+
+[data-theme="light"] .section-header {
+  border-bottom-color: rgba(0, 0, 0, 0.14);
+}
+
+[data-theme="light"] .section-header h3 {
+  color: rgba(15, 23, 42, 0.95);
+}
+
+/* Data tables inside reports — consolidated overrides are in the main table section above */
+
+/* Export & secondary buttons */
+[data-theme="light"] .btn-export-pdf {
+  background: #4A5568 !important;
+  border-color: rgba(71, 85, 105, 0.8) !important;
+  color: #FFFFFF !important;
+}
+
+[data-theme="light"] .btn-export-pdf:hover {
+  background: #5a6578 !important;
+  border-color: rgba(100, 116, 139, 0.9) !important;
+}
+
+[data-theme="light"] .btn-secondary {
+  background: rgba(0, 0, 0, 0.04);
+  border-color: rgba(0, 0, 0, 0.18);
+  color: rgba(15, 23, 42, 0.85);
+}
+
+[data-theme="light"] .btn-secondary:hover {
+  background: rgba(0, 0, 0, 0.08);
+}
+
+/* ===== Accounting Layout ===== */
+[data-theme="light"] .accounting-layout {
+  background: #F0F2F8;
+  color: rgba(15, 23, 42, 0.92);
+}
+
+[data-theme="light"] .accounting-stat-card {
+  background: #FFFFFF;
+  border-color: rgba(0, 0, 0, 0.16);
+}
+
+/* ===== Notification Badge (red dot) — keep it red ===== */
+[data-theme="light"] .admin-notifications-badge {
+  background: rgba(220, 38, 38, 0.9);
+  color: #FFFFFF;
+}
+
+/* (DRP day overrides consolidated above) */
+
+/* ===== Fix sort/filter buttons — same visible purple as dark mode ===== */
+[data-theme="light"] .admin-btn-sort,
+[data-theme="light"] .admin-btn-apply-filter {
+  background: rgba(167, 139, 250, 0.14);
+  border-color: rgba(167, 139, 250, 0.45);
+  color: rgba(124, 58, 237, 0.95);
+}
+
+[data-theme="light"] .admin-btn-sort svg,
+[data-theme="light"] .admin-btn-apply-filter svg {
+  color: inherit;
+}
+
+[data-theme="light"] .admin-btn-sort:hover,
+[data-theme="light"] .admin-btn-apply-filter:hover {
+  background: rgba(167, 139, 250, 0.25);
+  color: rgba(124, 58, 237, 1);
+  border-color: rgba(167, 139, 250, 0.6);
+}
+
+[data-theme="light"] .admin-btn-sort:active,
+[data-theme="light"] .admin-btn-apply-filter:active,
+[data-theme="light"] .admin-btn-sort:focus,
+[data-theme="light"] .admin-btn-apply-filter:focus {
+  background: rgba(167, 139, 250, 0.3);
+  color: rgba(124, 58, 237, 1);
+  border-color: rgba(167, 139, 250, 0.65);
+}
+
+/* ===== Sidebar footer ===== */
+[data-theme="light"] .admin-sidebar-footer {
+  border-top-color: rgba(0, 0, 0, 0.14);
+}
+
+/* ===== Owner Subscription Billing specific ===== */
+[data-theme="light"] .admin-card h3 {
+  color: rgba(15, 23, 42, 0.95);
+}
+
+/* ===== Empty States ===== */
+[data-theme="light"] .admin-empty-state {
+  color: rgba(100, 116, 139, 0.7);
+}
+
+/* ===== Tabs (generic horizontal) ===== */
+[data-theme="light"] .admin-tabs-nav {
+  border-bottom-color: rgba(0, 0, 0, 0.14);
+}
+
+[data-theme="light"] .admin-tabs-btn {
+  color: rgba(71, 85, 105, 0.7);
+}
+
+[data-theme="light"] .admin-tabs-btn.active,
+[data-theme="light"] .admin-tabs-btn:hover {
+  color: rgba(99, 102, 241, 1);
+  border-bottom-color: rgba(99, 102, 241, 1);
+}
+
+/* ===== Chart bars background ===== */
+[data-theme="light"] .admin-chart-bar {
+  opacity: 0.85;
+}
+
+/* ===== Profile Upload ===== */
+[data-theme="light"] .admin-profile-upload {
+  background: rgba(241, 245, 249, 0.7);
+  border-color: rgba(0, 0, 0, 0.16);
+}
+
+[data-theme="light"] .admin-profile-upload:hover {
+  border-color: rgba(99, 102, 241, 0.3);
+}
+
+/* ----------------------------------------------------------
+   SECTION: Border, edge visibility & surface backgrounds
+   ---------------------------------------------------------- */
+
+/* ==============================================================
+   COMPREHENSIVE BORDER / EDGE VISIBILITY FOR LIGHT MODE
+   Covers all elements that use rgba(255,255,255,...) borders/bg
+   which become invisible on white/light backgrounds.
+   ============================================================== */
+
+/* ===== AdminDashboard.css — KPI, Cards, Module Sections ===== */
+[data-theme="light"] .kpi-circle {
+  border-color: rgba(0, 0, 0, 0.16);
+}
+
+[data-theme="light"] .kpi-stat {
+  border-color: rgba(0, 0, 0, 0.16);
+  background: #FFFFFF;
+}
+
+[data-theme="light"] .dashboard-card {
+  background: #FFFFFF;
+  border-color: rgba(0, 0, 0, 0.16);
+}
+
+[data-theme="light"] .card-header {
+  border-bottom-color: rgba(0, 0, 0, 0.14);
+}
+
+[data-theme="light"] .card-summary {
+  border-top-color: rgba(0, 0, 0, 0.14);
+}
+
+[data-theme="light"] .module-section {
+  background: #FFFFFF;
+  border-color: rgba(0, 0, 0, 0.16);
+}
+
+[data-theme="light"] .module-header {
+  border-bottom-color: rgba(0, 0, 0, 0.14);
+}
+
+[data-theme="light"] .module-table th {
+  border-bottom-color: rgba(0, 0, 0, 0.14);
+  color: rgba(71, 85, 105, 0.8);
+}
+
+[data-theme="light"] .module-table td {
+  border-bottom-color: rgba(0, 0, 0, 0.12);
+  color: rgba(15, 23, 42, 0.85);
+}
+
+[data-theme="light"] .module-table tbody tr:hover {
+  background: rgba(99, 102, 241, 0.04);
+}
+
+[data-theme="light"] .module-links {
+  border-top-color: rgba(0, 0, 0, 0.14);
+}
+
+/* ===== admin-ui.css — Plans, Modules, Store, Alerts ===== */
+
+/* Plan cards */
+[data-theme="light"] .admin-plan-card {
+  background: #FFFFFF;
+  border-color: rgba(0, 0, 0, 0.16);
+}
+
+[data-theme="light"] .admin-plan-header {
+  border-bottom-color: rgba(0, 0, 0, 0.14);
+}
+
+/* Module cards */
+[data-theme="light"] .admin-modules-card-item {
+  background: rgba(241, 245, 249, 0.5);
+  border-color: rgba(0, 0, 0, 0.16);
+}
+
+[data-theme="light"] .admin-modules-card-item:hover {
+  background: rgba(241, 245, 249, 0.8);
+  border-color: rgba(0, 0, 0, 0.25);
+}
+
+[data-theme="light"] .admin-modules-card-header {
+  border-bottom-color: rgba(0, 0, 0, 0.14);
+}
+
+[data-theme="light"] .admin-modules-icon {
+  background: rgba(0, 0, 0, 0.04);
+}
+
+/* Store list & detail */
+[data-theme="light"] .admin-store-list-card {
+  background: #FFFFFF;
+  border-color: rgba(0, 0, 0, 0.16);
+}
+
+[data-theme="light"] .admin-store-list-item {
+  background: rgba(241, 245, 249, 0.4);
+}
+
+[data-theme="light"] .admin-store-list-item:hover {
+  background: rgba(99, 102, 241, 0.04);
+}
+
+[data-theme="light"] .admin-store-filter-dropdown {
+  background: #FFFFFF;
+  border-color: rgba(0, 0, 0, 0.16);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+}
+
+[data-theme="light"] .admin-filter-btn {
+  border-color: rgba(0, 0, 0, 0.18);
+  color: rgba(51, 65, 85, 0.85);
+}
+
+[data-theme="light"] .admin-store-detail-card {
+  background: #FFFFFF;
+  border-color: rgba(0, 0, 0, 0.16);
+}
+
+[data-theme="light"] .admin-store-detail-hero {
+  border-bottom-color: rgba(0, 0, 0, 0.14);
+}
+
+[data-theme="light"] .admin-store-detail-owner-row {
+  border-bottom-color: rgba(0, 0, 0, 0.14);
+}
+
+[data-theme="light"] .admin-store-detail-cards .admin-store-detail-card-item {
+  background: rgba(241, 245, 249, 0.5);
+}
+
+[data-theme="light"] .admin-store-list-pagination {
+  border-top-color: rgba(0, 0, 0, 0.14);
+}
+
+[data-theme="light"] .admin-store-detail-section-title {
+  border-bottom-color: rgba(0, 0, 0, 0.14);
+}
+
+[data-theme="light"] .admin-store-detail-actions {
+  border-top-color: rgba(0, 0, 0, 0.14);
+}
+
+[data-theme="light"] .admin-store-subscription-store {
+  border-bottom-color: rgba(0, 0, 0, 0.14);
+}
+
+[data-theme="light"] .admin-store-subscription-plan-card {
+  background: rgba(241, 245, 249, 0.5);
+  border-color: rgba(0, 0, 0, 0.16);
+}
+
+/* Alert items */
+[data-theme="light"] .admin-alert-item {
+  background: rgba(241, 245, 249, 0.5);
+  border-color: rgba(0, 0, 0, 0.16);
+}
+
+/* Tab buttons (default border) */
+[data-theme="light"] .admin-tab-btn {
+  border-color: rgba(0, 0, 0, 0.16);
+}
+
+/* Toolbar status toggle */
+[data-theme="light"] .admin-toolbar-status-toggle button {
+  border-color: rgba(0, 0, 0, 0.18);
+  background: rgba(241, 245, 249, 0.5);
+  color: rgba(51, 65, 85, 0.8);
+}
+
+[data-theme="light"] .admin-toolbar-status-toggle button:hover {
+  background: rgba(0, 0, 0, 0.06);
+}
+
+[data-theme="light"] .admin-toolbar-status-toggle button.active {
+  color: #FFFFFF;
+}
+
+/* Export PDF modal */
+[data-theme="light"] .admin-export-pdf-modal-header {
+  border-bottom-color: rgba(0, 0, 0, 0.14);
+}
+
+[data-theme="light"] .admin-export-pdf-modal-content {
+  background: rgba(241, 245, 249, 0.5);
+}
+
+/* Settings notification rows */
+[data-theme="light"] .admin-settings-notification-row {
+  background: rgba(241, 245, 249, 0.5);
+  border-color: rgba(0, 0, 0, 0.16);
+}
+
+[data-theme="light"] .admin-settings-notification-label {
+  color: rgba(15, 23, 42, 0.9);
+}
+
+[data-theme="light"] .admin-settings-notification-desc {
+  color: rgba(71, 85, 105, 0.6);
+}
+
+/* Settings confirm dialog */
+[data-theme="light"] .admin-settings-confirm-dialog {
+  background: #FFFFFF;
+  border-color: rgba(0, 0, 0, 0.16);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
+}
+
+/* Settings card actions */
+[data-theme="light"] .admin-settings-card-actions {
+  border-top-color: rgba(0, 0, 0, 0.14);
+}
+
+/* Settings nav buttons — background */
+[data-theme="light"] .admin-settings-nav-btn {
+  background: rgba(241, 245, 249, 0.5);
+  border-color: rgba(0, 0, 0, 0.16);
+}
+
+/* Permission view */
+[data-theme="light"] .admin-permission-view-user {
+  border-bottom-color: rgba(0, 0, 0, 0.14);
+}
+
+[data-theme="light"] .admin-permission-view-description {
+  border-color: rgba(0, 0, 0, 0.16);
+}
+
+/* Modal select role */
+[data-theme="light"] .admin-modal-select--role {
+  background: #FFFFFF;
+  border-color: rgba(0, 0, 0, 0.15);
+  color: rgba(15, 23, 42, 0.9);
+}
+
+/* Toolbar filter apply divider */
+[data-theme="light"] .admin-toolbar-filter-dropdown .admin-toolbar-filter-apply {
+  border-top-color: rgba(0, 0, 0, 0.14);
+}
+
+/* ===== UserManagement.css ===== */
+[data-theme="light"] .tabs-container {
+  border-bottom-color: rgba(0, 0, 0, 0.14);
+}
+
+[data-theme="light"] .table-container {
+  background: #FFFFFF;
+  border-color: rgba(0, 0, 0, 0.16);
+}
+
+[data-theme="light"] .table-header {
+  border-bottom-color: rgba(0, 0, 0, 0.14);
+  background: rgba(241, 245, 249, 0.6);
+}
+
+[data-theme="light"] .btn-primary {
+  border-color: rgba(99, 102, 241, 0.4);
+}
+
+/* ===== StoreManagement.css ===== */
+[data-theme="light"] .master-detail-layout .store-list-panel {
+  background: #FFFFFF;
+  border-color: rgba(0, 0, 0, 0.16);
+}
+
+[data-theme="light"] .panel-header {
+  border-bottom-color: rgba(0, 0, 0, 0.14);
+}
+
+[data-theme="light"] .store-item {
+  background: rgba(241, 245, 249, 0.4);
+  border-color: rgba(0, 0, 0, 0.16);
+}
+
+[data-theme="light"] .store-item:hover {
+  background: rgba(99, 102, 241, 0.04);
+  border-color: rgba(99, 102, 241, 0.2);
+}
+
+[data-theme="light"] .store-detail-panel {
+  background: #FFFFFF;
+  border-color: rgba(0, 0, 0, 0.16);
+}
+
+[data-theme="light"] .detail-header {
+  border-bottom-color: rgba(0, 0, 0, 0.14);
+}
+
+[data-theme="light"] .detail-section {
+  background: rgba(241, 245, 249, 0.4);
+  border-color: rgba(0, 0, 0, 0.16);
+}
+
+/* ===== SubscriptionManagement.css ===== */
+[data-theme="light"] .plans-grid .plan-card {
+  background: #FFFFFF;
+  border-color: rgba(0, 0, 0, 0.16);
+}
+
+[data-theme="light"] .plans-grid .plan-card .plan-header {
+  border-bottom-color: rgba(0, 0, 0, 0.14);
+}
+
+[data-theme="light"] .billing-info {
+  background: #FFFFFF;
+  border-color: rgba(0, 0, 0, 0.16);
+}
+
+/* ===== AdminProfile.css ===== */
+[data-theme="light"] .profile-card {
+  background: #FFFFFF;
+  border-color: rgba(0, 0, 0, 0.16);
+}
+
+[data-theme="light"] .profile-details-card {
+  background: #FFFFFF;
+  border-color: rgba(0, 0, 0, 0.16);
+}
+
+/* ===== UserAuditLogs.css ===== */
+[data-theme="light"] .admin-page .table-container {
+  background: #FFFFFF;
+  border-color: rgba(0, 0, 0, 0.16);
+}
+
+[data-theme="light"] .admin-page .table-header {
+  border-bottom-color: rgba(0, 0, 0, 0.14);
+}
+
+/* ===== ManagerLayout.css ===== */
+[data-theme="light"] .manager-low-stock-item {
+  border-bottom-color: rgba(0, 0, 0, 0.12);
+}
+
+[data-theme="light"] .manager-low-stock-item:hover {
+  background: rgba(99, 102, 241, 0.04);
+}
+
+[data-theme="light"] .manager-form-actions {
+  border-top-color: rgba(0, 0, 0, 0.14);
+  background: rgba(241, 245, 249, 0.4);
+}
+
+[data-theme="light"] .manager-stat-card {
+  border-color: rgba(0, 0, 0, 0.16);
+}
+
+/* ===== AccountingLayout.css ===== */
+[data-theme="light"] .accounting-summary-item {
+  border-bottom-color: rgba(0, 0, 0, 0.14);
+  background: rgba(241, 245, 249, 0.5);
+}
+
+[data-theme="light"] .accounting-pl-row {
+  border-bottom-color: rgba(0, 0, 0, 0.12);
+}
+
+[data-theme="light"] .accounting-pl-row--total {
+  border-top-color: rgba(0, 0, 0, 0.12);
+}
+
+[data-theme="light"] .accounting-tax-summary-card .card-header {
+  border-bottom-color: rgba(0, 0, 0, 0.12);
+}
+
+[data-theme="light"] .accounting-tax-summary-section__title--output {
+  color: rgba(124, 58, 237, 0.95);
+}
+
+[data-theme="light"] .accounting-tax-summary-section__title--deductions {
+  color: rgba(22, 163, 74, 0.95);
+}
+
+[data-theme="light"] .accounting-tax-summary-section__title {
+  border-bottom-color: rgba(0, 0, 0, 0.1);
+}
+
+[data-theme="light"] .accounting-tax-summary-table-wrap .admin-table th {
+  background: rgba(241, 245, 249, 0.8);
+  color: rgba(51, 65, 85, 0.9);
+}
+
+[data-theme="light"] .accounting-tax-summary-table-wrap .admin-table td {
+  border-bottom-color: rgba(0, 0, 0, 0.08);
+}
+
+[data-theme="light"] .accounting-tax-summary-total-row {
+  background: rgba(241, 245, 249, 0.6) !important;
+  border-top-color: rgba(0, 0, 0, 0.14) !important;
+}
+
+[data-theme="light"] .accounting-tax-summary-net {
+  border-top-color: rgba(124, 58, 237, 0.35);
+}
+
+[data-theme="light"] .accounting-tax-summary-net__label {
+  color: rgba(15, 23, 42, 0.95);
+}
+
+[data-theme="light"] .accounting-tax-summary-net__amount {
+  color: rgba(185, 28, 28, 0.95);
+}
+
+[data-theme="light"] .accounting-form-actions {
+  border-top-color: rgba(0, 0, 0, 0.14);
+  background: rgba(241, 245, 249, 0.4);
+}
+
+[data-theme="light"] .accounting-progress-bar {
+  background: rgba(0, 0, 0, 0.04);
+}
+
+/* ===== Sidebar profile menu & mobile sidebar variants ===== */
+[data-theme="light"] .admin-sidebar-user-trigger {
+  border-color: rgba(0, 0, 0, 0.16);
+  background: rgba(0, 0, 0, 0.03);
+  color: rgba(15, 23, 42, 0.85);
+}
+
+[data-theme="light"] .admin-sidebar-user-trigger:hover {
+  background: rgba(167, 139, 250, 0.12);
+  border-color: rgba(167, 139, 250, 0.3);
+}
+
+[data-theme="light"] .admin-sidebar-profile-menu {
+  background: #FFFFFF;
+  border: 1px solid rgba(167, 139, 250, 0.4);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1), 0 0 0 1px rgba(167, 139, 250, 0.06);
+}
+
+[data-theme="light"] .admin-sidebar-profile-item {
+  color: rgba(15, 23, 42, 0.9);
+}
+
+[data-theme="light"] .admin-sidebar-profile-item:hover {
+  background: rgba(167, 139, 250, 0.18);
+  color: rgba(124, 58, 237, 0.95);
+}
+
+/* ----------------------------------------------------------
+   SECTION: Comprehensive light mode text normalization
+   ---------------------------------------------------------- */
+
+/* ============================================================
+   COMPREHENSIVE LIGHT MODE TEXT FIX
+   Ensures ALL text is dark/black at all times — not just on hover.
+   ============================================================ */
+
+/* Force dark text on all common elements inside the admin layout */
+[data-theme="light"] .admin-layout,
+[data-theme="light"] .admin-layout div,
+[data-theme="light"] .admin-layout td,
+[data-theme="light"] .admin-layout th,
+[data-theme="light"] .admin-layout li,
+[data-theme="light"] .admin-layout button:not(.admin-btn-primary):not(.admin-btn-danger):not(.admin-btn-approve):not(.admin-sort-toggle button.active):not(.admin-dashboard-sort-dropdown button.active) {
+  color: rgba(15, 23, 42, 0.92);
+}
+
+/* Headings always fully dark */
+[data-theme="light"] .admin-layout h1,
+[data-theme="light"] .admin-layout h2,
+[data-theme="light"] .admin-layout h3,
+[data-theme="light"] .admin-layout h4,
+[data-theme="light"] .admin-layout h5,
+[data-theme="light"] .admin-layout h6 {
+  color: rgba(15, 23, 42, 0.95) !important;
+}
+
+/* Paragraphs and labels always dark */
+[data-theme="light"] .admin-layout p,
+[data-theme="light"] .admin-layout label {
+  color: rgba(15, 23, 42, 0.85) !important;
+}
+
+/* Stat card values always dark */
+[data-theme="light"] .admin-stat-value,
+[data-theme="light"] .manager-stat-value,
+[data-theme="light"] .cashier-stat-value,
+[data-theme="light"] .accounting-stat-value {
+  color: rgba(15, 23, 42, 0.95) !important;
+}
+
+/* Stat card labels always dark */
+[data-theme="light"] .admin-stat-label,
+[data-theme="light"] .manager-stat-label,
+[data-theme="light"] .cashier-stat-label,
+[data-theme="light"] .accounting-stat-label {
+  color: rgba(51, 65, 85, 0.92) !important;
+}
+
+/* Table cell text always dark */
+[data-theme="light"] .admin-table-cell,
+[data-theme="light"] .admin-table-name,
+[data-theme="light"] .admin-table-muted {
+  color: rgba(15, 23, 42, 0.92) !important;
+}
+
+[data-theme="light"] .admin-table-muted {
+  color: rgba(100, 116, 139, 0.75) !important;
+}
+
+/* Stat card icon colors for light mode */
+[data-theme="light"] .admin-stat-icon {
+  color: rgba(15, 23, 42, 0.85);
+}
+
+/* Preserve accent colors on badges, status indicators, and specific buttons */
+[data-theme="light"] .admin-badge,
+[data-theme="light"] .admin-icon-btn,
+[data-theme="light"] .admin-btn-primary,
+[data-theme="light"] .admin-btn-danger {
+  color: revert;
+}
+
+/* Ensure muted/secondary text is visible but softer */
+[data-theme="light"] .admin-stat-muted,
+[data-theme="light"] .admin-stat-change-row {
+  color: rgba(100, 116, 139, 0.7) !important;
+}
+
+/* Positive/negative change values keep their accent colors */
+[data-theme="light"] .admin-stat-change-row .positive {
+  color: rgba(22, 163, 74, 0.95) !important;
+}
+
+[data-theme="light"] .admin-stat-change-row .negative {
+  color: rgba(220, 38, 38, 0.95) !important;
+}
+
+/* ----------------------------------------------------------
+   SECTION: Responsive adjustments (light mode)
+   ---------------------------------------------------------- */
+
+@media (max-width: 1024px) {
+  /* Ensure admin pages have comfortable padding on tablet */
+  [data-theme="light"] .admin-page {
+    padding: 24px;
+  }
+
+  /* Stack master-detail layouts vertically on tablet and below */
+  [data-theme="light"] .master-detail-layout {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+
+  /* Improve scroll behavior for wide tables and grids on tablet */
+  [data-theme="light"] .admin-table-card,
+  [data-theme="light"] .admin-audit-card,
+  [data-theme="light"] .table-container,
+  [data-theme="light"] .report-section {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  [data-theme="light"] .admin-table,
+  [data-theme="light"] .data-table {
+    min-width: 640px;
+  }
+}
+
+@media (max-width: 768px) {
+  /* Tighter padding on mobile while keeping content readable */
+  [data-theme="light"] .admin-page {
+    padding: 20px 16px;
+  }
+
+  /* Make modal dialogs and overlays full-width on mobile */
+  [data-theme="light"] .admin-modal-dialog,
+  [data-theme="light"] .admin-logout-confirm-dialog,
+  [data-theme="light"] .admin-notifications-modal {
+    width: 100%;
+    max-width: none;
+    margin: 16px;
+    border-radius: 14px;
+  }
+
+  /* Prevent modal content from overflowing viewport height */
+  [data-theme="light"] .admin-modal-body {
+    max-height: calc(100vh - 180px);
+    overflow-y: auto;
+  }
+
+  /* Ensure table headers and pagination controls stay visible */
+  [data-theme="light"] .admin-table-card .admin-table-toolbar,
+  [data-theme="light"] .admin-table-card .admin-pagination,
+  [data-theme="light"] .admin-audit-card .admin-pagination {
+    position: sticky;
+    left: 0;
+  }
+
+  /* Make primary action areas comfortably tappable */
+  [data-theme="light"] .admin-btn,
+  [data-theme="light"] .admin-icon-btn,
+  [data-theme="light"] .btn-primary,
+  [data-theme="light"] .btn-secondary,
+  [data-theme="light"] .btn-export-pdf,
+  [data-theme="light"] .admin-pagination-btn,
+  [data-theme="light"] .admin-pagination-num {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 480px) {
+  /* Small mobile: reduce padding further to avoid horizontal scroll */
+  [data-theme="light"] .admin-page {
+    padding: 16px 12px;
+  }
+
+  /* Make filters and table toolbars stack vertically on very small screens */
+  [data-theme="light"] .reports-filters-row,
+  [data-theme="light"] .admin-table-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  /* Ensure text inside summary and stat cards wraps nicely */
+  [data-theme="light"] .summary-value,
+  [data-theme="light"] .kpi-value,
+  [data-theme="light"] .module-stat-value {
+    white-space: normal;
+  }
+}
+

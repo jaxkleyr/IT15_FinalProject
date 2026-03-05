@@ -1,0 +1,264 @@
+/* ----------------------------------------------------------
+   FILE: ManagerSettingsModule.jsx
+   PURPOSE: Account settings - profile info, security (password),
+            notification preferences, theme/preferences (UserPreferences),
+            account deactivation. Confirmation dialogs, toast feedback.
+   ---------------------------------------------------------- */
+
+import React, { useState, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { User, Key, Bell, Palette, AlertTriangle, CheckCircle2, Loader2, Save, Mail, Lock, Power, Phone, Eye, EyeOff } from 'lucide-react'
+import { Card, SectionHeader } from '../../admin/AdminComponents'
+import { UserPreferences } from '../../../components/UserPreferences'
+import { authService } from '../../../services/authService'
+import { notificationsService } from '../../../services/notificationsService'
+import { poseraApiService } from '../../../services/poseraApiService'
+import '../../admin/admin-ui.css'
+
+function parseDisplayName(fullName) {
+  if (!fullName || typeof fullName !== 'string') return { first: '', last: '' }
+  const parts = fullName.trim().split(/\s+/)
+  if (parts.length >= 2) return { first: parts[0], last: parts.slice(1).join(' ') }
+  return { first: parts[0] || '', last: '' }
+}
+
+export function ManagerSettingsModule() {
+  const [activeTab, setActiveTab] = useState('profile')
+  const [profile, setProfile] = useState({ first: '', last: '', email: '', contactNumber: '' })
+  const [notifications, setNotifications] = useState(() => notificationsService.getNotificationPreferences())
+  const [settingsToast, setSettingsToast] = useState('')
+  const [settingsToastExiting, setSettingsToastExiting] = useState(false)
+  const [profileSaving, setProfileSaving] = useState(false)
+  const [securitySaving, setSecuritySaving] = useState(false)
+  const [notificationsSaving, setNotificationsSaving] = useState(false)
+  const [settingsConfirm, setSettingsConfirm] = useState(null)
+  const [passwordState, setPasswordState] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' })
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false)
+  const [showNewPassword, setShowNewPassword] = useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
+  const navigate = useNavigate()
+
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem('it15pos_open_settings_security')) {
+        setActiveTab('security')
+        window.localStorage.removeItem('it15pos_open_settings_security')
+      }
+    } catch {
+      // ignore
+    }
+  }, [])
+
+  useEffect(() => {
+    const user = authService.getUser()
+    if (user) {
+      const { first, last } = parseDisplayName(user.name ?? user.fullName ?? user.email)
+      setProfile({
+        first: first || 'Manager',
+        last: last || 'User',
+        email: user.email || 'manager@posera.com',
+        contactNumber: '',
+      })
+    }
+  }, [])
+
+  const toggleNotification = (key) => { setNotifications((prev) => ({ ...prev, [key]: !prev[key] })) }
+
+  useEffect(() => {
+    if (!settingsToast) return
+    const t1 = setTimeout(() => setSettingsToastExiting(true), 4500)
+    const t2 = setTimeout(() => { setSettingsToast(''); setSettingsToastExiting(false) }, 5000)
+    return () => { clearTimeout(t1); clearTimeout(t2) }
+  }, [settingsToast])
+
+  const handleSaveProfile = async () => {
+    setSettingsConfirm(null)
+    setProfileSaving(true)
+    const fullName = [profile.first, profile.last].filter(Boolean).join(' ').trim() || profile.email
+    const notes = JSON.stringify({
+      fullName,
+      email: (profile.email || '').trim(),
+      contactNumber: (profile.contactNumber || '').trim().slice(0, 20) || '',
+    })
+    const res = await poseraApiService.post('/api/permissionrequests', { requestType: 'profile_update', notes })
+    setProfileSaving(false)
+    if (res.ok) {
+      setSettingsToast('Profile change submitted for Admin approval. Your information will update when they accept.')
+    } else {
+      setSettingsToast(res.message || 'Failed to submit. Please try again.')
+    }
+  }
+  const handleUpdatePassword = async () => {
+    setSettingsConfirm(null)
+    const current = (passwordState.currentPassword || '').trim()
+    const newPw = (passwordState.newPassword || '').trim()
+    const confirm = (passwordState.confirmPassword || '').trim()
+    if (!current) { setSettingsToast('Please enter your current password.'); return }
+    if (newPw.length < 12) { setSettingsToast('New password must be at least 12 characters.'); return }
+    if (newPw !== confirm) { setSettingsToast('New password and confirmation do not match.'); return }
+    setSecuritySaving(true)
+    const res = await poseraApiService.post('/api/auth/change-password', { currentPassword: current, newPassword: newPw })
+    setSecuritySaving(false)
+    if (res.ok) {
+      setPasswordState({ currentPassword: '', newPassword: '', confirmPassword: '' })
+      try { window.localStorage.removeItem('it15pos_default_pw_superadmin') } catch { /* ignore */ }
+      authService.logout()
+      navigate('/login', { replace: true })
+    } else {
+      setSettingsToast(res.message || res.data?.message || 'Failed to update password.')
+    }
+  }
+  const handleSaveNotifications = async () => { setSettingsConfirm(null); setNotificationsSaving(true); notificationsService.saveNotificationPreferences(notifications); await new Promise((r) => setTimeout(r, 400)); setNotificationsSaving(false); setSettingsToast('Notification preferences saved.') }
+  const handleConfirmDeactivate = () => { setSettingsConfirm(null); setSettingsToast('Account deactivation request submitted.') }
+
+  return (
+    <div className="admin-module admin-settings admin-animate-fade-in">
+      {settingsToast && (
+        <div className={`admin-toast ${settingsToastExiting ? 'admin-toast--exiting' : ''}`} role="status" aria-live="polite">
+          <div className="admin-toast__content"><CheckCircle2 size={20} />{settingsToast}</div>
+        </div>
+      )}
+      <SectionHeader title="Account Settings" subtitle="Manage your profile, security, and notification preferences." />
+      <div className="admin-settings-layout">
+        <div className="admin-settings-nav">
+          <button type="button" className={`admin-settings-nav-btn ${activeTab === 'profile' ? 'active' : ''}`} onClick={() => setActiveTab('profile')}><User size={16} className="admin-settings-nav-icon" /> Profile Information</button>
+          <button type="button" className={`admin-settings-nav-btn ${activeTab === 'security' ? 'active' : ''}`} onClick={() => setActiveTab('security')}><Key size={16} className="admin-settings-nav-icon" /> Security</button>
+          <button type="button" className={`admin-settings-nav-btn ${activeTab === 'notifications' ? 'active' : ''}`} onClick={() => setActiveTab('notifications')}><Bell size={16} className="admin-settings-nav-icon" /> Notifications</button>
+          <button type="button" className={`admin-settings-nav-btn ${activeTab === 'preferences' ? 'active' : ''}`} onClick={() => setActiveTab('preferences')}><Palette size={16} className="admin-settings-nav-icon" /> Preferences</button>
+          <button type="button" className={`admin-settings-nav-btn admin-settings-nav-btn--danger ${activeTab === 'status' ? 'active' : ''}`} onClick={() => setActiveTab('status')}><AlertTriangle size={16} className="admin-settings-nav-icon" /> Account Status</button>
+        </div>
+        <div className="admin-settings-content">
+          {activeTab === 'preferences' && (
+            <UserPreferences />
+          )}
+          {activeTab === 'profile' && (
+            <Card className="admin-settings-card">
+              <h3 className="admin-settings-card-title"><User size={20} className="admin-settings-title-icon" /> General Information</h3>
+              <p className="admin-settings-card-desc">Update your display name and email.</p>
+              <div className="admin-settings-form">
+                <div className="admin-settings-row">
+                  <div className="admin-settings-field"><label className="admin-field-label">First Name</label><div className="admin-input-with-icon"><User size={16} className="admin-input-icon-left" /><input type="text" value={profile.first} onChange={(e) => setProfile((p) => ({ ...p, first: e.target.value }))} className="admin-input" disabled={profileSaving} /></div></div>
+                  <div className="admin-settings-field"><label className="admin-field-label">Last Name</label><div className="admin-input-with-icon"><User size={16} className="admin-input-icon-left" /><input type="text" value={profile.last} onChange={(e) => setProfile((p) => ({ ...p, last: e.target.value }))} className="admin-input" disabled={profileSaving} /></div></div>
+                </div>
+                <div className="admin-settings-field"><label className="admin-field-label">Email Address</label><div className="admin-input-with-icon"><Mail size={16} className="admin-input-icon-left" /><input type="email" value={profile.email} onChange={(e) => setProfile((p) => ({ ...p, email: e.target.value }))} className="admin-input" disabled={profileSaving} /></div></div>
+                <div className="admin-settings-field"><label className="admin-field-label">Contact Number</label><div className="admin-input-with-icon"><Phone size={16} className="admin-input-icon-left" /><input type="tel" value={profile.contactNumber} onChange={(e) => setProfile((p) => ({ ...p, contactNumber: e.target.value }))} className="admin-input" placeholder="Optional" disabled={profileSaving} /></div></div>
+                <p style={{ fontSize: '0.8rem', color: 'rgba(255,255,255,0.5)', marginTop: 8 }}>Changes require Admin approval. Your information will update when they accept.</p>
+              </div>
+              <div className="admin-settings-card-actions">
+                <button type="button" className="admin-btn admin-btn-primary admin-btn--loading-wrap" onClick={() => setSettingsConfirm('saveProfile')} disabled={profileSaving}>
+                  {profileSaving ? (<><Loader2 size={18} className="admin-btn-loading-spinner" /> Saving...</>) : (<><Save size={16} /> Save Changes</>)}
+                </button>
+              </div>
+            </Card>
+          )}
+          {activeTab === 'security' && (
+            <Card className="admin-settings-card">
+              <h3 className="admin-settings-card-title"><Key size={20} className="admin-settings-title-icon" /> Change Password</h3>
+              <p className="admin-settings-card-desc">Use a strong password with at least 12 characters.</p>
+              <div className="admin-settings-form admin-settings-form--narrow">
+                <div className="admin-settings-field">
+                  <label className="admin-field-label">Current Password</label>
+                  <div className="admin-input-with-icon admin-input-with-icon--password">
+                    <Lock size={16} className="admin-input-icon-left" />
+                    <input type={showCurrentPassword ? 'text' : 'password'} value={passwordState.currentPassword} onChange={(e) => setPasswordState((p) => ({ ...p, currentPassword: e.target.value }))} placeholder="Enter current password" className="admin-input" disabled={securitySaving} autoComplete="current-password" />
+                    <button type="button" className="admin-input-icon-right" onClick={() => setShowCurrentPassword((s) => !s)} aria-label={showCurrentPassword ? 'Hide password' : 'Show password'} tabIndex={-1}>{showCurrentPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button>
+                  </div>
+                </div>
+                <div className="admin-settings-field">
+                  <label className="admin-field-label">New Password</label>
+                  <div className="admin-input-with-icon admin-input-with-icon--password">
+                    <Lock size={16} className="admin-input-icon-left" />
+                    <input type={showNewPassword ? 'text' : 'password'} value={passwordState.newPassword} onChange={(e) => setPasswordState((p) => ({ ...p, newPassword: e.target.value }))} placeholder="Enter new password (min 12 characters)" className="admin-input" disabled={securitySaving} autoComplete="new-password" />
+                    <button type="button" className="admin-input-icon-right" onClick={() => setShowNewPassword((s) => !s)} aria-label={showNewPassword ? 'Hide password' : 'Show password'} tabIndex={-1}>{showNewPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button>
+                  </div>
+                </div>
+                <div className="admin-settings-field">
+                  <label className="admin-field-label">Confirm New Password</label>
+                  <div className="admin-input-with-icon admin-input-with-icon--password">
+                    <Lock size={16} className="admin-input-icon-left" />
+                    <input type={showConfirmPassword ? 'text' : 'password'} value={passwordState.confirmPassword} onChange={(e) => setPasswordState((p) => ({ ...p, confirmPassword: e.target.value }))} placeholder="Confirm new password" className="admin-input" disabled={securitySaving} autoComplete="new-password" />
+                    <button type="button" className="admin-input-icon-right" onClick={() => setShowConfirmPassword((s) => !s)} aria-label={showConfirmPassword ? 'Hide password' : 'Show password'} tabIndex={-1}>{showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button>
+                  </div>
+                </div>
+              </div>
+              <div className="admin-settings-card-actions">
+                <button type="button" className="admin-btn admin-btn-primary admin-btn--loading-wrap" onClick={() => setSettingsConfirm('updatePassword')} disabled={securitySaving}>
+                  {securitySaving ? (<><Loader2 size={18} className="admin-btn-loading-spinner" /> Updating...</>) : (<>Update Password</>)}
+                </button>
+              </div>
+            </Card>
+          )}
+          {activeTab === 'notifications' && (
+            <Card className="admin-settings-card">
+              <h3 className="admin-settings-card-title"><Bell size={20} className="admin-settings-title-icon" /> Notification Preferences</h3>
+              <p className="admin-settings-card-desc">Choose how you want to be notified.</p>
+              <div className="admin-settings-notifications">
+                {[
+                  { key: 'emailAlerts', label: 'Email alerts', desc: 'Receive email for important updates.' },
+                  { key: 'securityAlerts', label: 'Security alerts', desc: 'Get notified of login attempts.' },
+                  { key: 'inventoryAlerts', label: 'Inventory alerts', desc: 'Low stock and expiry warnings.' },
+                  { key: 'marketing', label: 'Product updates & marketing', desc: 'News about new features.' },
+                ].map(n => (
+                  <div key={n.key} className="admin-settings-notification-row">
+                    <div><span className="admin-settings-notification-label">{n.label}</span><span className="admin-settings-notification-desc">{n.desc}</span></div>
+                    <button type="button" role="switch" aria-checked={notifications[n.key]} onClick={() => toggleNotification(n.key)} className={`admin-toggle ${notifications[n.key] ? 'on' : ''}`}><span className="admin-toggle-thumb" /></button>
+                  </div>
+                ))}
+              </div>
+              <div className="admin-settings-card-actions">
+                <button type="button" className="admin-btn admin-btn-primary admin-btn--loading-wrap" onClick={() => setSettingsConfirm('saveNotifications')} disabled={notificationsSaving}>
+                  {notificationsSaving ? (<><Loader2 size={18} className="admin-btn-loading-spinner" /> Saving...</>) : (<><Save size={16} /> Save Preferences</>)}
+                </button>
+              </div>
+            </Card>
+          )}
+          {activeTab === 'status' && (
+            <Card className="admin-settings-card">
+              <h3 className="admin-settings-card-title"><AlertTriangle size={20} className="admin-settings-title-icon admin-settings-title-icon--danger" /> Account Deactivation</h3>
+              <p className="admin-settings-card-desc">Deactivating your account will disable your access.</p>
+              <div className="admin-settings-status-alert">
+                <div className="admin-settings-status-alert-icon"><AlertTriangle size={24} /></div>
+                <div><h4 className="admin-settings-status-alert-title">Deactivate Account</h4><p className="admin-settings-status-alert-desc">Your manager access will be suspended. Contact an Owner to restore access.</p></div>
+              </div>
+              <div className="admin-settings-card-actions">
+                <button type="button" className="admin-btn admin-btn-danger-outline" onClick={() => setSettingsConfirm('deactivateAccount')}><Power size={18} /> Deactivate My Account</button>
+              </div>
+            </Card>
+          )}
+        </div>
+      </div>
+      {settingsConfirm && (
+        <div className="admin-settings-confirm-overlay" onClick={() => setSettingsConfirm(null)}>
+          <div className="admin-settings-confirm-dialog" onClick={(e) => e.stopPropagation()}>
+            <h3 className="admin-settings-confirm-title">
+              {settingsConfirm === 'saveProfile' && 'Save profile changes?'}
+              {settingsConfirm === 'updatePassword' && 'Update password?'}
+              {settingsConfirm === 'saveNotifications' && 'Save notification preferences?'}
+              {settingsConfirm === 'deactivateAccount' && 'Deactivate your account?'}
+            </h3>
+            <p className="admin-settings-confirm-desc">
+              {settingsConfirm === 'saveProfile' && 'Your profile details will be updated.'}
+              {settingsConfirm === 'updatePassword' && 'You will be logged out of other sessions.'}
+              {settingsConfirm === 'saveNotifications' && 'Your notification settings will be saved.'}
+              {settingsConfirm === 'deactivateAccount' && 'You will lose access until an Owner restores your account.'}
+            </p>
+            <div className="admin-settings-confirm-actions">
+              <button type="button" className="admin-btn admin-btn-secondary" onClick={() => setSettingsConfirm(null)}>Cancel</button>
+              <button type="button" className={settingsConfirm === 'deactivateAccount' ? 'admin-btn admin-btn-danger' : 'admin-btn admin-btn-primary'} onClick={
+                settingsConfirm === 'saveProfile' ? handleSaveProfile :
+                settingsConfirm === 'updatePassword' ? handleUpdatePassword :
+                settingsConfirm === 'saveNotifications' ? handleSaveNotifications :
+                handleConfirmDeactivate
+              }>
+                {settingsConfirm === 'saveProfile' && 'Save Changes'}
+                {settingsConfirm === 'updatePassword' && 'Update Password'}
+                {settingsConfirm === 'saveNotifications' && 'Save Preferences'}
+                {settingsConfirm === 'deactivateAccount' && 'Deactivate Account'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

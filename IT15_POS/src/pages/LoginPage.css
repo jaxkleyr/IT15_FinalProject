@@ -1,0 +1,982 @@
+/* ============================================================
+   FILE: LoginPage.css
+   PURPOSE: Login & registration layout, hero, form styling
+            and responsive behavior
+   ============================================================ */
+
+/* ----------------------------------------------------------
+   SECTION: Page shell & main card container
+   ---------------------------------------------------------- */
+
+.login-page {
+  /* Lock to viewport so card doesn't "move" */
+  position: fixed;
+  inset: 0;
+  height: 100vh;
+  width: 100vw;
+  overflow: hidden;
+
+  display: grid;
+  place-items: center;
+  /* Give the card comfortable breathing room from viewport edges */
+  padding: clamp(32px, 5vw, 64px);
+  background: #0b1020;
+}
+
+html {
+  scrollbar-gutter: stable;
+}
+
+.login-shell {
+  /* Slightly smaller, more compact card for login */
+  width: min(980px, 100%);
+  /* Fixed height for consistent layout even with zoom */
+  height: 640px;
+  display: grid;
+  grid-template-columns: 1.1fr 0.9fr;
+  border-radius: 22px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: var(--shadow);
+}
+
+/* ----------------------------------------------------------
+   SECTION: Registration variant shell
+   ---------------------------------------------------------- */
+
+/* Registration variant: single clean card, no hero image */
+.register-page .login-shell {
+  /* Narrower card since register is single-column */
+  width: min(720px, 100%);
+  height: 640px;
+  grid-template-columns: 1fr;
+  overflow: hidden;
+}
+
+.register-page .login-panel {
+  border-left: none;
+  justify-content: flex-start;
+  /* Symmetric padding inside the card for clean top/bottom spacing. */
+  padding: 28px;
+  /* Make only the inside of the card scrollable when needed. */
+  overflow-y: auto;
+}
+
+/* Slightly darker, richer brown/violet mix for registration card */
+.register-page .login-panel {
+  background:
+    linear-gradient(
+      145deg,
+      rgba(90, 52, 32, 0.97),
+      rgba(48, 30, 82, 0.98)
+    );
+}
+
+@keyframes shell-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* ----------------------------------------------------------
+   SECTION: Hero column, imagery & badges
+   ---------------------------------------------------------- */
+
+.login-hero {
+  position: relative;
+  padding: 28px;
+  background: transparent;
+  /* Keep the hero photo only on the left side (cropped inside this column) */
+  background-image: url("/login-hero.jpg");
+  background-repeat: no-repeat;
+  background-size: cover;
+  /* Nudge image left so the woman's face sits centered in the hero area */
+  background-position: 75% center;
+}
+
+.login-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(
+      520px 420px at 20% 18%,
+      rgba(139, 92, 246, 0.28),
+      transparent 60%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(0, 0, 0, 0.56) 0%,
+      rgba(0, 0, 0, 0.28) 55%,
+      rgba(0, 0, 0, 0.48) 100%
+    );
+  opacity: 1;
+  pointer-events: none;
+}
+
+.hero-center {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto auto auto 1fr auto;
+  align-items: center;
+  justify-items: center;
+  text-align: center;
+  gap: 12px;
+  padding: 10px 8px;
+}
+
+.hero-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 800;
+  letter-spacing: 0.2px;
+  color: rgba(255, 255, 255, 0.86);
+  text-shadow: 0 16px 34px rgba(0, 0, 0, 0.35);
+}
+
+.hero-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: rgba(167, 139, 250, 0.95);
+  box-shadow: 0 14px 32px rgba(139, 92, 246, 0.28);
+}
+
+.hero-copy {
+  position: relative;
+  z-index: 1;
+  margin-top: 18px;
+  max-width: 46ch;
+}
+
+.hero-title {
+  margin: 0;
+  font-size: clamp(28px, 2.9vw, 40px);
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  color: rgba(255, 255, 255, 0.92);
+  max-width: 22ch;
+  text-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+}
+
+.hero-title-accent {
+  color: rgba(255, 255, 255, 0.96);
+}
+
+.hero-subtitle {
+  margin: 0;
+  color: rgba(233, 236, 250, 0.78);
+  font-weight: 500;
+  max-width: 54ch;
+  text-shadow: 0 14px 30px rgba(0, 0, 0, 0.35);
+}
+
+.hero-art {
+  display: grid;
+  place-items: center;
+  padding-top: 6px;
+  width: 100%;
+}
+
+.hero-float {
+  width: min(520px, 92%);
+  animation: floaty 5.2s ease-in-out infinite;
+  filter: saturate(1.08) contrast(1.02)
+    drop-shadow(0 26px 70px rgba(0, 0, 0, 0.35));
+}
+
+@keyframes floaty {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+.hero-illustration {
+  width: 100%;
+  height: auto;
+}
+
+.hero-badges {
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: center;
+  gap: 10px;
+  padding-top: 4px;
+  /* Anchor badges near the bottom of the hero while keeping them centered */
+  grid-row: 5;
+  align-self: center;
+  padding-bottom: 10px;
+}
+
+.hero-badge {
+  font-size: 0.9rem;
+  font-weight: 650;
+  color: rgba(236, 240, 255, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(10px);
+  padding: 8px 10px;
+  border-radius: 999px;
+}
+
+.hero-bottom {
+  position: relative;
+  z-index: 1;
+  padding: 8px 2px 12px;
+  text-align: center;
+}
+
+.hero-caption {
+  font-size: 0.78rem;
+  letter-spacing: 0.28em;
+  font-weight: 800;
+  color: rgba(35, 41, 61, 0.65);
+  text-transform: uppercase;
+}
+
+.hero-caption-sub {
+  margin-top: 8px;
+  color: rgba(35, 41, 61, 0.66);
+  font-weight: 500;
+}
+
+/* ----------------------------------------------------------
+   SECTION: Login/registration panel & stepper
+   ---------------------------------------------------------- */
+
+.login-panel {
+  /* Glassy brown panel with a subtle violet hint to complement the hero photo */
+  background:
+    linear-gradient(
+      135deg,
+      rgba(145, 96, 70, 0.96),
+      rgba(52, 34, 89, 0.98)
+    );
+  color: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(20px);
+  padding: clamp(26px, 3.6vw, 38px);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  border-left: 1px solid rgba(255, 255, 255, 0.14);
+  /* Allow the form area to scroll when content exceeds viewport (e.g. small screens, zoom) */
+  overflow-y: auto;
+  overflow-x: hidden;
+  min-height: 0;
+}
+
+/* Form fills panel; scrolling is on .login-panel */
+.login-page:not(.register-page) .panel-form {
+  flex: 1 1 auto;
+  min-height: min-content;
+}
+
+.panel-header {
+  margin-bottom: 18px;
+}
+
+.panel-progress {
+  margin-bottom: 16px;
+}
+
+.progress-track {
+  position: relative;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.progress-fill {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    90deg,
+    rgba(167, 139, 250, 0.9),
+    rgba(251, 191, 36, 0.9)
+  );
+  transition: width 160ms ease-out;
+}
+
+.progress-label-row {
+  margin-top: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.82rem;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.progress-step-label {
+  font-weight: 600;
+}
+
+.progress-step-count {
+  opacity: 0.9;
+}
+
+/* Horizontal stepper for multi-step onboarding */
+.stepper {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+  padding: 6px 8px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.55);
+}
+
+.stepper-item {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: rgba(226, 232, 255, 0.7);
+  opacity: 0.7;
+  transition: opacity 140ms ease, color 140ms ease;
+}
+
+.stepper-item-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.9);
+}
+
+.stepper-item-label {
+  white-space: nowrap;
+}
+
+.stepper-item--active {
+  opacity: 1;
+  color: rgba(248, 250, 252, 0.96);
+  font-weight: 700;
+}
+
+.stepper-item--active .stepper-item-dot {
+  background: radial-gradient(circle at 30% 20%, #fbbf24, #a855f7);
+}
+
+.stepper-item--done {
+  opacity: 0.95;
+}
+
+.stepper-item--done .stepper-item-dot {
+  background: rgba(34, 197, 94, 0.9);
+}
+
+.panel-section {
+  display: grid;
+  gap: 14px;
+  margin-top: 10px;
+}
+
+.panel-section-title {
+  margin: 14px 0 2px;
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  color: rgba(255, 255, 255, 0.7);
+  font-weight: 700;
+}
+
+.panel-section-caption {
+  margin: 0 0 8px;
+  font-size: 0.82rem;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.panel-title {
+  margin: 0;
+  font-size: clamp(22px, 2.1vw, 28px);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: rgba(255, 255, 255, 0.94);
+}
+
+.panel-subtitle {
+  margin: 10px 0 0;
+  color: rgba(255, 255, 255, 0.72);
+  font-weight: 500;
+}
+
+.panel-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: 100%;
+  /* Reserve comfortable space at bottom so last controls
+     don't sit flush against the rounded edge. */
+  padding-bottom: 16px;
+}
+
+/* Reserve vertical space for top-level feedback
+   so the card height and CTA position do not jump
+   when messages appear or disappear. */
+.message-slot {
+  min-height: 10px;
+  display: flex;
+  align-items: center;
+}
+
+/* Password strength hint */
+.password-strength {
+  font-size: 0.78rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: rgba(226, 232, 255, 0.8);
+}
+
+.password-strength-bar {
+  flex: 1;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.7);
+  margin-left: 10px;
+  overflow: hidden;
+}
+
+.password-strength-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #f97316, #22c55e);
+  transition: width 140ms ease-out;
+}
+
+.field {
+  display: grid;
+  gap: 8px;
+}
+
+.field-label {
+  font-size: 0.92rem;
+  color: rgba(255, 255, 255, 0.78);
+  font-weight: 600;
+}
+
+.field-input {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 12px;
+  padding: 12px 12px;
+  outline: none;
+  background: rgba(255, 255, 255, 0.10);
+  color: rgba(255, 255, 255, 0.92);
+  transition: border-color 120ms ease, box-shadow 120ms ease,
+    background-color 120ms ease;
+}
+
+.field-input::placeholder {
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.field-input:focus {
+  border-color: rgba(167, 139, 250, 0.55);
+  box-shadow: 0 0 0 4px rgba(139, 92, 246, 0.18);
+}
+
+.input-with-icon {
+  position: relative;
+  display: grid;
+}
+
+.input-with-icon .field-input {
+  padding-right: 46px;
+}
+
+.input-with-icon:not(.has-icon) .field-input {
+  padding-right: 12px;
+}
+
+.field-input.invalid {
+  border-color: rgba(255, 59, 92, 0.55);
+  box-shadow: 0 0 0 4px rgba(255, 59, 92, 0.12);
+}
+
+.field-input.valid {
+  border-color: rgba(34, 197, 94, 0.45);
+  box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.12);
+}
+
+.field-error {
+  margin-top: -2px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: rgba(255, 59, 92, 0.9);
+}
+
+.icon-btn {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.10);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  color: rgba(255, 255, 255, 0.84);
+  transition: background-color 120ms ease, border-color 120ms ease,
+    transform 80ms ease;
+}
+
+.icon-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.icon-btn:active {
+  transform: translateY(-50%) scale(0.99);
+}
+
+.row-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  user-select: none;
+  color: rgba(255, 255, 255, 0.78);
+  font-weight: 500;
+}
+
+.checkbox input {
+  width: 16px;
+  height: 16px;
+  accent-color: rgba(255, 255, 255, 0.92);
+}
+
+.text-link {
+  color: rgba(255, 255, 255, 0.82);
+  font-weight: 600;
+  text-decoration: none;
+}
+.text-link:hover {
+  text-decoration: underline;
+}
+
+/* ----------------------------------------------------------
+   SECTION: Primary button, social buttons & trust row
+   ---------------------------------------------------------- */
+
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 14px 18px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: linear-gradient(
+    90deg,
+    rgba(139, 92, 246, 0.45) 0%,
+    rgba(255, 255, 255, 0.18) 55%,
+    rgba(167, 139, 250, 0.28) 120%
+  );
+  color: rgba(255, 255, 255, 0.98);
+  font-weight: 800;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: transform 80ms ease, opacity 120ms ease,
+    box-shadow 120ms ease;
+  box-shadow: 0 22px 60px rgba(139, 92, 246, 0.32),
+    0 0 0 1px rgba(139, 92, 246, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  backdrop-filter: blur(10px);
+}
+
+.btn-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn-spinner {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.65);
+  border-top-color: transparent;
+  animation: btn-spin 0.7s linear infinite;
+}
+
+@keyframes btn-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.btn-primary:hover {
+  background: linear-gradient(
+    90deg,
+    rgba(139, 92, 246, 0.52) 0%,
+    rgba(255, 255, 255, 0.20) 55%,
+    rgba(167, 139, 250, 0.34) 120%
+  );
+  box-shadow: 0 26px 70px rgba(139, 92, 246, 0.38),
+    0 0 0 1px rgba(139, 92, 246, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.btn-primary:active {
+  transform: translateY(1px);
+}
+
+.btn-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.divider {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 14px;
+  margin-top: 2px;
+  color: rgba(255, 255, 255, 0.60);
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.divider::before,
+.divider::after {
+  content: '';
+  height: 1px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.social-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+}
+
+.btn-social {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  /* Neutral, subtle glassy surface so it stays secondary to the main Login button */
+  background: rgba(10, 12, 20, 0.65);
+  color: rgba(248, 250, 252, 0.95);
+  font-weight: 700;
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition: transform 80ms ease, box-shadow 120ms ease,
+    background-color 120ms ease;
+  box-shadow: 0 16px 45px rgba(0, 0, 0, 0.28),
+    0 0 0 1px rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(10px);
+}
+
+.btn-social:hover {
+  background: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.26);
+}
+
+.btn-social:active {
+  transform: translateY(1px);
+}
+
+.social-icon {
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+}
+
+.social-icon svg {
+  width: 18px;
+  height: 18px;
+  display: block;
+}
+
+.trust-row {
+  margin-top: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  color: rgba(233, 236, 250, 0.78);
+  opacity: 0.96;
+}
+
+.trust-icon {
+  width: 16px;
+  height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(233, 236, 250, 0.9);
+}
+
+.trust-icon svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+
+.message {
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.message.danger {
+  border-color: rgba(255, 59, 92, 0.35);
+  background: rgba(255, 59, 92, 0.12);
+  color: rgba(255, 236, 240, 0.92);
+}
+
+.message.success {
+  border-color: rgba(34, 197, 94, 0.30);
+  background: rgba(34, 197, 94, 0.12);
+  color: rgba(232, 255, 242, 0.92);
+}
+
+.register-row {
+  margin: 6px 0 0;
+  padding-bottom: 20px;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.70);
+  font-weight: 500;
+}
+
+/* ----------------------------------------------------------
+   SECTION: Responsive adaptations
+   ---------------------------------------------------------- */
+
+@media (max-width: 940px) {
+  .login-shell {
+    grid-template-columns: 1fr;
+    /* Stack hero above the form panel on mobile-sized viewports */
+    grid-auto-rows: auto 1fr;
+    /* On smaller screens, allow the card to grow naturally
+       while still keeping a solid minimum height */
+    height: auto;
+    min-height: min(640px, 88vh);
+  }
+  .login-hero {
+    /* Keep hero visible but avoid it dominating the viewport height */
+    min-height: 220px;
+    background-position: center top;
+  }
+  .hero-center {
+    grid-template-rows: auto auto auto auto auto;
+  }
+}
+
+@media (max-width: 640px) {
+  .login-page {
+    padding: 12px;
+  }
+  .login-shell {
+    border-radius: 16px;
+    /* Allow the whole card to grow for multi-step registration forms */
+    height: auto;
+    max-height: 96vh;
+  }
+  .login-panel {
+    padding: 20px 18px 24px;
+    /* Keep login form scrollable when shell is height-constrained */
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .hero-subtitle {
+    max-width: 32ch;
+  }
+  .hero-badges {
+    padding-bottom: 6px;
+    gap: 6px;
+  }
+  .hero-badge {
+    font-size: 0.78rem;
+    padding: 6px 8px;
+  }
+  /* Make registration shell comfortable and scrollable on small devices */
+  .register-page .login-shell {
+    height: auto;
+    min-height: 0;
+    max-height: 95vh;
+  }
+  .register-page .login-panel {
+    padding: 20px 16px;
+    overflow-y: auto;
+  }
+  /* Ensure stepper remains usable and scrollable horizontally */
+  .panel-title {
+    font-size: 1.15rem;
+  }
+  .stepper {
+    gap: 4px;
+    padding: 4px 6px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .stepper-item {
+    font-size: 0.72rem;
+    gap: 4px;
+    min-width: 72px;
+  }
+  /* Improve touch targets for inputs & buttons on mobile */
+  .field-label {
+    font-size: 0.85rem;
+  }
+  .field-input {
+    padding: 10px;
+    font-size: 0.9rem;
+    min-height: 48px;
+  }
+  .btn-primary {
+    padding: 12px 16px;
+    font-size: 0.92rem;
+    min-height: 48px;
+  }
+  .btn-social {
+    padding: 12px 16px;
+    min-height: 48px;
+  }
+  /* Stack action buttons and make them full-width on mobile */
+  .panel-section .row-between {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .panel-section .row-between .btn-primary,
+  .panel-section .row-between .btn-social {
+    width: 100%;
+  }
+}
+
+@media (max-width: 400px) {
+  .login-page {
+    padding: 8px;
+  }
+  .login-shell {
+    border-radius: 14px;
+    min-height: min(560px, 92vh);
+  }
+  .login-hero {
+    min-height: 170px;
+    padding: 20px 16px;
+  }
+  .hero-title {
+    font-size: 1.2rem;
+  }
+  .hero-subtitle {
+    font-size: 0.8rem;
+  }
+  .hero-badges {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .hero-badge {
+    font-size: 0.7rem;
+    padding: 5px 7px;
+  }
+  .login-panel {
+    padding: 16px 14px 20px;
+  }
+  .panel-form {
+    gap: 10px;
+  }
+  .stepper-item-label {
+    display: none;
+  }
+  .stepper-item-dot {
+    width: 10px;
+    height: 10px;
+  }
+  .trust-row {
+    font-size: 0.72rem;
+  }
+}
+
+/* Extra-small devices: very narrow phones */
+@media (max-width: 360px) {
+  .login-page {
+    padding: 6px;
+  }
+  .login-shell {
+    border-radius: 12px;
+    min-height: min(520px, 94vh);
+  }
+  .login-hero {
+    min-height: 150px;
+    padding: 16px 12px;
+  }
+  /* Keep hero readable but compact */
+  .hero-title {
+    font-size: 1.05rem;
+  }
+  .hero-subtitle {
+    font-size: 0.78rem;
+  }
+  .hero-badge {
+    font-size: 0.68rem;
+    padding: 4px 6px;
+  }
+  .login-panel {
+    padding: 14px 12px 18px;
+  }
+  .panel-title {
+    font-size: 1.05rem;
+  }
+  .panel-section-title {
+    font-size: 0.78rem;
+  }
+  .field-label {
+    font-size: 0.8rem;
+  }
+  .field-input {
+    font-size: 0.86rem;
+  }
+  .btn-primary,
+  .btn-social {
+    font-size: 0.88rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-shell {
+    animation: none;
+  }
+  .login-hero::after {
+    animation: none;
+  }
+  .hero-float {
+    animation: none;
+  }
+}
+

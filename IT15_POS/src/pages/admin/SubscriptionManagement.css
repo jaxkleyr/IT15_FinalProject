@@ -1,0 +1,599 @@
+/* ============================================================
+   FILE: SubscriptionManagement.css
+   PURPOSE: Subscription management layout, plans, billing,
+            modules and tables
+   ============================================================ */
+
+/* ----------------------------------------------------------
+   SECTION: Page shell & tab navigation
+   ---------------------------------------------------------- */
+
+.admin-page {
+  padding: 32px;
+  max-width: 1400px;
+  margin: 0 auto;
+  animation: pageFadeIn 200ms ease-out;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+@keyframes pageFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.page-header {
+  margin-bottom: 24px;
+  padding-bottom: 16px;
+}
+
+.page-title {
+  font-size: 2rem;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.95);
+  margin: 0 0 8px 0;
+  letter-spacing: -0.02em;
+}
+
+.page-subtitle {
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 0.95rem;
+  margin: 0;
+}
+
+.tabs-container {
+  display: flex;
+  gap: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  margin-bottom: 24px;
+  padding-bottom: 0;
+}
+
+.tab-button {
+  padding: 12px 24px;
+  background: transparent;
+  border: none;
+  border-bottom: 3px solid transparent;
+  color: rgba(255, 255, 255, 0.7);
+  font-weight: 600;
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition: all 200ms ease;
+  position: relative;
+  top: 1px;
+}
+
+.tab-button:hover {
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.tab-button.active {
+  color: rgba(255, 255, 255, 0.95);
+  border-bottom-color: rgba(167, 139, 250, 0.9);
+}
+
+.tab-content {
+  animation: fadeIn 200ms ease-out;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ----------------------------------------------------------
+   SECTION: Plan cards & subscription settings
+   ---------------------------------------------------------- */
+
+.plans-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 24px;
+}
+
+.plan-card {
+  background: linear-gradient(
+    135deg,
+    rgba(145, 96, 70, 0.4),
+    rgba(52, 34, 89, 0.5)
+  );
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 16px;
+  padding: 24px;
+  backdrop-filter: blur(10px);
+}
+
+.plan-header {
+  margin-bottom: 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.plan-header h3 {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.95);
+  margin: 0 0 8px 0;
+}
+
+.plan-price {
+  font-size: 2rem;
+  font-weight: 800;
+  color: rgba(167, 139, 250, 0.9);
+}
+
+.plan-duration {
+  font-size: 1rem;
+  color: rgba(255, 255, 255, 0.7);
+  font-weight: 500;
+}
+
+.plan-features {
+  margin-bottom: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.plan-feature {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 0.9rem;
+}
+
+.feature-check {
+  color: rgba(34, 197, 94, 0.9);
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+
+.settings-container {
+  background: linear-gradient(
+    135deg,
+    rgba(145, 96, 70, 0.4),
+    rgba(52, 34, 89, 0.5)
+  );
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 16px;
+  padding: 24px;
+  backdrop-filter: blur(10px);
+}
+
+.settings-container {
+  background: linear-gradient(
+    135deg,
+    rgba(145, 96, 70, 0.4),
+    rgba(52, 34, 89, 0.5)
+  );
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 16px;
+  padding: 24px;
+  backdrop-filter: blur(10px);
+}
+
+.setting-item {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 20px;
+  padding: 16px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+}
+
+.setting-item label {
+  min-width: 200px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 0.9rem;
+}
+
+.setting-info {
+  flex: 1;
+}
+
+.setting-info p {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 0.85rem;
+}
+
+.setting-item label {
+  min-width: 200px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.setting-input {
+  flex: 1;
+  padding: 10px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 0.9rem;
+  transition: all 150ms ease;
+}
+
+.setting-input:focus {
+  outline: none;
+  border-color: rgba(167, 139, 250, 0.55);
+  box-shadow: 0 0 0 4px rgba(139, 92, 246, 0.18);
+}
+
+.billing-info {
+  background: linear-gradient(
+    135deg,
+    rgba(145, 96, 70, 0.4),
+    rgba(52, 34, 89, 0.5)
+  );
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 16px;
+  padding: 24px;
+  backdrop-filter: blur(10px);
+}
+
+.info-card h3 {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.95);
+  margin: 0 0 20px 0;
+}
+
+.billing-options {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.billing-option {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+}
+
+.billing-label {
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.billing-status {
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: rgba(148, 163, 184, 0.2);
+  color: rgba(148, 163, 184, 0.9);
+}
+
+.billing-status.active {
+  background: rgba(34, 197, 94, 0.2);
+  color: rgba(34, 197, 94, 0.9);
+}
+
+.grace-period {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+}
+
+.grace-period label {
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.9);
+  min-width: 180px;
+}
+
+.modules-container {
+  background: linear-gradient(
+    135deg,
+    rgba(145, 96, 70, 0.4),
+    rgba(52, 34, 89, 0.5)
+  );
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 16px;
+  padding: 24px;
+  backdrop-filter: blur(10px);
+}
+
+.modules-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.module-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+}
+
+.module-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.module-name {
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.95);
+  font-size: 1rem;
+}
+
+.module-status {
+  font-size: 0.85rem;
+  color: rgba(34, 197, 94, 0.9);
+}
+
+.module-plans {
+  display: flex;
+  gap: 20px;
+}
+
+.module-plans label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.module-plans input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: rgba(167, 139, 250, 0.9);
+}
+
+.module-note {
+  padding: 16px;
+  background: rgba(251, 191, 36, 0.15);
+  border: 1px solid rgba(251, 191, 36, 0.3);
+  border-radius: 10px;
+  color: rgba(251, 191, 36, 0.9);
+  font-size: 0.9rem;
+}
+
+/* ----------------------------------------------------------
+   SECTION: Subscription tables & actions
+   ---------------------------------------------------------- */
+
+.table-container {
+  background: linear-gradient(
+    135deg,
+    rgba(145, 96, 70, 0.4),
+    rgba(52, 34, 89, 0.5)
+  );
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 16px;
+  padding: 24px;
+  backdrop-filter: blur(10px);
+  position: relative;
+}
+
+.table-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: -24px -24px 0 -24px;
+  padding: 16px 24px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.table-header h3 {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.95);
+  margin: 0;
+}
+
+.search-input {
+  padding: 10px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 0.9rem;
+  width: 300px;
+  transition: all 150ms ease;
+}
+
+.search-input::placeholder {
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.search-input:focus {
+  outline: none;
+  border-color: rgba(167, 139, 250, 0.55);
+  box-shadow: 0 0 0 4px rgba(139, 92, 246, 0.18);
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.data-table thead {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.data-table th {
+  text-align: left;
+  padding: 12px 16px;
+  font-weight: 700;
+  font-size: 0.75rem;
+  color: rgba(255, 255, 255, 0.6);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.data-table td {
+  padding: 14px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.data-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.data-table tbody tr:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.data-table tbody tr {
+  transition: background-color 150ms ease;
+}
+
+.data-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.data-table tbody tr:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.status-badge {
+  display: inline-block;
+  padding: 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.status-active {
+  background: transparent;
+  color: #22c55e;
+}
+
+.btn-text {
+  background: transparent;
+  border: none;
+  color: rgba(167, 139, 250, 0.9);
+  font-weight: 600;
+  cursor: pointer;
+  font-size: 0.85rem;
+  transition: color 150ms ease;
+}
+
+.btn-text:hover {
+  color: rgba(167, 139, 250, 1);
+}
+
+/* ----------------------------------------------------------
+   SECTION: Responsive layouts
+   ---------------------------------------------------------- */
+
+@media (max-width: 1024px) {
+  /* Relax page padding on tablet */
+  .admin-page {
+    padding: 24px;
+  }
+
+  /* Let plan cards wrap cleanly */
+  .plans-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+  }
+
+  /* Make tables scrollable horizontally on tablet */
+  .table-container {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .table-container .data-table {
+    min-width: 640px;
+  }
+}
+
+@media (max-width: 768px) {
+  /* Single column layout for plans and content */
+  .plans-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .setting-item,
+  .billing-option,
+  .module-item {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .setting-item label,
+  .grace-period label {
+    min-width: 0;
+  }
+
+  /* Full-width module plan choices on mobile */
+  .module-plans {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  /* Mobile-friendly buttons */
+  .tab-button,
+  .btn-secondary,
+  .btn-text {
+    min-height: 44px;
+  }
+
+  /* Reduce padding to avoid horizontal overflow */
+  .admin-page {
+    padding: 20px 16px;
+  }
+}
+
+@media (max-width: 480px) {
+  /* Compact header and card padding on very small devices */
+  .page-title {
+    font-size: 1.6rem;
+  }
+
+  .plan-card,
+  .settings-container,
+  .billing-info,
+  .modules-container,
+  .table-container {
+    padding: 16px;
+    border-radius: 14px;
+  }
+
+  .table-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .search-input {
+    width: 100%;
+  }
+}

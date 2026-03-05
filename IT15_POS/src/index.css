@@ -1,0 +1,96 @@
+/* ============================================================
+   FILE: index.css
+   PURPOSE: Global Tailwind base imports, CSS variables,
+            typography and root background
+   ============================================================ */
+
+/* ----------------------------------------------------------
+   SECTION: Tailwind layers & root variables
+   ---------------------------------------------------------- */
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial,
+    sans-serif;
+  line-height: 1.5;
+  font-weight: 400;
+
+  color-scheme: dark;
+  --bg: #070a14;
+  --surface: rgba(255, 255, 255, 0.92);
+  --surface-strong: #ffffff;
+  --text: rgba(11, 22, 51, 0.92);
+  --muted: rgba(43, 55, 83, 0.62);
+
+  --brand-1: #8b5cf6; /* violet */
+  --brand-2: #ec4899; /* pink */
+  --brand-3: #f59e0b; /* amber */
+
+  --ring: rgba(99, 102, 241, 0.24);
+  --border: rgba(18, 27, 49, 0.1);
+  --shadow: 0 28px 80px rgba(16, 24, 40, 0.14);
+
+  --link: #4f46e5;
+  --link-hover: #4338ca;
+
+  color: var(--text);
+
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+a {
+  font-weight: 500;
+  color: var(--link);
+  text-decoration: inherit;
+}
+a:hover {
+  color: var(--link-hover);
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background: radial-gradient(
+      1200px 700px at 20% 18%,
+      rgba(236, 72, 153, 0.22),
+      transparent 60%
+    ),
+    radial-gradient(
+      900px 560px at 88% 30%,
+      rgba(139, 92, 246, 0.26),
+      transparent 60%
+    ),
+    radial-gradient(
+      700px 520px at 52% 84%,
+      rgba(245, 158, 11, 0.14),
+      transparent 62%
+    ),
+    linear-gradient(180deg, #070a14 0%, #0b1020 100%);
+  color: rgba(233, 236, 250, 0.92);
+}
+
+h1 {
+  font-size: inherit;
+  line-height: inherit;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+::selection {
+  background: rgba(139, 92, 246, 0.18);
+}

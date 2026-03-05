@@ -1,0 +1,39 @@
+{
+  "Version": 1,
+  "Hash": "dUcvX/efs3Ymn/s7iXP4iO5ipv33BKVBPzRqGBU9pmU=",
+  "Source": "IT15_Backend",
+  "BasePath": "_content/IT15_Backend",
+  "Mode": "Default",
+  "ManifestType": "Build",
+  "ReferencedProjectsConfiguration": [],
+  "DiscoveryPatterns": [
+    {
+      "Name": "IT15_Backend\\wwwroot",
+      "Source": "IT15_Backend",
+      "ContentRoot": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\wwwroot\\",
+      "BasePath": "_content/IT15_Backend",
+      "Pattern": "**"
+    }
+  ],
+  "Assets": [
+    {
+      "Identity": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\wwwroot\\index.html",
+      "SourceId": "IT15_Backend",
+      "SourceType": "Discovered",
+      "ContentRoot": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\wwwroot\\",
+      "BasePath": "_content/IT15_Backend",
+      "RelativePath": "index.html",
+      "AssetKind": "All",
+      "AssetMode": "All",
+      "AssetRole": "Primary",
+      "AssetMergeBehavior": "PreferTarget",
+      "AssetMergeSource": "",
+      "RelatedAsset": "",
+      "AssetTraitName": "",
+      "AssetTraitValue": "",
+      "CopyToOutputDirectory": "Never",
+      "CopyToPublishDirectory": "PreserveNewest",
+      "OriginalItemSpec": "wwwroot\\index.html"
+    }
+  ]
+}

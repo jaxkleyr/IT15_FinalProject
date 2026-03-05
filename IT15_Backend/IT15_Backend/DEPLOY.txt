@@ -1,0 +1,10 @@
+To publish without Web Deploy (avoids "Web deployment task failed" and MSB4220):
+
+1. Run: publish-folder.bat
+   (or in Visual Studio: Publish -> select "FolderProfile" -> Publish)
+
+2. Output folder: IT15_Backend\bin\Release\net8.0\publish
+
+3. Upload the contents of that folder to RunASP.net via their File Manager or FTP.
+
+The Web Deploy profile (site55593-WebDeploy) is kept for reference but often fails on the remote server; use Folder + manual upload instead.

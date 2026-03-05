@@ -1,0 +1,326 @@
+{
+  "Version": 1,
+  "WorkspaceRootPath": "C:\\IT15_FinalProject\\IT15_Backend\\",
+  "Documents": [
+    {
+      "AbsoluteMoniker": "D:0:0:{95DF58C8-4C71-478C-A358-99A34CA1CF4E}|IT15_Backend\\IT15_Backend.csproj|c:\\it15_finalproject\\it15_backend\\it15_backend\\controllers\\paymongocontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{95DF58C8-4C71-478C-A358-99A34CA1CF4E}|IT15_Backend\\IT15_Backend.csproj|solutionrelative:it15_backend\\controllers\\paymongocontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{95DF58C8-4C71-478C-A358-99A34CA1CF4E}|IT15_Backend\\IT15_Backend.csproj|c:\\it15_finalproject\\it15_backend\\it15_backend\\appsettings.json||{90A6B3A7-C1A3-4009-A288-E2FF89E96FA0}",
+      "RelativeMoniker": "D:0:0:{95DF58C8-4C71-478C-A358-99A34CA1CF4E}|IT15_Backend\\IT15_Backend.csproj|solutionrelative:it15_backend\\appsettings.json||{90A6B3A7-C1A3-4009-A288-E2FF89E96FA0}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{95DF58C8-4C71-478C-A358-99A34CA1CF4E}|IT15_Backend\\IT15_Backend.csproj|c:\\it15_finalproject\\it15_backend\\it15_backend\\controllers\\cloudinary.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{95DF58C8-4C71-478C-A358-99A34CA1CF4E}|IT15_Backend\\IT15_Backend.csproj|solutionrelative:it15_backend\\controllers\\cloudinary.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{95DF58C8-4C71-478C-A358-99A34CA1CF4E}|IT15_Backend\\IT15_Backend.csproj|c:\\it15_finalproject\\it15_backend\\it15_backend\\controllers\\notificationscontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{95DF58C8-4C71-478C-A358-99A34CA1CF4E}|IT15_Backend\\IT15_Backend.csproj|solutionrelative:it15_backend\\controllers\\notificationscontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{95DF58C8-4C71-478C-A358-99A34CA1CF4E}|IT15_Backend\\IT15_Backend.csproj|c:\\it15_finalproject\\it15_backend\\it15_backend\\program.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{95DF58C8-4C71-478C-A358-99A34CA1CF4E}|IT15_Backend\\IT15_Backend.csproj|solutionrelative:it15_backend\\program.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{95DF58C8-4C71-478C-A358-99A34CA1CF4E}|IT15_Backend\\IT15_Backend.csproj|c:\\it15_finalproject\\it15_backend\\it15_backend\\controllers\\managercontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{95DF58C8-4C71-478C-A358-99A34CA1CF4E}|IT15_Backend\\IT15_Backend.csproj|solutionrelative:it15_backend\\controllers\\managercontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{95DF58C8-4C71-478C-A358-99A34CA1CF4E}|IT15_Backend\\IT15_Backend.csproj|c:\\it15_finalproject\\it15_backend\\it15_backend\\controllers\\userscontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{95DF58C8-4C71-478C-A358-99A34CA1CF4E}|IT15_Backend\\IT15_Backend.csproj|solutionrelative:it15_backend\\controllers\\userscontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{95DF58C8-4C71-478C-A358-99A34CA1CF4E}|IT15_Backend\\IT15_Backend.csproj|c:\\it15_finalproject\\it15_backend\\it15_backend\\controllers\\dashboardcontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{95DF58C8-4C71-478C-A358-99A34CA1CF4E}|IT15_Backend\\IT15_Backend.csproj|solutionrelative:it15_backend\\controllers\\dashboardcontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{95DF58C8-4C71-478C-A358-99A34CA1CF4E}|IT15_Backend\\IT15_Backend.csproj|c:\\it15_finalproject\\it15_backend\\it15_backend\\controllers\\categoriescontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{95DF58C8-4C71-478C-A358-99A34CA1CF4E}|IT15_Backend\\IT15_Backend.csproj|solutionrelative:it15_backend\\controllers\\categoriescontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{95DF58C8-4C71-478C-A358-99A34CA1CF4E}|IT15_Backend\\IT15_Backend.csproj|c:\\it15_finalproject\\it15_backend\\it15_backend\\controllers\\authcontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{95DF58C8-4C71-478C-A358-99A34CA1CF4E}|IT15_Backend\\IT15_Backend.csproj|solutionrelative:it15_backend\\controllers\\authcontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{95DF58C8-4C71-478C-A358-99A34CA1CF4E}|IT15_Backend\\IT15_Backend.csproj|c:\\it15_finalproject\\it15_backend\\it15_backend\\controllers\\auditlogscontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{95DF58C8-4C71-478C-A358-99A34CA1CF4E}|IT15_Backend\\IT15_Backend.csproj|solutionrelative:it15_backend\\controllers\\auditlogscontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{95DF58C8-4C71-478C-A358-99A34CA1CF4E}|IT15_Backend\\IT15_Backend.csproj|c:\\it15_finalproject\\it15_backend\\it15_backend\\data\\appdbcontext.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{95DF58C8-4C71-478C-A358-99A34CA1CF4E}|IT15_Backend\\IT15_Backend.csproj|solutionrelative:it15_backend\\data\\appdbcontext.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{95DF58C8-4C71-478C-A358-99A34CA1CF4E}|IT15_Backend\\IT15_Backend.csproj|c:\\it15_finalproject\\it15_backend\\it15_backend\\it15_backend.http||{5703B403-55E7-4C63-8C88-A8F52C7A45C5}",
+      "RelativeMoniker": "D:0:0:{95DF58C8-4C71-478C-A358-99A34CA1CF4E}|IT15_Backend\\IT15_Backend.csproj|solutionrelative:it15_backend\\it15_backend.http||{5703B403-55E7-4C63-8C88-A8F52C7A45C5}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{95DF58C8-4C71-478C-A358-99A34CA1CF4E}|IT15_Backend\\IT15_Backend.csproj|c:\\it15_finalproject\\it15_backend\\it15_backend\\dotnet-tools.json||{90A6B3A7-C1A3-4009-A288-E2FF89E96FA0}",
+      "RelativeMoniker": "D:0:0:{95DF58C8-4C71-478C-A358-99A34CA1CF4E}|IT15_Backend\\IT15_Backend.csproj|solutionrelative:it15_backend\\dotnet-tools.json||{90A6B3A7-C1A3-4009-A288-E2FF89E96FA0}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{95DF58C8-4C71-478C-A358-99A34CA1CF4E}|IT15_Backend\\IT15_Backend.csproj|c:\\it15_finalproject\\it15_backend\\it15_backend\\models\\supplier.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{95DF58C8-4C71-478C-A358-99A34CA1CF4E}|IT15_Backend\\IT15_Backend.csproj|solutionrelative:it15_backend\\models\\supplier.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{95DF58C8-4C71-478C-A358-99A34CA1CF4E}|IT15_Backend\\IT15_Backend.csproj|c:\\it15_finalproject\\it15_backend\\it15_backend\\models\\user.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{95DF58C8-4C71-478C-A358-99A34CA1CF4E}|IT15_Backend\\IT15_Backend.csproj|solutionrelative:it15_backend\\models\\user.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{95DF58C8-4C71-478C-A358-99A34CA1CF4E}|IT15_Backend\\IT15_Backend.csproj|c:\\it15_finalproject\\it15_backend\\it15_backend\\data\\superadminseeder.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{95DF58C8-4C71-478C-A358-99A34CA1CF4E}|IT15_Backend\\IT15_Backend.csproj|solutionrelative:it15_backend\\data\\superadminseeder.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{95DF58C8-4C71-478C-A358-99A34CA1CF4E}|IT15_Backend\\IT15_Backend.csproj|c:\\it15_finalproject\\it15_backend\\it15_backend\\it15_backend.csproj||{FA3CD31E-987B-443A-9B81-186104E8DAC1}|",
+      "RelativeMoniker": "D:0:0:{95DF58C8-4C71-478C-A358-99A34CA1CF4E}|IT15_Backend\\IT15_Backend.csproj|solutionrelative:it15_backend\\it15_backend.csproj||{FA3CD31E-987B-443A-9B81-186104E8DAC1}|"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{95DF58C8-4C71-478C-A358-99A34CA1CF4E}|IT15_Backend\\IT15_Backend.csproj|c:\\it15_finalproject\\it15_backend\\it15_backend\\properties\\launchsettings.json||{90A6B3A7-C1A3-4009-A288-E2FF89E96FA0}",
+      "RelativeMoniker": "D:0:0:{95DF58C8-4C71-478C-A358-99A34CA1CF4E}|IT15_Backend\\IT15_Backend.csproj|solutionrelative:it15_backend\\properties\\launchsettings.json||{90A6B3A7-C1A3-4009-A288-E2FF89E96FA0}"
+    }
+  ],
+  "DocumentGroupContainers": [
+    {
+      "Orientation": 0,
+      "VerticalTabListWidth": 256,
+      "DocumentGroups": [
+        {
+          "DockedWidth": 200,
+          "SelectedChildIndex": 0,
+          "Children": [
+            {
+              "$type": "Document",
+              "DocumentIndex": 0,
+              "Title": "PayMongoController.cs",
+              "DocumentMoniker": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\Controllers\\PayMongoController.cs",
+              "RelativeDocumentMoniker": "IT15_Backend\\Controllers\\PayMongoController.cs",
+              "ToolTip": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\Controllers\\PayMongoController.cs",
+              "RelativeToolTip": "IT15_Backend\\Controllers\\PayMongoController.cs",
+              "ViewState": "AQIAAIAAAAAAAAAAAAAAAJcAAABHAAAA",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-03-03T15:50:27.774Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 2,
+              "Title": "Cloudinary.cs",
+              "DocumentMoniker": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\Controllers\\Cloudinary.cs",
+              "RelativeDocumentMoniker": "IT15_Backend\\Controllers\\Cloudinary.cs",
+              "ToolTip": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\Controllers\\Cloudinary.cs",
+              "RelativeToolTip": "IT15_Backend\\Controllers\\Cloudinary.cs",
+              "ViewState": "AQIAAEMAAAAAAAAAAAAkwGQAAAABAAAA",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-26T08:34:19.353Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 3,
+              "Title": "NotificationsController.cs",
+              "DocumentMoniker": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\Controllers\\NotificationsController.cs",
+              "RelativeDocumentMoniker": "IT15_Backend\\Controllers\\NotificationsController.cs",
+              "ToolTip": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\Controllers\\NotificationsController.cs",
+              "RelativeToolTip": "IT15_Backend\\Controllers\\NotificationsController.cs",
+              "ViewState": "AQIAAGUAAAAAAAAAAAAQwG0AAAAfAAAA",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-24T18:17:14.499Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 1,
+              "Title": "appsettings.json",
+              "DocumentMoniker": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\appsettings.json",
+              "RelativeDocumentMoniker": "IT15_Backend\\appsettings.json",
+              "ToolTip": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\appsettings.json",
+              "RelativeToolTip": "IT15_Backend\\appsettings.json",
+              "ViewState": "AQIAAAgAAAAAAAAAAADwvxUAAAAAAAAA",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001642|",
+              "WhenOpened": "2026-02-23T09:37:25.249Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 5,
+              "Title": "ManagerController.cs",
+              "DocumentMoniker": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\Controllers\\ManagerController.cs",
+              "RelativeDocumentMoniker": "IT15_Backend\\Controllers\\ManagerController.cs",
+              "ToolTip": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\Controllers\\ManagerController.cs",
+              "RelativeToolTip": "IT15_Backend\\Controllers\\ManagerController.cs",
+              "ViewState": "AQIAAAYAAAAAAAAAAIBJwNMAAAAVAAAA",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-23T06:56:14.322Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 6,
+              "Title": "UsersController.cs",
+              "DocumentMoniker": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\Controllers\\UsersController.cs",
+              "RelativeDocumentMoniker": "IT15_Backend\\Controllers\\UsersController.cs",
+              "ToolTip": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\Controllers\\UsersController.cs",
+              "RelativeToolTip": "IT15_Backend\\Controllers\\UsersController.cs",
+              "ViewState": "AQIAAKgAAAAAAAAAAAAmwNkAAAAFAAAA",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-20T12:22:20.378Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 11,
+              "Title": "AppDbContext.cs",
+              "DocumentMoniker": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\Data\\AppDbContext.cs",
+              "RelativeDocumentMoniker": "IT15_Backend\\Data\\AppDbContext.cs",
+              "ToolTip": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\Data\\AppDbContext.cs",
+              "RelativeToolTip": "IT15_Backend\\Data\\AppDbContext.cs",
+              "ViewState": "AQIAAAAAAAAAAAAAAAAAAEADAAAAAAAA",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-18T03:58:32.268Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 14,
+              "Title": "Supplier.cs",
+              "DocumentMoniker": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\Models\\Supplier.cs",
+              "RelativeDocumentMoniker": "IT15_Backend\\Models\\Supplier.cs",
+              "ToolTip": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\Models\\Supplier.cs",
+              "RelativeToolTip": "IT15_Backend\\Models\\Supplier.cs",
+              "ViewState": "AQIAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-22T14:45:36.111Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 4,
+              "Title": "Program.cs",
+              "DocumentMoniker": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\Program.cs",
+              "RelativeDocumentMoniker": "IT15_Backend\\Program.cs",
+              "ToolTip": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\Program.cs",
+              "RelativeToolTip": "IT15_Backend\\Program.cs",
+              "ViewState": "AQIAABIAAAAAAAAAAIBJwBwAAAAsAAAA",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-18T03:48:47.98Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 8,
+              "Title": "CategoriesController.cs",
+              "DocumentMoniker": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\Controllers\\CategoriesController.cs",
+              "RelativeDocumentMoniker": "IT15_Backend\\Controllers\\CategoriesController.cs",
+              "ToolTip": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\Controllers\\CategoriesController.cs",
+              "RelativeToolTip": "IT15_Backend\\Controllers\\CategoriesController.cs",
+              "ViewState": "AQIAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-23T02:16:26.756Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 10,
+              "Title": "AuditLogsController.cs",
+              "DocumentMoniker": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\Controllers\\AuditLogsController.cs",
+              "RelativeDocumentMoniker": "IT15_Backend\\Controllers\\AuditLogsController.cs",
+              "ToolTip": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\Controllers\\AuditLogsController.cs",
+              "RelativeToolTip": "IT15_Backend\\Controllers\\AuditLogsController.cs",
+              "ViewState": "AQIAABMAAAAAAAAAAAAQwAAAAAAAAAAA",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-22T14:45:15.054Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 7,
+              "Title": "DashboardController.cs",
+              "DocumentMoniker": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\Controllers\\DashboardController.cs",
+              "RelativeDocumentMoniker": "IT15_Backend\\Controllers\\DashboardController.cs",
+              "ToolTip": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\Controllers\\DashboardController.cs",
+              "RelativeToolTip": "IT15_Backend\\Controllers\\DashboardController.cs",
+              "ViewState": "AQIAAAAAAAAAAAAAAAAAAB4AAAAJAAAA",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-20T12:24:52.815Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 12,
+              "Title": "IT15_Backend.http",
+              "DocumentMoniker": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\IT15_Backend.http",
+              "RelativeDocumentMoniker": "IT15_Backend\\IT15_Backend.http",
+              "ToolTip": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\IT15_Backend.http",
+              "RelativeToolTip": "IT15_Backend\\IT15_Backend.http",
+              "ViewState": "AQIAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.003502|",
+              "WhenOpened": "2026-02-22T14:45:51.865Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 9,
+              "Title": "AuthController.cs",
+              "DocumentMoniker": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\Controllers\\AuthController.cs",
+              "RelativeDocumentMoniker": "IT15_Backend\\Controllers\\AuthController.cs",
+              "ToolTip": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\Controllers\\AuthController.cs",
+              "RelativeToolTip": "IT15_Backend\\Controllers\\AuthController.cs",
+              "ViewState": "AQIAAAAAAAAAAAAAAIBJwBcAAAAEAAAA",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-20T12:23:15.146Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 15,
+              "Title": "User.cs",
+              "DocumentMoniker": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\Models\\User.cs",
+              "RelativeDocumentMoniker": "IT15_Backend\\Models\\User.cs",
+              "ToolTip": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\Models\\User.cs",
+              "RelativeToolTip": "IT15_Backend\\Models\\User.cs",
+              "ViewState": "AQIAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-22T14:45:28.988Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 16,
+              "Title": "SuperAdminSeeder.cs",
+              "DocumentMoniker": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\Data\\SuperAdminSeeder.cs",
+              "RelativeDocumentMoniker": "IT15_Backend\\Data\\SuperAdminSeeder.cs",
+              "ToolTip": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\Data\\SuperAdminSeeder.cs",
+              "RelativeToolTip": "IT15_Backend\\Data\\SuperAdminSeeder.cs",
+              "ViewState": "AQIAAAcAAAAAAAAAAAAQwAoAAAA2AAAA",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-19T04:55:06.979Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 13,
+              "Title": "dotnet-tools.json",
+              "DocumentMoniker": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\dotnet-tools.json",
+              "RelativeDocumentMoniker": "IT15_Backend\\dotnet-tools.json",
+              "ToolTip": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\dotnet-tools.json",
+              "RelativeToolTip": "IT15_Backend\\dotnet-tools.json",
+              "ViewState": "AQIAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001642|",
+              "WhenOpened": "2026-02-18T03:49:33.915Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 18,
+              "Title": "launchSettings.json",
+              "DocumentMoniker": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\Properties\\launchSettings.json",
+              "RelativeDocumentMoniker": "IT15_Backend\\Properties\\launchSettings.json",
+              "ToolTip": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\Properties\\launchSettings.json",
+              "RelativeToolTip": "IT15_Backend\\Properties\\launchSettings.json",
+              "ViewState": "AQIAAA4AAAAAAAAAAABRwBcAAAAcAAAA",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001642|",
+              "WhenOpened": "2026-02-18T06:04:06.592Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 17,
+              "Title": "IT15_Backend.csproj",
+              "DocumentMoniker": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\IT15_Backend.csproj",
+              "RelativeDocumentMoniker": "IT15_Backend\\IT15_Backend.csproj",
+              "ToolTip": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\IT15_Backend.csproj",
+              "RelativeToolTip": "IT15_Backend\\IT15_Backend.csproj",
+              "ViewState": "AQIAAAAAAAAAAAAAAAAAABgAAAAAAAAA",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000758|",
+              "WhenOpened": "2026-02-18T03:57:03.173Z"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

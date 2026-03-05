@@ -1,0 +1,583 @@
+/* ============================================================
+   FILE: AdminDashboard.css
+   PURPOSE: Admin dashboard layout, KPI cards, charts,
+            modules and responsive behavior
+   ============================================================ */
+
+/* ----------------------------------------------------------
+   SECTION: Page shell, breadcrumbs & greeting
+   ---------------------------------------------------------- */
+
+.admin-dashboard {
+  animation: admin-fade-in 200ms ease-out;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.breadcrumbs {
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.6);
+  margin-bottom: 20px;
+  padding: 0;
+}
+
+.breadcrumbs span:last-child {
+  color: rgba(255, 255, 255, 0.85);
+  font-weight: 600;
+}
+
+.dashboard-greeting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 24px;
+  padding: 16px 0;
+}
+
+.greeting-text {
+  font-size: 1.1rem;
+  color: rgba(34, 197, 94, 0.9);
+  font-weight: 600;
+}
+
+.greeting-name {
+  font-size: 1.1rem;
+  color: rgba(236, 72, 153, 0.9);
+  font-weight: 700;
+}
+
+.greeting-avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  display: grid;
+  place-items: center;
+  font-size: 1.5rem;
+}
+
+/* ----------------------------------------------------------
+   SECTION: KPI cards & stat tiles
+   ---------------------------------------------------------- */
+
+.dashboard-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.kpi-circle {
+  background: #1A1E2F;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  padding: 20px;
+  display: grid;
+  place-items: center;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.kpi-progress {
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  background: conic-gradient(
+    rgba(34, 197, 94, 0.8) 0% calc(var(--progress)),
+    rgba(255, 255, 255, 0.1) calc(var(--progress)) 100%
+  );
+  display: grid;
+  place-items: center;
+  position: relative;
+}
+
+.kpi-progress::before {
+  content: '';
+  position: absolute;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: #1A1E2F;
+}
+
+.kpi-value {
+  position: relative;
+  z-index: 1;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.95);
+}
+
+.kpi-label {
+  position: relative;
+  z-index: 1;
+  font-size: 0.75rem;
+  color: rgba(255, 255, 255, 0.7);
+  margin-top: 2px;
+}
+
+.kpi-stat {
+  background: #1A1E2F;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.kpi-stat-value {
+  font-size: 1rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.95);
+}
+
+.kpi-stat-change {
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.kpi-stat-change.positive {
+  color: rgba(34, 197, 94, 0.9);
+}
+
+.kpi-stat-change.negative {
+  color: rgba(236, 72, 153, 0.9);
+}
+
+/* ----------------------------------------------------------
+   SECTION: Dashboard cards, charts & summaries
+   ---------------------------------------------------------- */
+
+.dashboard-cards {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 20px;
+  margin-bottom: 24px;
+}
+
+.dashboard-card {
+  background: #1A1E2F;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  padding: 24px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.large-card {
+  grid-row: span 1;
+}
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.card-header h3 {
+  font-size: 1rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.95);
+  margin: 0;
+}
+
+.card-change {
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+
+.card-change.positive {
+  background: rgba(34, 197, 94, 0.2);
+  color: rgba(34, 197, 94, 0.9);
+}
+
+.card-change.negative {
+  background: rgba(236, 72, 153, 0.2);
+  color: rgba(236, 72, 153, 0.9);
+}
+
+.card-content {
+  margin-bottom: 20px;
+}
+
+.card-stat-large {
+  margin-bottom: 16px;
+}
+
+.stat-amount {
+  font-size: 1.8rem;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.95);
+  margin-bottom: 4px;
+}
+
+.stat-label {
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.card-stat-medium {
+  margin-bottom: 16px;
+}
+
+.card-stat-medium .stat-amount {
+  font-size: 1.3rem;
+}
+
+.card-summary {
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.summary-header {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.7);
+  margin-bottom: 12px;
+}
+
+.summary-chart {
+  margin-bottom: 12px;
+}
+
+.chart-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  height: 80px;
+}
+
+.chart-bar {
+  flex: 1;
+  background: linear-gradient(180deg, rgba(139, 92, 246, 0.6), rgba(167, 139, 250, 0.4));
+  border-radius: 4px 4px 0 0;
+  min-height: 20px;
+}
+
+.summary-badge {
+  display: inline-block;
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.summary-badge.positive {
+  background: rgba(34, 197, 94, 0.2);
+  color: rgba(34, 197, 94, 0.9);
+}
+
+.card-chart {
+  margin-top: 16px;
+}
+
+.area-chart,
+.line-chart {
+  width: 100%;
+  height: 120px;
+}
+
+.chart-labels {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+  font-size: 0.75rem;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.dashboard-modules {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 20px;
+}
+
+.module-section {
+  background: #1A1E2F;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  padding: 20px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.module-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.module-header h3 {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.95);
+  margin: 0;
+}
+
+.module-link {
+  font-size: 0.8rem;
+  color: rgba(167, 139, 250, 0.9);
+  text-decoration: none;
+  font-weight: 600;
+  transition: color 150ms ease;
+}
+
+.module-link:hover {
+  color: rgba(167, 139, 250, 1);
+}
+
+.module-content {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.module-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.module-stat-value {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.95);
+}
+
+.module-stat-label {
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.module-table {
+  overflow-x: auto;
+}
+
+.module-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.module-table th {
+  text-align: left;
+  padding: 10px 0;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.8);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 0.75rem;
+}
+
+.module-table td {
+  padding: 12px 0;
+  color: rgba(255, 255, 255, 0.85);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.module-table tbody tr:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.module-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.module-sub-link {
+  font-size: 0.75rem;
+  color: rgba(167, 139, 250, 0.9);
+  text-decoration: none;
+  padding: 4px 8px;
+  background: rgba(167, 139, 250, 0.15);
+  border-radius: 6px;
+  transition: all 150ms ease;
+}
+
+.module-sub-link:hover {
+  background: rgba(167, 139, 250, 0.25);
+  color: rgba(167, 139, 250, 1);
+}
+
+.status-badge {
+  display: inline-block;
+  padding: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.status-badge.active,
+.status-badge.success {
+  background: transparent;
+  color: #22c55e;
+}
+
+.status-badge.inactive {
+  background: transparent;
+  color: #ef4444;
+}
+
+.status-badge.pending {
+  background: transparent;
+  color: #f97316;
+}
+
+/* ----------------------------------------------------------
+   SECTION: Responsive layouts
+   ---------------------------------------------------------- */
+
+@media (max-width: 1200px) {
+  .dashboard-cards {
+    grid-template-columns: 1fr;
+  }
+
+  .dashboard-modules {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  .dashboard-kpis {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+  }
+
+  .dashboard-greeting {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 12px 0;
+    margin-bottom: 16px;
+  }
+
+  .dashboard-cards {
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+
+  .dashboard-card {
+    padding: 16px;
+  }
+
+  .dashboard-modules {
+    gap: 16px;
+  }
+
+  .module-section {
+    padding: 16px;
+  }
+
+  .stat-amount {
+    font-size: 1.4rem;
+  }
+
+  .card-stat-medium .stat-amount {
+    font-size: 1.1rem;
+  }
+
+  .module-table table {
+    min-width: 400px;
+  }
+
+  .module-table {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .kpi-circle {
+    padding: 14px;
+  }
+
+  .kpi-progress {
+    width: 64px;
+    height: 64px;
+  }
+
+  .kpi-progress::before {
+    width: 48px;
+    height: 48px;
+  }
+}
+
+@media (max-width: 480px) {
+  .dashboard-kpis {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .kpi-circle {
+    flex-direction: row;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 14px;
+  }
+
+  .kpi-progress {
+    width: 56px;
+    height: 56px;
+    flex-shrink: 0;
+  }
+
+  .kpi-progress::before {
+    width: 42px;
+    height: 42px;
+  }
+
+  .kpi-value {
+    font-size: 0.95rem;
+  }
+
+  .stat-amount {
+    font-size: 1.2rem;
+  }
+
+  .card-header h3 {
+    font-size: 0.9rem;
+  }
+
+  .module-header h3 {
+    font-size: 0.85rem;
+  }
+
+  .module-stat-value {
+    font-size: 1.25rem;
+  }
+
+  /* Ensure dashboard buttons are touch-friendly on mobile */
+  .admin-dashboard button {
+    min-height: 44px;
+  }
+
+  /* Avoid horizontal scrolling from page padding on small screens */
+  .admin-page {
+    padding: 20px 16px;
+  }
+}
+
+@media (max-width: 480px) {
+  /* Compact overall page padding for very small devices */
+  .admin-page {
+    padding: 16px 12px;
+  }
+
+  /* Stack greeting content for narrow screens */
+  .dashboard-greeting {
+    align-items: flex-start;
+  }
+
+  /* Ensure charts and tables can scroll horizontally without breaking layout */
+  .dashboard-card .module-table,
+  .dashboard-card .area-chart,
+  .dashboard-card .line-chart {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}

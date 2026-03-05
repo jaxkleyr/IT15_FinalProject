@@ -1,0 +1,176 @@
+/* ============================================================
+   FILE: ManagerLayout.css
+   PURPOSE: Manager dashboard stats, charts, suppliers,
+            reports and toolbar layouts
+   ============================================================ */
+
+/* ----------------------------------------------------------
+   SECTION: Dashboard stats, charts & lists
+   ---------------------------------------------------------- */
+
+/* Manager Layout - inherits from admin-ui.css and AdminLayout.css */
+/* Badge colors are unified in admin-ui.css */
+
+/* Stats, chart placeholders, supplier/report cards, toolbars: admin-ui.css (unified for all users) */
+
+/* Low stock list */
+.manager-low-stock-item {
+  padding: 16px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  transition: background 0.15s ease;
+}
+
+.manager-low-stock-item:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.manager-low-stock-item:last-child {
+  border-bottom: none;
+}
+
+/* Supplier avatar (card grid and card padding in admin-ui.css) */
+.manager-supplier-avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: rgba(167, 139, 250, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: rgba(167, 139, 250, 0.95);
+}
+
+/* Analytics cards grid */
+.manager-analytics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+  gap: 20px;
+}
+
+/* Form layouts */
+.manager-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+}
+
+.manager-form-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* Two-column layout */
+.manager-two-col {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 20px;
+}
+
+@media (max-width: 1024px) {
+  .manager-two-col {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Toolbar search icon (toolbar layout in admin-ui.css) */
+.manager-toolbar-search {
+  position: relative;
+  min-width: 240px;
+}
+
+.manager-toolbar-search-icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: rgba(255, 255, 255, 0.4);
+  pointer-events: none;
+}
+
+/* ========== Manager Tablet (<=1024px) ========== */
+@media (max-width: 1024px) {
+  .manager-two-col {
+    grid-template-columns: 1fr;
+  }
+
+  .manager-analytics-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .manager-supplier-grid {
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  }
+}
+
+/* ========== Manager Mobile (<=768px) ========== */
+@media (max-width: 768px) {
+  /* Stats grid/card responsive in admin-ui.css */
+
+  .manager-supplier-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .manager-analytics-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .manager-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .manager-toolbar-search {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .manager-toolbar-actions {
+    margin-left: 0;
+    width: 100%;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .manager-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .manager-chart-placeholder {
+    height: 150px;
+  }
+
+  /* Manager-specific toolbars and form actions: ensure touch targets on mobile */
+  .manager-toolbar .admin-button,
+  .manager-form-actions .admin-button {
+    min-height: 44px;
+  }
+
+  /* Avoid horizontal overflow in dense layouts on mobile */
+  .manager-two-col,
+  .manager-analytics-grid,
+  .manager-supplier-grid {
+    grid-auto-flow: row;
+  }
+
+  .manager-low-stock-item {
+    padding: 12px 16px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+}
+
+/* ========== Manager Small Mobile (<=480px) ========== */
+/* Stats grid, chart placeholder responsive in admin-ui.css */

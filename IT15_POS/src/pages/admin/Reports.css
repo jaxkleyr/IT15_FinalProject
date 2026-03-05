@@ -1,0 +1,639 @@
+/* ============================================================
+   FILE: Reports.css
+   PURPOSE: Admin reports page layout, filters, summaries,
+            tables and print styles
+   ============================================================ */
+
+/* ----------------------------------------------------------
+   SECTION: Page shell & header
+   ---------------------------------------------------------- */
+
+.admin-page {
+  padding: 32px;
+  max-width: 1400px;
+  margin: 0 auto;
+  animation: pageFadeIn 200ms ease-out;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+@keyframes pageFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.page-header {
+  margin-bottom: 24px;
+  padding-bottom: 16px;
+}
+
+.page-title {
+  font-size: 2rem;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.95);
+  margin: 0 0 8px 0;
+  letter-spacing: -0.02em;
+}
+
+.page-subtitle {
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 0.95rem;
+  margin: 0;
+}
+
+/* ----------------------------------------------------------
+   SECTION: Filter toolbar, date range & store select
+   ---------------------------------------------------------- */
+
+.reports-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-bottom: 24px;
+  padding: 20px;
+  background: #1A1E2F;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+}
+
+.reports-filters-row {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+  width: 100%;
+}
+
+.filter-inline-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.filter-inline-group label {
+  display: block;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.9);
+  margin: 0 0 4px 0;
+  font-size: 0.9rem;
+}
+
+.reports-date-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  box-sizing: border-box;
+}
+
+.reports-date-row .admin-drp-trigger {
+  height: 40px;
+  box-sizing: border-box;
+}
+
+/* Filter beside reset: same row, 40px height */
+.reports-date-row .reports-filter-dropdown-wrap--inline {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  height: 40px;
+}
+
+.reports-date-row .reports-filter-dropdown-wrap--inline .reports-filter-btn.admin-btn-apply-filter--icon-only {
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  padding: 0;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.date-inputs-inline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.date-inputs-inline span {
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 0.9rem;
+}
+
+.reports-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.reports-toolbar-right .reports-filter-dropdown-wrap {
+  flex-shrink: 0;
+}
+
+.reports-toolbar-right .reports-export-btn,
+.reports-toolbar-right .btn-export-pdf {
+  height: 40px;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.reports-export-right {
+  margin-left: auto;
+}
+
+/* Reports: Filter button with dropdown (Apply date filter, Reset) */
+.reports-filter-dropdown-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.reports-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.reports-filter-chevron {
+  opacity: 0.8;
+}
+
+.reports-filter-dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  margin-top: 4px;
+  min-width: 140px;
+  padding: 6px;
+  background: #252a3d;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.reports-filter-dropdown button {
+  padding: 8px 12px;
+  text-align: left;
+  font-size: 13px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.9);
+  cursor: pointer;
+}
+
+.reports-filter-dropdown button:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.reports-filter-dropdown button.active {
+  background: rgba(99, 102, 241, 0.35);
+  color: #fff;
+}
+
+.reports-filter-dropdown .admin-toolbar-filter-apply {
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  margin-top: 4px;
+  padding-top: 8px;
+}
+
+/* Align all toolbar controls to 40px height */
+.reports-filters-row .admin-drp-trigger,
+.reports-filters-row .date-input,
+.reports-filters-row .reports-store-select,
+.reports-filters-row .btn-export-pdf,
+.reports-filters-row .reports-filter-btn {
+  height: 40px;
+  box-sizing: border-box;
+}
+
+.reports-filters-row .reports-filter-btn.admin-btn-apply-filter--icon-only {
+  width: 40px;
+  min-width: 40px;
+  padding: 0;
+  justify-content: center;
+}
+
+.reports-filters-row .btn-export-pdf {
+  display: inline-flex;
+  align-items: center;
+}
+
+.filter-group {
+  flex: 1;
+}
+
+.filter-group label {
+  display: block;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.9);
+  margin-bottom: 10px;
+  font-size: 0.9rem;
+  padding: 0;
+}
+
+.date-inputs {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.date-input {
+  padding: 10px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 0.9rem;
+  transition: all 150ms ease;
+}
+
+.date-input:focus {
+  outline: none;
+  border-color: rgba(167, 139, 250, 0.55);
+  box-shadow: 0 0 0 4px rgba(139, 92, 246, 0.18);
+}
+
+/* Store/tenant select – dark theme to match admin */
+.reports-store-select {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='rgba(255,255,255,0.7)' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  padding-right: 40px;
+  min-width: 160px;
+  cursor: pointer;
+}
+
+.reports-store-select option {
+  background: #1A1E2F;
+  color: rgba(255, 255, 255, 0.95);
+  padding: 10px 14px;
+}
+
+.reports-store-select option:checked,
+.reports-store-select option:hover {
+  background: rgba(167, 139, 250, 0.25);
+  color: rgba(255, 255, 255, 0.98);
+}
+
+.date-inputs span {
+  color: rgba(255, 255, 255, 0.7);
+  padding: 0 8px;
+  font-size: 0.9rem;
+}
+
+.date-inputs span {
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.filter-actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.btn-export-pdf {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  background: rgba(167, 139, 250, 0.25);
+  border: 1px solid rgba(167, 139, 250, 0.5);
+  border-radius: 10px;
+  color: rgba(255, 255, 255, 0.95);
+  font-weight: 700;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-export-pdf:hover {
+  background: rgba(167, 139, 250, 0.35);
+  border-color: rgba(167, 139, 250, 0.65);
+}
+
+.btn-secondary {
+  padding: 10px 20px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 10px;
+  color: rgba(255, 255, 255, 0.9);
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 150ms ease;
+}
+
+.btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+/* ----------------------------------------------------------
+   SECTION: Summary cards & report sections
+   ---------------------------------------------------------- */
+
+.reports-summary {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+  margin-bottom: 32px;
+}
+
+.summary-card {
+  background: #1A1E2F;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  transition: border-color 0.2s ease;
+}
+
+.summary-card:hover {
+  border-color: rgba(167, 139, 250, 0.35);
+}
+
+.summary-label {
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.6);
+  margin: 0;
+  font-weight: 600;
+}
+
+.summary-value {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.95);
+  line-height: 1.2;
+  margin: 0;
+  text-align: right;
+  white-space: nowrap;
+  align-self: flex-end;
+}
+
+.reports-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  margin-top: 24px;
+}
+
+.report-section {
+  background: #1A1E2F;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  padding: 24px;
+  position: relative;
+}
+
+.section-header {
+  margin: -24px -24px 0 -24px;
+  padding: 16px 24px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.section-header h3 {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.95);
+  margin: 0;
+}
+
+.section-header h3 {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.95);
+  margin: 0;
+}
+
+.status-badge {
+  display: inline-block;
+  padding: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.status-success {
+  background: transparent;
+  color: #22c55e;
+}
+
+.status-pending {
+  background: transparent;
+  color: #f97316;
+}
+
+.btn-secondary {
+  padding: 10px 20px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 10px;
+  color: rgba(255, 255, 255, 0.9);
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 150ms ease;
+  font-size: 0.9rem;
+}
+
+.btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.table-container {
+  background: transparent;
+  border: none;
+  padding: 0;
+  margin: 0 -24px -24px -24px;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.data-table thead {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.data-table th {
+  text-align: left;
+  padding: 12px 16px;
+  font-weight: 700;
+  font-size: 0.75rem;
+  color: rgba(255, 255, 255, 0.6);
+  text-transform: uppercase;
+  background: rgba(255, 255, 255, 0.04);
+  letter-spacing: 0.05em;
+}
+
+.data-table td {
+  padding: 14px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.data-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.data-table tbody tr:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.data-table tbody tr {
+  transition: background-color 150ms ease;
+}
+
+.data-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.data-table tbody tr:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+/* ----------------------------------------------------------
+   SECTION: Responsive layouts
+   ---------------------------------------------------------- */
+
+@media (max-width: 1024px) {
+  /* Soften page padding on tablet while keeping layout centered */
+  .admin-page {
+    padding: 24px;
+  }
+
+  /* Allow summary cards to wrap more naturally */
+  .reports-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  /* Make report tables scrollable horizontally if needed */
+  .report-section .table-container {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .report-section .data-table {
+    min-width: 640px;
+  }
+}
+
+@media (max-width: 768px) {
+  /* Stack filter controls vertically on mobile */
+  .reports-filters {
+    padding: 16px;
+    gap: 12px;
+  }
+
+  .reports-filters-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .reports-toolbar-right,
+  .reports-export-right {
+    margin-left: 0;
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  /* Single-column summary cards on mobile */
+  .reports-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Ensure buttons are easily tappable on mobile */
+  .reports-filters button,
+  .reports-filters .btn-export-pdf,
+  .report-section .btn-secondary {
+    min-height: 44px;
+  }
+
+  /* Reduce overall padding to avoid horizontal overflow */
+  .admin-page {
+    padding: 20px 16px;
+  }
+}
+
+@media (max-width: 480px) {
+  /* Compact spacing on very small devices */
+  .admin-page {
+    padding: 16px 12px;
+  }
+
+  .page-title {
+    font-size: 1.6rem;
+  }
+
+  .reports-filters {
+    border-radius: 12px;
+  }
+
+  .summary-card {
+    padding: 16px 18px;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .summary-value {
+    text-align: left;
+    white-space: normal;
+  }
+}
+
+/* ----------------------------------------------------------
+   SECTION: Print / PDF overrides (reports-specific)
+   Global print is in admin-ui.css; here we only add report-page specifics.
+   ---------------------------------------------------------- */
+@media print {
+  .admin-page,
+  .page-title,
+  .page-subtitle,
+  .summary-label,
+  .summary-value,
+  .filter-group label,
+  .reports-filters .date-input,
+  .section-header h3,
+  .admin-report-stat-label,
+  .admin-report-stat-value {
+    color: #000 !important;
+    font-weight: 500;
+  }
+
+  .admin-report-stat-value {
+    font-weight: 600;
+  }
+
+  .reports-filters,
+  .summary-card,
+  .report-section {
+    background: #fff !important;
+    border: 1px solid #333 !important;
+    color: #000 !important;
+    break-inside: avoid;
+  }
+
+  .report-section {
+    margin-bottom: 16px;
+  }
+}
