@@ -8,8 +8,10 @@ import { ManagerBadge, TableToolbar, useTableToolbar } from './_shared'
 import { Card, SectionHeader } from '../../admin/AdminComponents'
 import { exportTableToPdf } from '../../../utils/exportPdf'
 import { managerApi } from '../../../services/managerApi'
+import { activityLogger } from '../../../services/activityLogger'
 import { useManagerToast } from '../../../contexts/ManagerToastContext'
 import '../../admin/admin-ui.css'
+import { usePagination, PaginationBar } from '../../admin/Pagination'
 
 export function StockAdjustmentModule() {
   const { showError, showSuccess } = useManagerToast()
@@ -40,6 +42,7 @@ export function StockAdjustmentModule() {
     if (adj.created_at && !tb.inRange(adj.created_at.slice(0, 10))) return false
     return true
   })
+  const pg = usePagination(filtered.length)
 
   const openAdd = () => {
     setForm({ product_name: '', product_id: null, current_stock: '', quantity_change: '', type: 'Correction', reason: '' })
@@ -58,6 +61,7 @@ export function StockAdjustmentModule() {
       reason: form.reason || '—',
     }).then(() => {
       setModalOpen(false)
+      activityLogger.log({ action: 'CREATE_ADJUSTMENT', entity: 'Inventory', details: `Stock adjustment: ${form.type} — ${form.product_name} qty ${form.quantity_change}`, category: 'Data Operation', level: 'audit', metadata: { product_id: form.product_id } })
       showSuccess('Adjustment saved.')
       managerApi.getAdjustments().then(setAdjustments).catch(() => {})
       managerApi.getInventory().then(setInventory).catch(() => {})
@@ -113,7 +117,7 @@ export function StockAdjustmentModule() {
             <tbody>
               {filtered.length === 0 ? (
                 <tr><td colSpan={8} className="admin-table-empty">No adjustments found.</td></tr>
-              ) : filtered.map((adj) => (
+              ) : pg.slice(filtered).map((adj) => (
                 <tr key={adj.adjustment_id || adj.inventory_movement_id}>
                   <td className="admin-table-cell" style={{ fontFamily: 'monospace', fontWeight: 600 }}>{adj.adjustment_id}</td>
                   <td className="admin-table-name">{adj.product_name}</td>
@@ -130,6 +134,7 @@ export function StockAdjustmentModule() {
             </tbody>
           </table>
         </div>
+        <PaginationBar page={pg.page} totalPages={pg.totalPages} setPage={pg.setPage} onPrev={pg.goPrev} onNext={pg.goNext} />
       </Card>
 
       {modalOpen && (

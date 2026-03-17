@@ -12,7 +12,7 @@ import { useLocation } from 'react-router-dom'
 // Icon set used in toolbars, actions, and modals
 import {
   Search, Filter, RefreshCcw, FileDown, Plus, Edit3, Archive, X, Loader2,
-  Save, ArrowLeft, Eye,
+  Save, ArrowLeft, FileSearch, CheckCircle2, XCircle,
 } from 'lucide-react'
 // Shared admin UI elements
 import { Card, Badge, IconButton, SectionHeader } from '../admin/AdminComponents'
@@ -22,6 +22,7 @@ import { DateRangePicker } from '../admin/DateRangePicker'
 import { usePagination, PaginationBar } from '../admin/Pagination'
 // Owner API for categories and brands
 import { ownerApiService } from '../../services/ownerApiService'
+import { activityLogger } from '../../services/activityLogger'
 import { exportTableToPdf } from '../../utils/exportPdf'
 // Base admin/owner layout and component styles
 import '../admin/admin-ui.css'
@@ -91,6 +92,7 @@ export function ProductManagement() {
   const [viewOpen, setViewOpen] = useState(false)
   const [viewingItem, setViewingItem] = useState(null)
   const [toastMessage, setToastMessage] = useState('')
+  const [toastIsError, setToastIsError] = useState(false)
   const [toastExiting, setToastExiting] = useState(false)
 
   // Fetch categories and brands from API
@@ -167,8 +169,8 @@ export function ProductManagement() {
 
   // Column headers differ slightly between Category vs Brand views
   const columns = isCategories
-    ? ['Category', 'Description', 'Status', 'Products']
-    : ['Brand', 'Status', 'Products']
+    ? ['Category', 'Description', 'Status', 'Products', 'Date created']
+    : ['Brand', 'Status', 'Products', 'Date created']
 
   // When any modal is open, blur the underlying module content
   const showBlur = createOpen || editOpen || Boolean(archiveTarget) || viewOpen
@@ -191,6 +193,8 @@ export function ProductManagement() {
       if (isCategories) {
         const res = await ownerApiService.createCategory({ categoryName: form.name, description: form.description, status: form.status })
         if (res.ok && res.data) {
+          const data = res.data
+          activityLogger.logCrud('create', 'Category', data.categoryId ?? data.category_id ?? data.id, form.name)
           setCategoriesData((p) => [...p, mapCategoryToRow(res.data)])
           setCreateOpen(false)
           setToastMessage('Category created successfully.')
@@ -198,10 +202,13 @@ export function ProductManagement() {
       } else {
         const res = await ownerApiService.createBrand({ brandName: form.name, status: form.status })
         if (res.ok && res.data) {
+          const data = res.data
+          activityLogger.logCrud('create', 'Brand', data.brandId ?? data.brand_id ?? data.id, form.name)
           setBrandsData((p) => [...p, mapBrandToRow(res.data)])
           setCreateOpen(false)
+          setToastIsError(false)
           setToastMessage('Brand created successfully.')
-        } else setToastMessage(res.message || 'Failed to create brand.')
+        } else { setToastIsError(true); setToastMessage(res.message || 'Failed to create brand.') }
       }
     } finally { setIsSubmitting(false) }
   }
@@ -214,17 +221,21 @@ export function ProductManagement() {
       if (isCategories) {
         const res = await ownerApiService.updateCategory(editingItem.id, { categoryName: form.name, description: form.description, status: form.status })
         if (res.ok && res.data) {
+          activityLogger.logCrud('update', 'Category', editingItem.id, form.name)
           setCategoriesData((p) => p.map((a) => a.id === editingItem.id ? mapCategoryToRow(res.data) : a))
           setEditOpen(false); setEditingItem(null)
+          setToastIsError(false)
           setToastMessage('Category updated successfully.')
-        } else setToastMessage(res.message || 'Failed to update category.')
+        } else { setToastIsError(true); setToastMessage(res.message || 'Failed to update category.') }
       } else {
         const res = await ownerApiService.updateBrand(editingItem.id, { brandName: form.name, status: form.status })
         if (res.ok && res.data) {
+          activityLogger.logCrud('update', 'Brand', editingItem.id, form.name)
           setBrandsData((p) => p.map((a) => a.id === editingItem.id ? mapBrandToRow(res.data) : a))
           setEditOpen(false); setEditingItem(null)
+          setToastIsError(false)
           setToastMessage('Brand updated successfully.')
-        } else setToastMessage(res.message || 'Failed to update brand.')
+        } else { setToastIsError(true); setToastMessage(res.message || 'Failed to update brand.') }
       }
     } finally { setIsSubmitting(false) }
   }
@@ -244,8 +255,9 @@ export function ProductManagement() {
         if (isCategories) setCategoriesData(updater)
         else setBrandsData(updater)
         setArchiveTarget(null)
+        setToastIsError(false)
         setToastMessage(showArchived ? `${typeLabel} restored.` : `${typeLabel} archived.`)
-      } else setToastMessage(res.message || 'Failed to update status.')
+      } else { setToastIsError(true); setToastMessage(res.message || 'Failed to update status.') }
     } finally { setArchiveLoading(false) }
   }
 
@@ -253,7 +265,14 @@ export function ProductManagement() {
   return (
     <div className="admin-module admin-module--full admin-animate-fade-in admin-module-with-overlay">
       {/* Global toast for create/update/archive feedback */}
-      {toastMessage && (<div className={`admin-toast ${toastExiting ? 'admin-toast--exiting' : ''}`}><span>{toastMessage}</span></div>)}
+      {toastMessage && (
+        <div className={`admin-toast ${toastIsError ? 'admin-toast--error' : 'admin-toast--success'} ${toastExiting ? 'admin-toast--exiting' : ''}`} role="status">
+          <div className="admin-toast__content">
+            {toastIsError ? <XCircle size={18} /> : <CheckCircle2 size={18} />}
+            <span>{toastMessage}</span>
+          </div>
+        </div>
+      )}
       <div className={showBlur ? 'admin-module-content admin-module-content--blurred' : 'admin-module-content'}>
         {/* Header describing whether we are managing Categories or Brands */}
         <SectionHeader
@@ -306,11 +325,11 @@ export function ProductManagement() {
                     type="button"
                     className="admin-btn admin-btn-primary admin-toolbar-export-pdf"
                     onClick={async () => {
-                      const cols = isCategories ? ['Category', 'Description', 'Status', 'Products'] : ['Brand', 'Status', 'Products']
+                      const cols = isCategories ? ['Category', 'Description', 'Status', 'Products', 'Date created'] : ['Brand', 'Status', 'Products', 'Date created']
                       const rows = filteredData.map((item) =>
                         isCategories
-                          ? [item.name, (item.description || '—').slice(0, 50), item.status, String(item.productCount ?? 0)]
-                          : [item.name, item.status, String(item.productCount ?? 0)]
+                          ? [item.name, (item.description || '—').slice(0, 50), item.status, String(item.productCount ?? 0), item.created || '—']
+                          : [item.name, item.status, String(item.productCount ?? 0), item.created || '—']
                       )
                       await exportTableToPdf({
                         title: isCategories ? 'Product Categories' : 'Product Brands',
@@ -344,12 +363,13 @@ export function ProductManagement() {
                     {isCategories && <td><span className="admin-table-cell">{item.description || '—'}</span></td>}
                     <td><Badge status={item.status} /></td>
                     <td><span className="admin-table-cell">{item.productCount ?? 0}</span></td>
+                    <td><span className="admin-table-cell">{item.created || '—'}</span></td>
                     <td>
                       {showArchived ? (
                         <div className="admin-table-actions"><IconButton icon={RefreshCcw} title="Retrieve" onClick={() => setArchiveTarget(item)} className="admin-btn-archive" /></div>
                       ) : (
                         <div className="admin-table-actions">
-                          <IconButton icon={Eye} title="View" onClick={() => { setViewingItem(item); setViewOpen(true) }} className="admin-btn-view" />
+                          <IconButton icon={FileSearch} title="View" onClick={() => { setViewingItem(item); setViewOpen(true) }} className="admin-btn-view" />
                           <IconButton icon={Edit3} title="Edit" onClick={() => openEdit(item)} className="admin-btn-edit" />
                           <IconButton icon={Archive} title="Archive" onClick={() => setArchiveTarget(item)} className="admin-btn-archive" />
                         </div>
@@ -450,15 +470,10 @@ export function ProductManagement() {
               {isCategories && (
                 <div className="admin-modal-field"><label>Description</label><div className="admin-modal-select admin-modal-select--readonly">{viewingItem.description || '—'}</div></div>
               )}
-              {!isCategories && (
-                <>
-                  <div className="admin-modal-field"><label>Category</label><div className="admin-modal-select admin-modal-select--readonly">{viewingItem.category || '—'}</div></div>
-                  <div className="admin-modal-field"><label>Supplier</label><div className="admin-modal-select admin-modal-select--readonly">{viewingItem.supplier || '—'}</div></div>
-                </>
-              )}
+
               <div className="admin-modal-field"><label>Status</label><div className="admin-modal-select admin-modal-select--readonly"><Badge status={viewingItem.status} /></div></div>
               <div className="admin-modal-field"><label>Products</label><div className="admin-modal-select admin-modal-select--readonly">{viewingItem.productCount ?? 0}</div></div>
-              <div className="admin-modal-field"><label>Created</label><div className="admin-modal-select admin-modal-select--readonly">{viewingItem.created || '—'}</div></div>
+              <div className="admin-modal-field"><label>Date created</label><div className="admin-modal-select admin-modal-select--readonly">{viewingItem.created || '—'}</div></div>
             </div>
             <div className="admin-modal-actions">
               <button type="button" className="admin-btn admin-btn-primary" onClick={() => { setViewOpen(false); setViewingItem(null) }}>Close</button>

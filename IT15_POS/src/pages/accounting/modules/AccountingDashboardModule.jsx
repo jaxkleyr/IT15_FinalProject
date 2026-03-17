@@ -3,7 +3,7 @@
    PURPOSE: High-level financial overview with KPIs, charts, and quick approval/expense summaries.
    ---------------------------------------------------------- */
 
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { DollarSign, ClipboardList, Receipt, Truck, Wallet, TrendingUp, FileDown, Filter, RefreshCcw } from 'lucide-react'
 import { Card, SectionHeader } from '../../admin/AdminComponents'
@@ -11,7 +11,8 @@ import { DateRangePicker } from '../../admin/DateRangePicker'
 import { EChartsBar } from '../../../components/charts'
 import { DAILY_LABELS, MONTHLY_LABELS } from './_shared'
 import { managerApi } from '../../../services/managerApi'
-import { exportTableToPdf } from '../../../utils/exportPdf'
+import { exportReportToPdf } from '../../../utils/exportPdf'
+import { useDashboardRefresh, POS_SALE_COMPLETED_EVENT } from '../../../hooks/useDashboardRefresh'
 import '../../admin/admin-ui.css'
 
 /* ----------------------------------------------------------
@@ -27,12 +28,23 @@ export function AccountingDashboardModule() {
     return { start, end: now }
   }
   const [dateRange, setDateRange] = useState(() => getDefaultRange())
+  // Applied (committed) date range as ISO strings — data fetches depend on this, not dateRange
+  const [appliedRange, setAppliedRange] = useState(() => {
+    const def = getDefaultRange()
+    return {
+      from: def.start.toISOString().slice(0, 10),
+      to: def.end.toISOString().slice(0, 10),
+    }
+  })
 
   // Controls which time aggregation is shown in the revenue chart (daily/monthly/annual)
   const [sortFilter, setSortFilter] = useState('monthly')
 
   // Controls visibility of the sort/filter dropdown for the chart
   const [sortOpen, setSortOpen] = useState(false)
+
+  // When true, charts render in light theme so PDF export has visible labels/numbers (dark text on white)
+  const [pdfExportMode, setPdfExportMode] = useState(false)
 
   // Anchor element for clicking outside of the sort dropdown
   const sortRef = useRef(null)
@@ -42,6 +54,13 @@ export function AccountingDashboardModule() {
   const [salesReport, setSalesReport] = useState({ weeklySales: [], totalRevenue: 0 })
   const [reportLoading, setReportLoading] = useState(true)
   const [reportError, setReportError] = useState(null)
+  // Accounting KPI data — all fetched from database
+  const [pendingList, setPendingList] = useState([])
+  const [pendingCount, setPendingCount] = useState(0)
+  const [expenseReport, setExpenseReport] = useState({ categories: [], totalExpenses: 0 })
+  const [supplierPayments, setSupplierPayments] = useState([])
+  const [profitLoss, setProfitLoss] = useState({ totalRevenue: 0, totalExpenses: 0, netProfit: 0 })
+  const [pettyCash, setPettyCash] = useState({ balance: 0, ceiling: 5000 })
 
   // Hide the sort dropdown when clicking outside of its container
   useEffect(() => {
@@ -53,42 +72,116 @@ export function AccountingDashboardModule() {
     return () => document.removeEventListener('click', handleClick)
   }, [sortOpen])
 
-  // Load sales report from backend (store-scoped, DB-backed)
-  useEffect(() => {
-    let cancelled = false
+  // Returns month-to-date date strings for scoping API calls to the current month
+  const getMtdRange = () => {
+    const now = new Date()
+    return {
+      from: new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10),
+      to: now.toISOString().slice(0, 10),
+    }
+  }
+
+  // Converts an ISO datetime string to a human-readable relative time label
+  const formatRelTime = (isoString) => {
+    if (!isoString) return '—'
+    const mins = Math.floor((Date.now() - new Date(isoString).getTime()) / 60000)
+    if (mins < 1) return 'just now'
+    if (mins < 60) return `${mins}m ago`
+    const hours = Math.floor(mins / 60)
+    if (hours < 24) return `${hours}h ago`
+    return `${Math.floor(hours / 24)}d ago`
+  }
+
+  // Apply current date range to filter state
+  const applyFilters = (range) => {
+    const r = range || dateRange
+    setAppliedRange({
+      from: r.start ? r.start.toISOString().slice(0, 10) : '',
+      to: r.end ? r.end.toISOString().slice(0, 10) : '',
+    })
+  }
+
+  // Fetch all dashboard KPI data in parallel — runs on mount and on every auto-refresh tick
+  const fetchAll = useCallback(() => {
     setReportLoading(true)
     setReportError(null)
-    managerApi.getSalesReport()
-      .then((data) => {
-        if (cancelled) return
-        setSalesReport(data || { weeklySales: [], totalRevenue: 0 })
-      })
-      .catch((err) => {
-        if (cancelled) return
-        setSalesReport({ weeklySales: [], totalRevenue: 0 })
-        setReportError(err instanceof Error ? err.message : 'Failed to load sales summary.')
-      })
-      .finally(() => {
-        if (!cancelled) setReportLoading(false)
-      })
-    return () => { cancelled = true }
-  }, [])
+    const from = appliedRange.from || getMtdRange().from
+    const to = appliedRange.to || getMtdRange().to
+    Promise.allSettled([
+      managerApi.getSalesReport(from, to),
+      managerApi.getRefundVoidRequests(null, from, to),
+      managerApi.getPurchaseOrders(from, to),
+      managerApi.getExpenseReport(from, to),
+      managerApi.getSupplierPayments(from, to),
+      managerApi.getProfitLossReport(from, to),
+      managerApi.getPettyCashBalance(),
+    ]).then(([sales, refunds, pos, expenses, suppliers, pl, petty]) => {
+      if (sales.status === 'fulfilled') setSalesReport(sales.value || { weeklySales: [], totalRevenue: 0 })
+      else setReportError('Failed to load sales data.')
+
+      const pendingRefunds = refunds.status === 'fulfilled'
+        ? (refunds.value || []).filter((r) => r.status === 'pending').map((r) => ({
+            id: r.request_id,
+            type: 'Return',
+            amount: `₱${Number(r.amount || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })}`,
+            from: r.cashier,
+            time: formatRelTime(r.requested_at),
+          }))
+        : []
+      const pendingPOs = pos.status === 'fulfilled'
+        ? (pos.value || []).filter((po) => po.status === 'Pending').map((po) => ({
+            id: po.purchase_order_id,
+            type: 'Purchase Order',
+            amount: `₱${Number(po.total_amount || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })}`,
+            from: po.supplier_name,
+            time: po.created_at ? formatRelTime(po.created_at) : '—',
+          }))
+        : []
+      const allPending = [...pendingRefunds, ...pendingPOs]
+      setPendingCount(allPending.length)
+      setPendingList(allPending.slice(0, 5))
+
+      if (expenses.status === 'fulfilled') setExpenseReport(expenses.value || { categories: [], totalExpenses: 0 })
+      if (suppliers.status === 'fulfilled') setSupplierPayments(suppliers.value || [])
+      if (pl.status === 'fulfilled') setProfitLoss(pl.value || { totalRevenue: 0, totalExpenses: 0, netProfit: 0 })
+      if (petty.status === 'fulfilled') setPettyCash(petty.value || { balance: 0, ceiling: 5000 })
+    }).finally(() => setReportLoading(false))
+  }, [appliedRange.from, appliedRange.to])
+
+  useEffect(() => { fetchAll() }, [fetchAll])
+  useDashboardRefresh(fetchAll, { pollIntervalMs: 30000 })
+  useEffect(() => {
+    const onSaleCompleted = () => fetchAll()
+    window.addEventListener(POS_SALE_COMPLETED_EVENT, onSaleCompleted)
+    return () => window.removeEventListener(POS_SALE_COMPLETED_EVENT, onSaleCompleted)
+  }, [fetchAll])
 
   // Reset date and sort selection back to default dashboard view
   const resetFilters = () => {
-    setDateRange(getDefaultRange())
+    const def = getDefaultRange()
+    setDateRange(def)
+    setAppliedRange({
+      from: def.start.toISOString().slice(0, 10),
+      to: def.end.toISOString().slice(0, 10),
+    })
     setSortFilter('monthly')
   }
 
-  // KPI cards displayed at the top of the dashboard, backed by sales report where possible
+  // KPI cards — all values are database-backed
+  const fmt = (n) => `₱${Number(n || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })}`
   const verifiedDailySales = Number(salesReport.totalRevenue || 0)
+  const totalExpensesMtd = Number(expenseReport.totalExpenses || 0)
+  const unpaidSuppliers = supplierPayments.filter((sp) => sp.status !== 'Paid')
+  const supplierPaymentsDue = unpaidSuppliers.reduce((sum, sp) => sum + (sp.amountRaw || 0), 0)
+  const grossRevenueMtd = Number(salesReport.totalRevenue || 0)
+  const netProfitMtd = Number(profitLoss.netProfit || 0)
   const stats = [
-    { label: 'Verified Daily Sales', value: `₱${verifiedDailySales.toLocaleString('en-PH', { minimumFractionDigits: 2 })}`, change: '', trend: 'up', icon: DollarSign, colorClass: 'accounting-stat-icon--emerald' },
-    { label: 'Pending Approvals', value: '5', change: 'Action needed', trend: 'down', icon: ClipboardList, colorClass: 'accounting-stat-icon--amber' },
-    { label: 'Total Expenses (MTD)', value: '₱128,450', change: '+3.2%', trend: 'up', icon: Receipt, colorClass: 'accounting-stat-icon--red' },
-    { label: 'Supplier Payments Due', value: '₱56,200', change: '3 due this week', trend: 'down', icon: Truck, colorClass: 'accounting-stat-icon--purple' },
-    { label: 'Cash Balance', value: '₱184,320', change: '+12.5%', trend: 'up', icon: Wallet, colorClass: 'accounting-stat-icon--blue' },
-    { label: 'Net Profit (MTD)', value: '₱68,240', change: '+15.1%', trend: 'up', icon: TrendingUp, colorClass: 'accounting-stat-icon--emerald' },
+    { label: 'Verified Daily Sales', value: fmt(verifiedDailySales), change: '', trend: 'up', icon: DollarSign, colorClass: 'accounting-stat-icon--emerald' },
+    { label: 'Pending Approvals', value: String(pendingCount), change: pendingCount > 0 ? 'Action needed' : 'All cleared', trend: pendingCount > 0 ? 'down' : 'up', icon: ClipboardList, colorClass: 'accounting-stat-icon--amber' },
+    { label: 'Total Expenses (MTD)', value: fmt(totalExpensesMtd), change: '', trend: 'up', icon: Receipt, colorClass: 'accounting-stat-icon--red' },
+    { label: 'Supplier Payments Due', value: fmt(supplierPaymentsDue), change: unpaidSuppliers.length > 0 ? `${unpaidSuppliers.length} unpaid` : 'All settled', trend: unpaidSuppliers.length > 0 ? 'down' : 'up', icon: Truck, colorClass: 'accounting-stat-icon--purple' },
+    { label: 'Gross Revenue (MTD)', value: fmt(grossRevenueMtd), change: '', trend: grossRevenueMtd >= 0 ? 'up' : 'down', icon: Wallet, colorClass: 'accounting-stat-icon--blue' },
+    { label: 'Net Profit (MTD)', value: fmt(netProfitMtd), change: '', trend: netProfitMtd >= 0 ? 'up' : 'down', icon: TrendingUp, colorClass: 'accounting-stat-icon--emerald' },
   ]
 
   // Bar chart values for revenue over time based on database-backed sales report when available
@@ -101,21 +194,37 @@ export function AccountingDashboardModule() {
   const revenueBars = weeklyBars.length ? weeklyBars : fallbackBars
   const revenueLabels = weeklyCategories.length ? weeklyCategories : fallbackLabels
 
-  // Pending approvals summary shown on the right side of the dashboard
-  const pendingApprovals = [
-    { id: 'RET-0041', type: 'Return', amount: '₱1,250.00', from: 'Jane Cooper', time: '15m ago' },
-    { id: 'RET-0040', type: 'Return', amount: '₱480.00', from: 'Mark Reyes', time: '1h ago' },
-    { id: 'PO-0128', type: 'Purchase Order', amount: '₱24,500.00', from: 'PharmaCorp Inc.', time: '2h ago' },
-    { id: 'PO-0127', type: 'Purchase Order', amount: '₱8,750.00', from: 'MedSupply Co.', time: '3h ago' },
-    { id: 'RET-0039', type: 'Return', amount: '₱320.00', from: 'Jane Cooper', time: '5h ago' },
-  ]
-
-  // Quick indicator list for key financial health metrics
+  // Quick financial indicators — derived from live API data
+  const overdueSuppliers = supplierPayments.filter((sp) => sp.status === 'Overdue')
+  const overdueAmount = overdueSuppliers.reduce((sum, sp) => sum + (sp.amountRaw || 0), 0)
+  const pettyCashRatio = Number(pettyCash.ceiling || 5000) > 0 ? Number(pettyCash.balance || 0) / Number(pettyCash.ceiling || 5000) : 0
+  const pettyCashStatus = pettyCashRatio >= 0.5 ? 'green' : pettyCashRatio >= 0.2 ? 'amber' : 'red'
+  const pendingReturnCount = pendingList.filter((p) => p.type === 'Return').length
   const financialIndicators = [
-    { label: 'Daily Sales vs Target', status: 'green', text: '₱42,680 / ₱40,000 — On Track' },
-    { label: 'Cash Discrepancy', status: 'green', text: '₱0.00 — No discrepancy' },
-    { label: 'Petty Cash Fund', status: 'amber', text: '₱1,200 remaining — Monitor' },
-    { label: 'Overdue Supplier Payments', status: 'red', text: '1 payment overdue (₱12,500)' },
+    {
+      label: 'Monthly Net Sales',
+      status: grossRevenueMtd > 0 ? 'green' : 'amber',
+      text: grossRevenueMtd > 0 ? `${fmt(grossRevenueMtd)} — On Track` : 'No sales recorded this month',
+    },
+    {
+      label: 'Petty Cash Fund',
+      status: pettyCashStatus,
+      text: `${fmt(pettyCash.balance)} remaining${pettyCashStatus !== 'green' ? ' — Monitor' : ''}`,
+    },
+    {
+      label: 'Overdue Supplier Payments',
+      status: overdueSuppliers.length > 0 ? 'red' : 'green',
+      text: overdueSuppliers.length > 0
+        ? `${overdueSuppliers.length} payment${overdueSuppliers.length > 1 ? 's' : ''} overdue (${fmt(overdueAmount)})`
+        : 'No overdue payments',
+    },
+    {
+      label: 'Pending Return Requests',
+      status: pendingReturnCount > 0 ? 'amber' : 'green',
+      text: pendingReturnCount > 0
+        ? `${pendingReturnCount} return request${pendingReturnCount > 1 ? 's' : ''} awaiting approval`
+        : 'No pending returns',
+    },
   ]
 
   return (
@@ -130,7 +239,7 @@ export function AccountingDashboardModule() {
             <DateRangePicker
               value={dateRange}
               onChange={(range) => setDateRange(range)}
-              onApply={() => {}}
+              onApply={applyFilters}
               placeholder="Select date range"
             />
             <button type="button" className="admin-btn admin-btn-secondary admin-toolbar-reset admin-toolbar-reset--icon" onClick={resetFilters} title="Reset date" aria-label="Reset date">
@@ -156,16 +265,34 @@ export function AccountingDashboardModule() {
           type="button"
           className="admin-btn admin-btn-primary admin-dashboard-export-pdf"
           onClick={async () => {
+            setPdfExportMode(true)
+            await new Promise((r) => setTimeout(r, 100))
+            await new Promise((r) => requestAnimationFrame(r))
+            await new Promise((r) => setTimeout(r, 700))
             const getChartData = (ref, title) => {
               try {
-                const inst = ref?.current?.getEchartsInstance?.()
-                return inst ? { dataUrl: inst.getDataURL({ type: 'png', pixelRatio: 2 }), title } : null
+                const echartsRef = ref?.current
+                const inst = typeof echartsRef?.getEchartsInstance === 'function' ? echartsRef.getEchartsInstance() : null
+                return inst
+                  ? { dataUrl: inst.getDataURL({ type: 'png', pixelRatio: 2, backgroundColor: '#ffffff' }), title }
+                  : null
               } catch { return null }
             }
             const chartItems = [getChartData(chartRefRevenue, 'Revenue Trend')].filter((c) => c?.dataUrl)
             const columns = ['Metric', 'Value']
             const rows = stats.map((s) => [s.label, s.value])
-            await exportTableToPdf({ title: 'Financial Overview (Accounting)', subtitle: `Exported ${new Date().toLocaleString()}`, columns, rows, filename: 'accounting-dashboard.pdf', charts: chartItems })
+            await exportReportToPdf({
+              title: 'Financial Overview (Accounting)',
+              subtitle: `Exported ${new Date().toLocaleString()}`,
+              filename: 'accounting-dashboard.pdf',
+              sections: [
+                {
+                  charts: chartItems,
+                  tables: [{ columns, rows }],
+                },
+              ],
+            })
+            setPdfExportMode(false)
           }}
         >
           <FileDown size={18} /> Export to PDF
@@ -180,7 +307,7 @@ export function AccountingDashboardModule() {
             'Pending Approvals': '/accounting/approvals/returns',
             'Total Expenses (MTD)': '/accounting/tracking/expenses',
             'Supplier Payments Due': '/accounting/tracking/supplier-payments',
-            'Cash Balance': '/accounting/cashflow/audit',
+            'Gross Revenue (MTD)': '/accounting/reports/sales',
             'Net Profit (MTD)': '/accounting/reports/profit-loss',
           }
           const target = statRoutes[stat.label]
@@ -224,7 +351,7 @@ export function AccountingDashboardModule() {
             <span className="card-change positive">+18%</span>
           </div>
           <div style={{ pointerEvents: 'none' }}>
-            <EChartsBar ref={chartRefRevenue} categories={revenueLabels} series={revenueBars} height={220} valueFormatter="₱%sk" />
+            <EChartsBar ref={chartRefRevenue} categories={revenueLabels} series={revenueBars} height={220} valueFormatter="₱%sk" theme={pdfExportMode ? 'light' : null} />
           </div>
           <div className="admin-chart-interpretation">
             <strong>Factors:</strong> Aggregated revenue by period from sales data. <strong>What to do:</strong> Track growth and seasonality; align expenses and staffing with revenue peaks.
@@ -240,18 +367,20 @@ export function AccountingDashboardModule() {
         >
           <div className="card-header">
             <h3>Pending Approvals</h3>
-            <span style={{ fontSize: '0.8rem', color: 'rgba(251,191,36,0.9)', fontWeight: 600 }}>{pendingApprovals.length} pending</span>
+            <span style={{ fontSize: '0.8rem', color: 'rgba(251,191,36,0.9)', fontWeight: 600 }}>{pendingCount} pending</span>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
-            {pendingApprovals.map((item) => (
-              <div key={item.id} className="accounting-summary-item">
-                <div>
-                  <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'rgba(255,255,255,0.92)' }}>{item.id} — {item.type}</div>
-                  <div style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.55)', marginTop: 2 }}>{item.from} · {item.time}</div>
+            {pendingList.length === 0
+              ? <div style={{ fontSize: '0.85rem', color: 'rgba(255,255,255,0.45)', padding: '12px 0' }}>No pending approvals.</div>
+              : pendingList.map((item) => (
+                <div key={item.id} className="accounting-summary-item">
+                  <div>
+                    <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'rgba(255,255,255,0.92)' }}>{item.id} — {item.type}</div>
+                    <div style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.55)', marginTop: 2 }}>{item.from} · {item.time}</div>
+                  </div>
+                  <span style={{ fontSize: '0.9rem', fontWeight: 700, color: 'rgba(255,255,255,0.95)' }}>{item.amount}</span>
                 </div>
-                <span style={{ fontSize: '0.9rem', fontWeight: 700, color: 'rgba(255,255,255,0.95)' }}>{item.amount}</span>
-              </div>
-            ))}
+              ))}
           </div>
           <div className="admin-chart-interpretation admin-chart-interpretation--compact">
             <strong>Factors:</strong> Returns and purchase orders awaiting your approval. <strong>What to do:</strong> Review and approve or reject from Approvals to keep workflows moving.
@@ -293,23 +422,22 @@ export function AccountingDashboardModule() {
             <h3>Expense Summary (MTD)</h3>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
-            {[
-              { category: 'Utilities', amount: '₱18,400', pct: 14 },
-              { category: 'Supplies', amount: '₱32,600', pct: 25 },
-              { category: 'Salaries', amount: '₱52,000', pct: 40 },
-              { category: 'Logistics', amount: '₱15,450', pct: 12 },
-              { category: 'Miscellaneous', amount: '₱10,000', pct: 8 },
-            ].map((exp, i) => (
-              <div key={i} style={{ padding: '10px 0', borderBottom: i < 4 ? '1px solid rgba(255,255,255,0.06)' : 'none' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-                  <span style={{ fontSize: '0.85rem', color: 'rgba(255,255,255,0.8)' }}>{exp.category}</span>
-                  <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'rgba(255,255,255,0.95)' }}>{exp.amount}</span>
-                </div>
-                <div className="accounting-progress-bar">
-                  <div className="accounting-progress-fill accounting-progress-fill--purple" style={{ width: `${exp.pct}%` }} />
-                </div>
-              </div>
-            ))}
+            {expenseReport.categories.length === 0
+              ? <div style={{ fontSize: '0.85rem', color: 'rgba(255,255,255,0.45)', padding: '12px 0' }}>No expenses recorded this month.</div>
+              : expenseReport.categories.slice(0, 5).map((exp, i) => {
+                  const total = expenseReport.categories.slice(0, 5).length
+                  return (
+                    <div key={i} style={{ padding: '10px 0', borderBottom: i < total - 1 ? '1px solid rgba(255,255,255,0.06)' : 'none' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                        <span style={{ fontSize: '0.85rem', color: 'rgba(255,255,255,0.8)' }}>{exp.category}</span>
+                        <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'rgba(255,255,255,0.95)' }}>{fmt(exp.amount)}</span>
+                      </div>
+                      <div className="accounting-progress-bar">
+                        <div className="accounting-progress-fill accounting-progress-fill--purple" style={{ width: `${Math.round(exp.pct || 0)}%` }} />
+                      </div>
+                    </div>
+                  )
+                })}
           </div>
         </Card>
       </div>

@@ -6,15 +6,17 @@
             POs. Toast for supplier request confirmation.
    ============================================================ */
 
-import React, { useState, useEffect } from 'react'
-import { RefreshCcw, Plus, AlertTriangle, FileSearch, CheckCircle2, XCircle, X, Save, Send } from 'lucide-react'
+import React, { useState, useEffect, useCallback } from 'react'
+import { RefreshCcw, Plus, AlertTriangle, FileSearch, CheckCircle2, XCircle, X, Save, Send, Loader2, Package } from 'lucide-react'
 import { ManagerBadge, TableToolbar, useTableToolbar } from './_shared'
 import { Card, SectionHeader } from '../../admin/AdminComponents'
 import { exportTableToPdf } from '../../../utils/exportPdf'
 import { managerApi } from '../../../services/managerApi'
+import { activityLogger } from '../../../services/activityLogger'
 import { useManagerToast } from '../../../contexts/ManagerToastContext'
 import { ConfirmModal } from '../../../components/ConfirmModal'
 import '../../admin/admin-ui.css'
+import { usePagination, PaginationBar } from '../../admin/Pagination'
 
 export function PurchaseOrderModule() {
   const { showError, showSuccess } = useManagerToast()
@@ -24,24 +26,26 @@ export function PurchaseOrderModule() {
   const [suppliers, setSuppliers] = useState([])
   const [modalOpen, setModalOpen] = useState(false)
   const [viewPO, setViewPO] = useState(null)
+  const [viewPOLoading, setViewPOLoading] = useState(false)
+  const [viewPOItemsError, setViewPOItemsError] = useState(null)
   const [formData, setFormData] = useState({ supplier_name: '', items: [{ product: '', quantity: '', cost_price: '' }] })
   const [supplierRequestModal, setSupplierRequestModal] = useState(false)
-  const [supplierRequestForm, setSupplierRequestForm] = useState({ supplier_name: '', contact_info: '', contact_number: '', address: '', reason: '' })
+  const [supplierRequestForm, setSupplierRequestForm] = useState({ supplier_name: '', contact_info: '', address: '', reason: '' })
   const [poToast, setPOToast] = useState(null)
   const [poToastExiting, setPOToastExiting] = useState(false)
   const [poConfirm, setPoConfirm] = useState(null) // { type: 'receive' | 'cancel', po }
   const tb = useTableToolbar(['All', 'Pending', 'Approved', 'Received', 'Cancelled'])
 
-  const refetchLists = () => {
-    managerApi.getPurchaseOrders().then(setPurchaseOrders).catch(() => {})
+  const refetchLists = useCallback((from, to) => {
+    managerApi.getPurchaseOrders(from || null, to || null).then(setPurchaseOrders).catch(() => {})
     managerApi.getInventory().then(setInventory).catch(() => {})
     managerApi.getProducts().then(setProducts).catch(() => {})
     managerApi.getSuppliers().then(setSuppliers).catch(() => {})
-  }
+  }, [])
 
   useEffect(() => {
-    refetchLists()
-  }, [])
+    refetchLists(tb.appliedFrom, tb.appliedTo)
+  }, [refetchLists, tb.appliedFrom, tb.appliedTo])
 
   /* Show toast notification for supplier request submit */
   const showPOToast = (msg) => {
@@ -64,6 +68,7 @@ export function PurchaseOrderModule() {
       return true
     })
     .sort((a, b) => (statusSortOrder[a.status] ?? 3) - (statusSortOrder[b.status] ?? 3) || (new Date(b.created_at) - new Date(a.created_at)))
+  const pg = usePagination(filtered.length)
 
   /* Add empty line item to PO form */
   const addItem = () => {
@@ -101,6 +106,8 @@ export function PurchaseOrderModule() {
     }).then((created) => {
       setModalOpen(false)
       setFormData({ supplier_name: '', items: [{ product: '', quantity: '', cost_price: '' }] })
+      const poId = created?.purchase_order_id ?? created?.id
+      activityLogger.log({ action: 'CREATE_PO', entity: 'Purchase Order', details: `Created PO for ${(formData.supplier_name || '').trim()} — ${(formData.items?.length || 0)} item(s)`, category: 'Data Operation', level: 'audit', metadata: { entityId: poId } })
       showSuccess('Purchase order created. It appears in the table below.')
       // Optimistically add to table so manager sees it immediately
       if (created && created.purchase_order_id) {
@@ -212,7 +219,7 @@ export function PurchaseOrderModule() {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((po) => (
+              {pg.slice(filtered).map((po) => (
                 <tr key={po.purchase_order_id}>
                   <td className="admin-table-cell" style={{ fontFamily: 'monospace' }}>{po.purchase_order_id}</td>
                   <td className="admin-table-name">{po.supplier_name}</td>
@@ -221,7 +228,15 @@ export function PurchaseOrderModule() {
                   <td className="admin-table-cell">{new Date(po.created_at).toLocaleDateString()}</td>
                   <td>
                     <div className="admin-table-actions">
-                      <button type="button" className="admin-icon-btn admin-btn-view" title="View" onClick={() => setViewPO(po)}><FileSearch size={18} /></button>
+                      <button type="button" className="admin-icon-btn admin-btn-view" title="View" onClick={() => {
+                          setViewPO(po)
+                          setViewPOLoading(true)
+                          setViewPOItemsError(null)
+                          managerApi.getPurchaseOrderById(po.purchase_order_id)
+                            .then((full) => setViewPO(full))
+                            .catch((err) => setViewPOItemsError(err instanceof Error ? err.message : 'Failed to load order items.'))
+                            .finally(() => setViewPOLoading(false))
+                        }}><FileSearch size={18} /></button>
                       <button
                         type="button"
                         className="admin-icon-btn admin-btn-approve"
@@ -247,6 +262,7 @@ export function PurchaseOrderModule() {
             </tbody>
           </table>
         </div>
+        <PaginationBar page={pg.page} totalPages={pg.totalPages} setPage={pg.setPage} onPrev={pg.goPrev} onNext={pg.goNext} />
       </Card>
 
       {/* Create PO Modal */}
@@ -275,7 +291,13 @@ export function PurchaseOrderModule() {
                 <label>Order Items</label>
                 {formData.items.map((item, idx) => (
                   <div key={idx} style={{ display: 'flex', gap: 8, marginBottom: 8, alignItems: 'center' }}>
-                    <select className="admin-modal-select" style={{ flex: 2 }} value={item.product} onChange={(e) => updateItem(idx, 'product', e.target.value)}>
+                    <select className="admin-modal-select" style={{ flex: 2 }} value={item.product} onChange={(e) => {
+                      const selectedName = e.target.value
+                      const matched = products.find(p => p.product_name === selectedName)
+                      const items = [...formData.items]
+                      items[idx] = { ...items[idx], product: selectedName, cost_price: matched ? String(matched.cost_price ?? '') : items[idx].cost_price }
+                      setFormData({ ...formData, items })
+                    }}>
                       <option value="">Product</option>
                       {products.map(p => <option key={p.product_id} value={p.product_name}>{p.product_name} (Stock: {p.current_stock ?? 0})</option>)}
                     </select>
@@ -314,24 +336,20 @@ export function PurchaseOrderModule() {
                 The Owner/Admin will review and approve this supplier before they become available for purchase orders.
               </p>
               <div className="admin-modal-field">
-                <label>Supplier Name</label>
+                <label>Supplier Name <span style={{ color: 'rgba(239,68,68,0.8)' }}>*</span></label>
                 <input type="text" className="admin-input" placeholder="e.g. BeautyGoods Distributor" value={supplierRequestForm.supplier_name} onChange={(e) => setSupplierRequestForm({ ...supplierRequestForm, supplier_name: e.target.value })} />
               </div>
               <div className="admin-modal-field">
-                <label>Contact Info (Email)</label>
-                <input type="text" className="admin-input" placeholder="e.g. sales@supplier.com" value={supplierRequestForm.contact_info} onChange={(e) => setSupplierRequestForm({ ...supplierRequestForm, contact_info: e.target.value })} />
+                <label>Contact Info <span style={{ color: 'rgba(239,68,68,0.8)' }}>*</span></label>
+                <input type="text" className="admin-input" placeholder="e.g. sales@supplier.com / +63 912 345 6789" value={supplierRequestForm.contact_info} onChange={(e) => setSupplierRequestForm({ ...supplierRequestForm, contact_info: e.target.value })} />
               </div>
               <div className="admin-modal-field">
-                <label>Contact Number</label>
-                <input type="tel" className="admin-input" placeholder="e.g. +63 912 345 6789" value={supplierRequestForm.contact_number} onChange={(e) => setSupplierRequestForm({ ...supplierRequestForm, contact_number: e.target.value })} />
-              </div>
-              <div className="admin-modal-field">
-                <label>Address</label>
+                <label>Address / Location</label>
                 <input type="text" className="admin-input" placeholder="e.g. 123 Main St, Manila" value={supplierRequestForm.address} onChange={(e) => setSupplierRequestForm({ ...supplierRequestForm, address: e.target.value })} />
               </div>
               <div className="admin-modal-field">
-                <label>Reason for Adding</label>
-                <input type="text" className="admin-input" placeholder="Why do you need this supplier?" value={supplierRequestForm.reason} onChange={(e) => setSupplierRequestForm({ ...supplierRequestForm, reason: e.target.value })} />
+                <label>Reason for Adding <span style={{ color: 'rgba(239,68,68,0.8)' }}>*</span></label>
+                <textarea className="admin-input" rows={3} placeholder="Why do you need this supplier?" value={supplierRequestForm.reason} onChange={(e) => setSupplierRequestForm({ ...supplierRequestForm, reason: e.target.value })} style={{ resize: 'vertical', minHeight: 72 }} />
               </div>
             </div>
             <div className="admin-modal-actions">
@@ -341,7 +359,7 @@ export function PurchaseOrderModule() {
                   showPOToast(`Supplier request for "${supplierRequestForm.supplier_name}" submitted to owner for approval.`)
                   showSuccess('Supplier request submitted.')
                   setSupplierRequestModal(false)
-                  setSupplierRequestForm({ supplier_name: '', contact_info: '', contact_number: '', address: '', reason: '' })
+                  setSupplierRequestForm({ supplier_name: '', contact_info: '', address: '', reason: '' })
                   managerApi.getSupplierRequests().then(() => {}).catch(() => { /* optional refresh */ })
                 }).catch((err) => {
                   showError(err && err.message ? err.message : 'Failed to submit supplier request.')
@@ -356,11 +374,11 @@ export function PurchaseOrderModule() {
 
       {/* View PO Modal */}
       {viewPO && (
-        <div className="admin-modal-backdrop" onClick={() => setViewPO(null)}>
+        <div className="admin-modal-backdrop" onClick={() => { setViewPO(null); setViewPOItemsError(null) }}>
           <div className="admin-modal-dialog admin-modal-dialog--admin-page" style={{ maxWidth: '500px' }} onClick={(e) => e.stopPropagation()}>
             <div className="admin-modal-header">
               <h3 className="admin-modal-title">Purchase Order Details</h3>
-              <button type="button" className="admin-modal-close" onClick={() => setViewPO(null)}><X size={22} /></button>
+              <button type="button" className="admin-modal-close" onClick={() => { setViewPO(null); setViewPOItemsError(null) }}><X size={22} /></button>
             </div>
             <div className="admin-modal-body">
               <div className="admin-modal-field"><label>PO Number</label><p className="admin-modal-value" style={{ fontFamily: 'monospace' }}>{viewPO.purchase_order_id}</p></div>
@@ -370,19 +388,46 @@ export function PurchaseOrderModule() {
                 <div className="admin-modal-field"><label>Status</label><p className="admin-modal-value"><ManagerBadge status={viewPO.status} /></p></div>
                 <div className="admin-modal-field"><label>Created</label><p className="admin-modal-value">{new Date(viewPO.created_at).toLocaleString()}</p></div>
               </div>
-              {viewPO.items && viewPO.items.length > 0 && (
-                <div className="admin-modal-field">
-                  <label>Items</label>
-                  <div style={{ marginTop: 8 }}>
-                    {viewPO.items.map((item, idx) => (
-                      <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
-                        <span style={{ color: 'rgba(255,255,255,0.9)' }}>{item.product}</span>
-                        <span style={{ color: 'rgba(255,255,255,0.6)', fontFamily: 'monospace' }}>{item.qty || item.quantity} x ₱{Number(item.cost || item.cost_price).toLocaleString()}</span>
-                      </div>
-                    ))}
+              <div className="admin-modal-field">
+                <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <Package size={14} /> Order Items
+                  {viewPO.items_count != null && <span style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.4)', fontWeight: 400 }}>({viewPO.items_count} {viewPO.items_count === 1 ? 'item' : 'items'})</span>}
+                </label>
+                {viewPOLoading ? (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 0', color: 'rgba(255,255,255,0.4)', fontSize: '0.85rem' }}>
+                    <Loader2 size={16} style={{ animation: 'spin 1s linear infinite' }} /> Loading items…
                   </div>
-                </div>
-              )}
+                ) : viewPOItemsError ? (
+                  <p style={{ fontSize: '0.82rem', color: 'rgba(239,68,68,0.7)', marginTop: 6 }}>Could not load items: {viewPOItemsError}</p>
+                ) : viewPO.items && viewPO.items.length > 0 ? (
+                  <div style={{ marginTop: 8, borderRadius: 8, overflow: 'hidden', border: '1px solid rgba(255,255,255,0.08)' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
+                      <thead>
+                        <tr style={{ background: 'rgba(255,255,255,0.04)' }}>
+                          <th style={{ padding: '7px 12px', textAlign: 'left', color: 'rgba(255,255,255,0.45)', fontWeight: 600 }}>#</th>
+                          <th style={{ padding: '7px 12px', textAlign: 'left', color: 'rgba(255,255,255,0.45)', fontWeight: 600 }}>Product</th>
+                          <th style={{ padding: '7px 12px', textAlign: 'right', color: 'rgba(255,255,255,0.45)', fontWeight: 600 }}>Qty</th>
+                          <th style={{ padding: '7px 12px', textAlign: 'right', color: 'rgba(255,255,255,0.45)', fontWeight: 600 }}>Unit Cost</th>
+                          <th style={{ padding: '7px 12px', textAlign: 'right', color: 'rgba(255,255,255,0.45)', fontWeight: 600 }}>Line Total</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {viewPO.items.map((item, idx) => (
+                          <tr key={idx} style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+                            <td style={{ padding: '8px 12px', color: 'rgba(255,255,255,0.35)' }}>{idx + 1}</td>
+                            <td style={{ padding: '8px 12px', color: 'rgba(255,255,255,0.9)', fontWeight: 500 }}>{item.product}</td>
+                            <td style={{ padding: '8px 12px', textAlign: 'right', color: 'rgba(255,255,255,0.75)', fontFamily: 'monospace' }}>{item.qty ?? item.quantity}</td>
+                            <td style={{ padding: '8px 12px', textAlign: 'right', color: 'rgba(255,255,255,0.75)', fontFamily: 'monospace' }}>₱{Number(item.unitCost ?? item.cost ?? item.cost_price ?? 0).toLocaleString()}</td>
+                            <td style={{ padding: '8px 12px', textAlign: 'right', color: 'rgba(167,139,250,0.9)', fontFamily: 'monospace', fontWeight: 600 }}>₱{Number(item.lineTotal ?? ((item.qty ?? item.quantity) * (item.unitCost ?? item.cost ?? item.cost_price ?? 0))).toLocaleString()}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <p style={{ fontSize: '0.82rem', color: 'rgba(255,255,255,0.35)', marginTop: 6 }}>No items found.</p>
+                )}
+              </div>
             </div>
           </div>
         </div>

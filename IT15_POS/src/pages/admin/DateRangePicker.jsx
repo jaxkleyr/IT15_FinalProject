@@ -260,7 +260,7 @@ export function DateRangePicker({ value = {}, onChange, onCancel, onApply, place
     if (start && end) {
       onChange({ start, end })
       setOpen(false)
-      onApply?.()
+      onApply?.({ start, end })
     }
   }
 

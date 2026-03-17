@@ -12,7 +12,7 @@ import { useNavigate } from 'react-router-dom'
 import { NavLink } from 'react-router-dom'
 import {
   User, Key, Bell, AlertTriangle, Mail, Phone, Lock, Save, Loader2,
-  ImagePlus, Power, AtSign, CheckCircle2, Palette, Eye, EyeOff, ScrollText,
+  ImagePlus, Power, AtSign, CheckCircle2, XCircle, Palette, Eye, EyeOff, ScrollText,
   Store, MapPin, Tag,
 } from 'lucide-react'
 // Reusable user preference component (theme, layout, etc.)
@@ -59,6 +59,7 @@ export function OwnerSettings() {
   }, [])
 
   useEffect(() => {
+    // Seed from cached auth so fields are never blank while the API call loads
     const user = authService.getUser()
     if (user) {
       const { first, last } = parseDisplayName(user.name ?? user.email)
@@ -71,21 +72,48 @@ export function OwnerSettings() {
         contactNumber: '',
       })
     }
+    // Fetch live profile from backend so we always show up-to-date data
+    const userId = authService.getUserId()
+    if (userId) {
+      poseraApiService.get(`/api/users/${userId}`).then((res) => {
+        if (res.ok && res.data) {
+          const me = res.data
+          const { first, last } = parseDisplayName(me.fullName)
+          setProfile({ first, last, middlename: '', username: me.email?.split('@')[0] ?? 'owner', email: me.email || '', contactNumber: me.contactNumber || '' })
+          if (me.profileImageUrl) {
+            setProfileImageUrl(me.profileImageUrl)
+            try { window.localStorage.setItem(`posera_profile_image_${userId}`, me.profileImageUrl) } catch { /* ignore */ }
+          }
+          try { authService.updateUser({ name: me.fullName, email: me.email }) } catch { /* ignore */ }
+        }
+      }).catch(() => {})
+    }
   }, [])
 
-  // Load store information for the current owner (from tenant/company context)
+  // Load store information from the backend (real company record)
   useEffect(() => {
-    const tenant = tenantService.getCurrentTenant()
-    if (tenant) {
-      setStoreProfile({
-        storeName: tenant.name || '',
-        storeCode: tenant.storeCode || '',
-        location: tenant.location || '',
-        plan: tenant.plan || '',
-        status: tenant.status || '',
-        logoUrl: tenant.logoUrl || (tenant.settings && tenant.settings.logoUrl) || '',
-      })
+    const companyId = authService.getCompanyId()
+    if (!companyId) {
+      // fall back to hardcoded tenant registry if no companyId in auth state
+      const tenant = tenantService.getCurrentTenant()
+      if (tenant) {
+        setStoreProfile({ storeName: tenant.name || '', storeCode: tenant.storeCode || '', location: tenant.location || '', plan: tenant.plan || '', status: tenant.status || '', logoUrl: tenant.logoUrl || '' })
+      }
+      return
     }
+    poseraApiService.get(`/api/companies/${companyId}`).then((res) => {
+      if (res.ok && res.data) {
+        const c = res.data
+        setStoreProfile({
+          storeName: c.companyName || '',
+          storeCode: '',          // Company table has no storeCode column
+          location: c.address || '',
+          plan: c.currentPlanName || '',
+          status: c.status || '',
+          logoUrl: c.logoUrl || '',
+        })
+      }
+    })
   }, [])
 
   // Notification preference toggles grouped in a single object
@@ -97,6 +125,7 @@ export function OwnerSettings() {
   })
   // Global feedback toast for settings operations
   const [settingsToast, setSettingsToast] = useState('')
+  const [settingsToastIsError, setSettingsToastIsError] = useState(false)
   const [settingsToastExiting, setSettingsToastExiting] = useState(false)
 
   // Loading flags for individual save operations
@@ -113,6 +142,82 @@ export function OwnerSettings() {
 
   // Store logo upload state
   const [storeLogoUploading, setStoreLogoUploading] = useState(false)
+
+  // Pending permission request ID — used to poll for approval so the form refreshes automatically
+  const [pendingRequestId, setPendingRequestId] = useState(null)
+
+  // Poll the backend every 8 seconds when a profile_update request is pending
+  useEffect(() => {
+    if (!pendingRequestId) return
+    const interval = setInterval(async () => {
+      try {
+        const res = await poseraApiService.get(`/api/permissionrequests/${pendingRequestId}`)
+        if (!res.ok) return
+        const { status } = res.data
+        if (status === 'approved') {
+          clearInterval(interval)
+          setPendingRequestId(null)
+          // Re-fetch the updated profile from the backend
+          const userId = authService.getUserId()
+          if (userId) {
+            const userRes = await poseraApiService.get(`/api/users/${userId}`)
+            if (userRes.ok && userRes.data) {
+              const me = userRes.data
+              const { first, last } = parseDisplayName(me.fullName)
+              setProfile({ first, last, middlename: '', username: me.email?.split('@')[0] ?? 'owner', email: me.email || '', contactNumber: me.contactNumber || '' })
+              try { authService.updateUser({ name: me.fullName, email: me.email }) } catch { /* ignore */ }
+            }
+          }
+          setSettingsToastIsError(false)
+          setSettingsToast('Profile updated! Your changes have been approved.')
+        } else if (status === 'rejected') {
+          clearInterval(interval)
+          setPendingRequestId(null)
+          setSettingsToastIsError(true)
+          setSettingsToast('Your profile change request was rejected.')
+        }
+      } catch { /* ignore polling errors */ }
+    }, 8000)
+    return () => clearInterval(interval)
+  }, [pendingRequestId])
+
+  // Profile picture upload state (personal profile, not store logo)
+  const [profileImageUrl, setProfileImageUrl] = useState(() => {
+    try {
+      const uid = authService.getUserId()
+      return uid ? window.localStorage.getItem(`posera_profile_image_${uid}`) || null : null
+    } catch { return null }
+  })
+  const [profileUploading, setProfileUploading] = useState(false)
+
+  const handleProfileImageChange = async (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setProfileUploading(true)
+    try {
+      const { url } = await uploadImageToCloudinary(file)
+      setProfileImageUrl(url)
+      const uid = authService.getUserId()
+      if (uid) {
+        try { window.localStorage.setItem(`posera_profile_image_${uid}`, url) } catch { /* ignore */ }
+        try { window.dispatchEvent(new Event('posera_profile_image_updated')) } catch { /* ignore */ }
+        // Persist to backend so the image survives across devices/sessions
+        const saveRes = await poseraApiService.put(`/api/users/${uid}`, { profileImageUrl: url })
+        if (!saveRes.ok) {
+          setSettingsToastIsError(true)
+          setSettingsToast(saveRes.message || 'Profile image uploaded but could not be saved to server.')
+        } else {
+          setSettingsToastIsError(false)
+          setSettingsToast('Profile picture updated.')
+        }
+      }
+    } catch (err) {
+      setSettingsToastIsError(true)
+      setSettingsToast(err instanceof Error ? err.message : 'Failed to upload profile image.')
+    } finally {
+      setProfileUploading(false)
+    }
+  }
 
   // Handler: toggle an individual notification setting flag
   const toggleNotification = (key) => {
@@ -137,14 +242,18 @@ export function OwnerSettings() {
     const fullName = [profile.first, profile.middlename, profile.last].filter(Boolean).join(' ').trim() || profile.email
     const notes = JSON.stringify({
       fullName,
+      username: (profile.username || '').trim(),
       email: (profile.email || '').trim(),
-      contactNumber: (profile.contactNumber || '').trim().slice(0, 20) || '',
+      contactNumber: (profile.contactNumber || '').trim().slice(0, 11) || '',
     })
     const res = await poseraApiService.post('/api/permissionrequests', { requestType: 'profile_update', notes })
     setProfileSaving(false)
     if (res.ok) {
+      if (res.data?.requestId) setPendingRequestId(res.data.requestId)
+      setSettingsToastIsError(false)
       setSettingsToast('Profile change submitted for Super Admin approval. Your information will update when they accept.')
     } else {
+      setSettingsToastIsError(true)
       setSettingsToast(res.message || 'Failed to submit. Please try again.')
     }
   }
@@ -153,9 +262,9 @@ export function OwnerSettings() {
     const current = (passwordState.currentPassword || '').trim()
     const newPw = (passwordState.newPassword || '').trim()
     const confirm = (passwordState.confirmPassword || '').trim()
-    if (!current) { setSettingsToast('Please enter your current password.'); return }
-    if (newPw.length < 12) { setSettingsToast('New password must be at least 12 characters.'); return }
-    if (newPw !== confirm) { setSettingsToast('New password and confirmation do not match.'); return }
+    if (!current) { setSettingsToastIsError(true); setSettingsToast('Please enter your current password.'); return }
+    if (newPw.length < 12) { setSettingsToastIsError(true); setSettingsToast('New password must be at least 12 characters.'); return }
+    if (newPw !== confirm) { setSettingsToastIsError(true); setSettingsToast('New password and confirmation do not match.'); return }
     setSecuritySaving(true)
     const res = await poseraApiService.post('/api/auth/change-password', { currentPassword: current, newPassword: newPw })
     setSecuritySaving(false)
@@ -165,6 +274,7 @@ export function OwnerSettings() {
       authService.logout()
       navigate('/login', { replace: true })
     } else {
+      setSettingsToastIsError(true)
       setSettingsToast(res.message || res.data?.message || 'Failed to update password.')
     }
   }
@@ -174,11 +284,13 @@ export function OwnerSettings() {
     setNotificationsSaving(true)
     await new Promise((r) => setTimeout(r, 700))
     setNotificationsSaving(false)
+    setSettingsToastIsError(false)
     setSettingsToast('Notification preferences saved.')
   }
   // Simulated account deactivation request trigger
   const handleConfirmDeactivate = () => {
     setSettingsConfirm(null)
+    setSettingsToastIsError(false)
     setSettingsToast('Account deactivation request submitted. A Super Admin will process it.')
   }
 
@@ -198,8 +310,10 @@ export function OwnerSettings() {
     const res = await poseraApiService.post('/api/permissionrequests', { requestType: 'store_update', notes })
     setStoreSaving(false)
     if (res.ok) {
+      setSettingsToastIsError(false)
       setSettingsToast('Store information change submitted for Super Admin approval. Changes will apply after approval.')
     } else {
+      setSettingsToastIsError(true)
       setSettingsToast(res.message || 'Failed to submit store information update. Please try again.')
     }
   }
@@ -212,12 +326,14 @@ export function OwnerSettings() {
     try {
       const { url } = await uploadImageToCloudinary(file)
       setStoreProfile((prev) => ({ ...prev, logoUrl: url }))
-      try {
-        window.sessionStorage.setItem('it15pos_store_logo_url', url)
-      } catch {
-        // ignore storage errors
+      try { window.sessionStorage.setItem('it15pos_store_logo_url', url) } catch { /* ignore */ }
+      // Persist logo URL immediately to the backend database
+      const companyId = authService.getCompanyId()
+      if (companyId) {
+        poseraApiService.patch(`/api/companies/${companyId}/logo`, { logoUrl: url })
       }
     } catch (err) {
+      setSettingsToastIsError(true)
       setSettingsToast(err instanceof Error ? err.message : 'Failed to upload store logo.')
     } finally {
       setStoreLogoUploading(false)
@@ -229,10 +345,10 @@ export function OwnerSettings() {
     <div className="admin-module admin-settings admin-animate-fade-in">
       {/* Global confirmation toast for settings changes */}
       {settingsToast && (
-        <div className={`admin-toast ${settingsToastExiting ? 'admin-toast--exiting' : ''}`} role="status" aria-live="polite">
+        <div className={`admin-toast ${settingsToastIsError ? 'admin-toast--error' : 'admin-toast--success'} ${settingsToastExiting ? 'admin-toast--exiting' : ''}`} role="status" aria-live="polite">
           <div className="admin-toast__content">
-            <CheckCircle2 size={20} />
-            {settingsToast}
+            {settingsToastIsError ? <XCircle size={20} /> : <CheckCircle2 size={20} />}
+            <span>{settingsToast}</span>
           </div>
         </div>
       )}
@@ -269,6 +385,22 @@ export function OwnerSettings() {
               <p className="admin-settings-card-desc">Update your display name and email. This is used across the owner dashboard and in system emails.</p>
               <div className="admin-settings-form">
                 <div className="admin-settings-profile-row">
+                  <div className="admin-settings-profile-upload">
+                    <label className="admin-field-label">Profile Picture</label>
+                    <div className="admin-profile-upload admin-profile-upload--circle">
+                      <input type="file" accept="image/*" onChange={handleProfileImageChange} disabled={profileSaving || profileUploading} className="admin-profile-upload-input" id="owner-settings-profile-pic" />
+                      <label htmlFor="owner-settings-profile-pic" className="admin-profile-upload-label admin-profile-upload-label--circle">
+                        {profileUploading ? (
+                          <Loader2 size={28} className="admin-btn-loading-spinner" />
+                        ) : profileImageUrl ? (
+                          <img src={profileImageUrl} alt="Profile" className="admin-profile-upload-preview admin-profile-upload-preview--circle" />
+                        ) : (
+                          <ImagePlus size={28} />
+                        )}
+                      </label>
+                    </div>
+                    <span className="admin-settings-profile-hint">Choose image</span>
+                  </div>
                   <div className="admin-settings-profile-fields">
                     <div className="admin-settings-row">
                       <div className="admin-settings-field">
@@ -297,8 +429,9 @@ export function OwnerSettings() {
                       <label className="admin-field-label">Username</label>
                       <div className="admin-input-with-icon">
                         <AtSign size={16} className="admin-input-icon-left" />
-                        <input type="text" value={profile.username} onChange={(e) => setProfile((p) => ({ ...p, username: e.target.value }))} placeholder="Username" disabled={profileSaving} />
+                        <input type="text" value={profile.username} onChange={(e) => setProfile((p) => ({ ...p, username: e.target.value }))} placeholder="Enter username" disabled={profileSaving} />
                       </div>
+                      <p className="admin-field-hint">Changes require Super Admin approval.</p>
                     </div>
                   </div>
                 </div>

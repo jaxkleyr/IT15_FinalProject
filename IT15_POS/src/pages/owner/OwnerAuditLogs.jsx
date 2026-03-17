@@ -151,7 +151,7 @@ export function OwnerAuditLogs() {
           </div>
           <div className="admin-table-wrap">
             <table className="admin-table">
-              <thead><tr><th>Action</th><th>User</th><th>Category</th><th>Timestamp</th><th>Actions</th></tr></thead>
+              <thead><tr><th>Action</th><th>User</th><th>Category</th><th>Timestamp</th><th>Action</th></tr></thead>
               <tbody>
                 {loading ? (
                   <tr><td colSpan={5} style={{ textAlign: 'center', padding: '40px 0', color: 'rgba(255,255,255,0.5)' }}>Loading...</td></tr>

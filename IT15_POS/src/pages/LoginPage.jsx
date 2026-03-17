@@ -7,7 +7,7 @@
 
 // ── React + router primitives ──
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 
 // ── Domain services: auth, validation, logging, theming ──
 import { authService } from '../services/authService'
@@ -28,6 +28,18 @@ const ADMIN_DASHBOARD_PATH = '/admin/dashboard'
  */
 export function LoginPage() {
   const navigate = useNavigate()
+  const location = useLocation()
+
+  // Show registration success message when redirected from register page
+  useEffect(() => {
+    const state = location.state
+    if (state?.registrationSuccess && state?.message) {
+      setMessage(state.message)
+      setMessageKind('success')
+      // Clear state so the message does not reappear on refresh
+      navigate(location.pathname, { replace: true, state: {} })
+    }
+  }, [location.state, location.pathname, navigate])
 
   // Check if the user previously opted into "Remember Me"
   const savedRemember = localStorage.getItem('it15pos_remember_me') === 'true'
@@ -143,6 +155,11 @@ export function LoginPage() {
       const msg = err instanceof Error ? err.message : 'Login failed.'
       setMessage(msg)
       setMessageKind('danger')
+      setPassword('')
+      setEmail('')
+      setEmailTouched(false)
+      setPasswordTouched(false)
+      setIsSubmitting(false)
       activityLogger.logAuth('LOGIN_FAILED', `Failed login attempt for ${validationService.sanitizeText(email)}`)
     } finally {
       if (isMountedRef.current) setIsSubmitting(false)
@@ -171,7 +188,7 @@ export function LoginPage() {
       // Persist "remember me" and email for the demo Google account
       try {
         const user = authService.getUser()
-        const emailForRemember = user?.email || 'cashier@posera.com'
+        const emailForRemember = user?.email || 'superadmin@posera.com'
         localStorage.setItem('it15pos_remember_me', 'true')
         localStorage.setItem('it15pos_remembered_email', emailForRemember)
         themeService.setUser(emailForRemember)
@@ -198,6 +215,11 @@ export function LoginPage() {
       const msg = err instanceof Error ? err.message : 'Google login failed.'
       setMessage(msg)
       setMessageKind('danger')
+      setPassword('')
+      setEmail('')
+      setEmailTouched(false)
+      setPasswordTouched(false)
+      setIsSubmitting(false)
     } finally {
       if (isMountedRef.current) setIsSubmitting(false)
     }

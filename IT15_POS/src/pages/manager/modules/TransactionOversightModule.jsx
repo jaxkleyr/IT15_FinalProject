@@ -3,7 +3,7 @@
    Manager can view all store transactions (actual data) with filtering.
    ====================================================================== */
 
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useCallback } from 'react'
 import { FileSearch, X, Loader2 } from 'lucide-react'
 import { ManagerBadge, TableToolbar, useTableToolbar } from './_shared'
 import { Card, SectionHeader } from '../../admin/AdminComponents'
@@ -11,8 +11,7 @@ import { exportTableToPdf } from '../../../utils/exportPdf'
 import { managerApi } from '../../../services/managerApi'
 import { useManagerToast } from '../../../contexts/ManagerToastContext'
 import '../../admin/admin-ui.css'
-
-const todayStr = () => new Date().toISOString().slice(0, 10)
+import { usePagination, PaginationBar } from '../../admin/Pagination'
 
 export function TransactionOversightModule() {
   const { showError } = useManagerToast()
@@ -21,16 +20,23 @@ export function TransactionOversightModule() {
   const tb = useTableToolbar(['All', 'Completed', 'Refunded', 'Voided'])
   const [viewTx, setViewTx] = useState(null)
 
-  useEffect(() => {
+  const fetchTransactions = useCallback(() => {
     setLoading(true)
-    managerApi.getTransactionsReport()
+    managerApi.getTransactionsReport(tb.appliedFrom || null, tb.appliedTo || null)
       .then((list) => setTransactions(Array.isArray(list) ? list : []))
       .catch((err) => {
         showError(err && err.message ? err.message : 'Failed to load transactions.')
         setTransactions([])
       })
       .finally(() => setLoading(false))
-  }, [showError])
+  }, [showError, tb.appliedFrom, tb.appliedTo])
+
+  useEffect(() => { fetchTransactions() }, [fetchTransactions])
+
+  useEffect(() => {
+    const t = setInterval(fetchTransactions, 30000)
+    return () => clearInterval(t)
+  }, [fetchTransactions])
 
   const filtered = transactions.filter(tx => {
     if (tb.searchTerm && !(
@@ -42,12 +48,12 @@ export function TransactionOversightModule() {
     if (tx.sale_date && !tb.inRange(tx.sale_date)) return false
     return true
   })
+  const pg = usePagination(filtered.length)
 
-  const todayTx = transactions.filter(t => (t.sale_date || '').slice(0, 10) === todayStr())
-  const todayRevenue = todayTx.filter(t => t.status === 'Completed').reduce((s, t) => s + (t.total_amount || 0), 0)
-  const refundsVoids = transactions.filter(t => t.status === 'Refunded' || t.status === 'Voided').length
   const completed = transactions.filter(t => t.status === 'Completed')
-  const avgTx = completed.length > 0 ? completed.reduce((s, t) => s + (t.total_amount || 0), 0) / completed.length : 0
+  const totalRevenue = completed.reduce((s, t) => s + (t.total_amount || 0), 0)
+  const refundsVoids = transactions.filter(t => t.status === 'Refunded' || t.status === 'Voided').length
+  const avgTx = completed.length > 0 ? totalRevenue / completed.length : 0
 
   return (
     <div className="admin-module admin-animate-fade-in">
@@ -56,15 +62,15 @@ export function TransactionOversightModule() {
       <div className="admin-stats-grid" style={{ marginBottom: 24 }}>
         <Card className="admin-stat-card" hover>
           <div className="admin-stat-card-row admin-stat-card-row--top">
-            <p className="admin-stat-label">Today's Transactions</p>
+            <p className="admin-stat-label">Total Transactions</p>
           </div>
-          <h3 className="admin-stat-value">{loading ? '—' : todayTx.length}</h3>
+          <h3 className="admin-stat-value">{loading ? '—' : transactions.length}</h3>
         </Card>
         <Card className="admin-stat-card" hover>
           <div className="admin-stat-card-row admin-stat-card-row--top">
-            <p className="admin-stat-label">Today's Revenue</p>
+            <p className="admin-stat-label">Total Revenue</p>
           </div>
-          <h3 className="admin-stat-value">₱{loading ? '—' : todayRevenue.toLocaleString(undefined, { minimumFractionDigits: 2 })}</h3>
+          <h3 className="admin-stat-value">₱{loading ? '—' : totalRevenue.toLocaleString(undefined, { minimumFractionDigits: 2 })}</h3>
         </Card>
         <Card className="admin-stat-card" hover>
           <div className="admin-stat-card-row admin-stat-card-row--top">
@@ -109,7 +115,7 @@ export function TransactionOversightModule() {
                 <th>Payment</th>
                 <th>Status</th>
                 <th style={{ textAlign: 'right' }}>Total</th>
-                <th>Actions</th>
+                <th>Action</th>
               </tr>
             </thead>
             <tbody>
@@ -117,7 +123,7 @@ export function TransactionOversightModule() {
                 <tr><td colSpan={8} className="admin-table-cell" style={{ textAlign: 'center', padding: 32 }}><Loader2 size={24} className="admin-spin" /> Loading...</td></tr>
               ) : filtered.length === 0 ? (
                 <tr><td colSpan={8} className="admin-table-empty">No transactions found.</td></tr>
-              ) : filtered.map(tx => (
+              ) : pg.slice(filtered).map(tx => (
                 <tr key={tx.sale_id}>
                   <td className="admin-table-cell" style={{ fontFamily: 'monospace', fontWeight: 600 }}>#{tx.sale_id}</td>
                   <td className="admin-table-cell">{tx.sale_date ? `${new Date(tx.sale_date).toLocaleDateString()} ${new Date(tx.sale_date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : '—'}</td>
@@ -132,6 +138,7 @@ export function TransactionOversightModule() {
             </tbody>
           </table>
         </div>
+        <PaginationBar page={pg.page} totalPages={pg.totalPages} setPage={pg.setPage} onPrev={pg.goPrev} onNext={pg.goNext} />
       </Card>
 
       {viewTx && (

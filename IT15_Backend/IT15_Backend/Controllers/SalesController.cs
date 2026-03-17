@@ -1,10 +1,12 @@
 using IT15_Backend.Data;
 using IT15_Backend.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace IT15_Backend.Controllers;
 
+[Authorize]
 [ApiController]
 [Route("api/sales")]
 public class SalesController : ControllerBase
@@ -81,6 +83,11 @@ public class SalesController : ControllerBase
 
         foreach (var item in request.Items)
         {
+            if (item.Quantity <= 0)
+                return BadRequest(new { message = $"Quantity must be greater than zero for product {item.ProductId}." });
+            if (item.Price < 0)
+                return BadRequest(new { message = $"Price cannot be negative for product {item.ProductId}." });
+
             var product = await _db.Products
                 .FirstOrDefaultAsync(p => p.ProductId == item.ProductId && p.CompanyId == cid, cancellationToken)
                 .ConfigureAwait(false);

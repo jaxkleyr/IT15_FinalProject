@@ -1,6 +1,6 @@
 {
   "Version": 1,
-  "Hash": "R+jgm46NXzgOZOUfAvrqBq3TE7QbVHpUU+WN1IQL7hM=",
+  "Hash": "izL8aXH9hUmhf1dp6jSCsUaLN5OOK1c1qwsc2L+TTcs=",
   "Source": "IT15_Backend",
   "BasePath": "_content/IT15_Backend",
   "Mode": "Default",
@@ -17,12 +17,12 @@
   ],
   "Assets": [
     {
-      "Identity": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\wwwroot\\assets\\apiConfig-BAEp1LZ2.js",
+      "Identity": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\wwwroot\\assets\\apiConfig-B89j9cJ8.js",
       "SourceId": "IT15_Backend",
       "SourceType": "Discovered",
       "ContentRoot": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\wwwroot\\",
       "BasePath": "_content/IT15_Backend",
-      "RelativePath": "assets/apiConfig-BAEp1LZ2.js",
+      "RelativePath": "assets/apiConfig-B89j9cJ8.js",
       "AssetKind": "All",
       "AssetMode": "All",
       "AssetRole": "Primary",
@@ -33,15 +33,15 @@
       "AssetTraitValue": "",
       "CopyToOutputDirectory": "Never",
       "CopyToPublishDirectory": "PreserveNewest",
-      "OriginalItemSpec": "wwwroot\\assets\\apiConfig-BAEp1LZ2.js"
+      "OriginalItemSpec": "wwwroot\\assets\\apiConfig-B89j9cJ8.js"
     },
     {
-      "Identity": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\wwwroot\\assets\\html2canvas-B-3rIsOv.js",
+      "Identity": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\wwwroot\\assets\\html2canvas-BHr-rpDm.js",
       "SourceId": "IT15_Backend",
       "SourceType": "Discovered",
       "ContentRoot": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\wwwroot\\",
       "BasePath": "_content/IT15_Backend",
-      "RelativePath": "assets/html2canvas-B-3rIsOv.js",
+      "RelativePath": "assets/html2canvas-BHr-rpDm.js",
       "AssetKind": "All",
       "AssetMode": "All",
       "AssetRole": "Primary",
@@ -52,15 +52,15 @@
       "AssetTraitValue": "",
       "CopyToOutputDirectory": "Never",
       "CopyToPublishDirectory": "PreserveNewest",
-      "OriginalItemSpec": "wwwroot\\assets\\html2canvas-B-3rIsOv.js"
+      "OriginalItemSpec": "wwwroot\\assets\\html2canvas-BHr-rpDm.js"
     },
     {
-      "Identity": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\wwwroot\\assets\\index.es-G-E_GhV1.js",
+      "Identity": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\wwwroot\\assets\\index.es-KvJrTfR6.js",
       "SourceId": "IT15_Backend",
       "SourceType": "Discovered",
       "ContentRoot": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\wwwroot\\",
       "BasePath": "_content/IT15_Backend",
-      "RelativePath": "assets/index.es-G-E_GhV1.js",
+      "RelativePath": "assets/index.es-KvJrTfR6.js",
       "AssetKind": "All",
       "AssetMode": "All",
       "AssetRole": "Primary",
@@ -71,15 +71,15 @@
       "AssetTraitValue": "",
       "CopyToOutputDirectory": "Never",
       "CopyToPublishDirectory": "PreserveNewest",
-      "OriginalItemSpec": "wwwroot\\assets\\index.es-G-E_GhV1.js"
+      "OriginalItemSpec": "wwwroot\\assets\\index.es-KvJrTfR6.js"
     },
     {
-      "Identity": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\wwwroot\\assets\\index-BaIRhwwe.css",
+      "Identity": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\wwwroot\\assets\\index-Bv6Ow7Lj.js",
       "SourceId": "IT15_Backend",
       "SourceType": "Discovered",
       "ContentRoot": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\wwwroot\\",
       "BasePath": "_content/IT15_Backend",
-      "RelativePath": "assets/index-BaIRhwwe.css",
+      "RelativePath": "assets/index-Bv6Ow7Lj.js",
       "AssetKind": "All",
       "AssetMode": "All",
       "AssetRole": "Primary",
@@ -90,15 +90,15 @@
       "AssetTraitValue": "",
       "CopyToOutputDirectory": "Never",
       "CopyToPublishDirectory": "PreserveNewest",
-      "OriginalItemSpec": "wwwroot\\assets\\index-BaIRhwwe.css"
+      "OriginalItemSpec": "wwwroot\\assets\\index-Bv6Ow7Lj.js"
     },
     {
-      "Identity": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\wwwroot\\assets\\index-D0SlqTfg.js",
+      "Identity": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\wwwroot\\assets\\index-L44z868w.css",
       "SourceId": "IT15_Backend",
       "SourceType": "Discovered",
       "ContentRoot": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\wwwroot\\",
       "BasePath": "_content/IT15_Backend",
-      "RelativePath": "assets/index-D0SlqTfg.js",
+      "RelativePath": "assets/index-L44z868w.css",
       "AssetKind": "All",
       "AssetMode": "All",
       "AssetRole": "Primary",
@@ -109,7 +109,45 @@
       "AssetTraitValue": "",
       "CopyToOutputDirectory": "Never",
       "CopyToPublishDirectory": "PreserveNewest",
-      "OriginalItemSpec": "wwwroot\\assets\\index-D0SlqTfg.js"
+      "OriginalItemSpec": "wwwroot\\assets\\index-L44z868w.css"
+    },
+    {
+      "Identity": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\wwwroot\\assets\\posera-dark-BJ1bKjJ6.png",
+      "SourceId": "IT15_Backend",
+      "SourceType": "Discovered",
+      "ContentRoot": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\wwwroot\\",
+      "BasePath": "_content/IT15_Backend",
+      "RelativePath": "assets/posera-dark-BJ1bKjJ6.png",
+      "AssetKind": "All",
+      "AssetMode": "All",
+      "AssetRole": "Primary",
+      "AssetMergeBehavior": "PreferTarget",
+      "AssetMergeSource": "",
+      "RelatedAsset": "",
+      "AssetTraitName": "",
+      "AssetTraitValue": "",
+      "CopyToOutputDirectory": "Never",
+      "CopyToPublishDirectory": "PreserveNewest",
+      "OriginalItemSpec": "wwwroot\\assets\\posera-dark-BJ1bKjJ6.png"
+    },
+    {
+      "Identity": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\wwwroot\\assets\\posera-logo-dcOvSH5B.png",
+      "SourceId": "IT15_Backend",
+      "SourceType": "Discovered",
+      "ContentRoot": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\wwwroot\\",
+      "BasePath": "_content/IT15_Backend",
+      "RelativePath": "assets/posera-logo-dcOvSH5B.png",
+      "AssetKind": "All",
+      "AssetMode": "All",
+      "AssetRole": "Primary",
+      "AssetMergeBehavior": "PreferTarget",
+      "AssetMergeSource": "",
+      "RelatedAsset": "",
+      "AssetTraitName": "",
+      "AssetTraitValue": "",
+      "CopyToOutputDirectory": "Never",
+      "CopyToPublishDirectory": "PreserveNewest",
+      "OriginalItemSpec": "wwwroot\\assets\\posera-logo-dcOvSH5B.png"
     },
     {
       "Identity": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\wwwroot\\assets\\purify.es-CqBSYjI4.js",

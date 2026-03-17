@@ -6,7 +6,7 @@
 
 import React, { useMemo, forwardRef } from 'react'
 import ReactECharts from 'echarts-for-react'
-import { getChartTheme } from './chartTheme'
+import { getChartTheme, useResolvedTheme } from './chartTheme'
 
 /**
  * @param {{ name: string, value: number }[]} data - Pie segments
@@ -16,7 +16,8 @@ import { getChartTheme } from './chartTheme'
  * @param {React.Ref} ref - Optional ref for getEchartsInstance().getDataURL() (PDF export)
  */
 export const EChartsPie = forwardRef(function EChartsPie({ data = [], height = 260, theme = null, donut = true }, ref) {
-  const th = useMemo(() => getChartTheme(theme), [theme])
+  const resolvedTheme = useResolvedTheme()
+  const th = useMemo(() => getChartTheme(theme || resolvedTheme), [theme, resolvedTheme])
 
   const option = useMemo(() => ({
     animation: true,

@@ -46,10 +46,13 @@ function mapPermissionFromApi(p) {
     user: p.userName,
     userName: p.userName,
     userEmail: p.userEmail,
+    userRole: p.userRole ?? '',
     status: (p.status || 'pending').charAt(0).toUpperCase() + (p.status || '').slice(1).toLowerCase(),
     date: formatCreatedAt(p.createdAt),
     created: formatCreatedAt(p.createdAt),
     notes: p.notes,
+    currentData: p.currentData ?? null,
+    requestedData: p.requestedData ?? null,
   }
 }
 
@@ -70,6 +73,8 @@ export function UserManagement() {
   const [permissionsList, setPermissionsList] = useState([])
   const [permissionsLoading, setPermissionsLoading] = useState(false)
   const [permissionsError, setPermissionsError] = useState('')
+  const [permissionActionMessage, setPermissionActionMessage] = useState('')
+  const [permissionActionMessageIsError, setPermissionActionMessageIsError] = useState(false)
 
   const pathname = (location.pathname || '').replace(/\/$/, '')
   const isAdmins = pathname === '/admin/users/admins' || pathname === '/admin/users'
@@ -104,7 +109,7 @@ export function UserManagement() {
   const fetchPermissions = useCallback(async () => {
     setPermissionsLoading(true)
     setPermissionsError('')
-    const res = await poseraApiService.get('/api/permissionrequests')
+    const res = await poseraApiService.get('/api/permissionrequests?requestorRole=owner')
     setPermissionsLoading(false)
     if (res.ok && Array.isArray(res.data)) {
       setPermissionsList(res.data.map(mapPermissionFromApi))
@@ -215,17 +220,39 @@ export function UserManagement() {
         loading={permissionsLoading}
         error={permissionsError}
         onRetry={fetchPermissions}
+        permissionActionMessage={permissionActionMessage}
+        permissionActionMessageIsError={permissionActionMessageIsError}
         onApprovePermission={async (item) => {
           setPermissionsError('')
+          setPermissionActionMessage('')
           const res = await poseraApiService.patch(`/api/permissionrequests/${item.requestId}/status`, { status: 'approved' })
-          if (!res.ok) { setPermissionsError(res.message || 'Failed to approve.'); return }
+          if (!res.ok) {
+            setPermissionsError(res.message || 'Failed to approve.')
+            setPermissionActionMessage(res.message || 'Failed to approve.')
+            setPermissionActionMessageIsError(true)
+            setTimeout(() => setPermissionActionMessage(''), 4000)
+            return
+          }
           await fetchPermissions()
+          setPermissionActionMessage('Request approved.')
+          setPermissionActionMessageIsError(false)
+          setTimeout(() => setPermissionActionMessage(''), 4000)
         }}
         onRejectPermission={async (item) => {
           setPermissionsError('')
+          setPermissionActionMessage('')
           const res = await poseraApiService.patch(`/api/permissionrequests/${item.requestId}/status`, { status: 'rejected' })
-          if (!res.ok) { setPermissionsError(res.message || 'Failed to reject.'); return }
+          if (!res.ok) {
+            setPermissionsError(res.message || 'Failed to reject.')
+            setPermissionActionMessage(res.message || 'Failed to reject.')
+            setPermissionActionMessageIsError(true)
+            setTimeout(() => setPermissionActionMessage(''), 4000)
+            return
+          }
           await fetchPermissions()
+          setPermissionActionMessage('Request rejected.')
+          setPermissionActionMessageIsError(false)
+          setTimeout(() => setPermissionActionMessage(''), 4000)
         }}
       />
     )

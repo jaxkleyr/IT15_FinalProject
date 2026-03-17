@@ -8,6 +8,7 @@
 // ── React runtime + routing shell ──
 import { useEffect } from 'react'
 import { AppRouter } from './routes/AppRouter'
+import ErrorBoundary from './components/ErrorBoundary'
 
 // ── Client-side services used at app bootstrap ──
 import { themeService } from './services/themeService'
@@ -43,7 +44,11 @@ function App() {
     }
   }, [])
 
-  return <AppRouter />
+  return (
+    <ErrorBoundary>
+      <AppRouter />
+    </ErrorBoundary>
+  )
 }
 
 export default App

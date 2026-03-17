@@ -31,6 +31,8 @@
   align-items: center;
   gap: 20px;
   padding: 16px 24px;
+  min-height: 76px;
+  box-sizing: border-box;
   background: #1A1E2F;
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
   flex-shrink: 0;        /* Prevent navbar from shrinking */
@@ -226,18 +228,34 @@
 }
 
 .admin-sidebar-brand {
-  height: 80px; 
+  height: 77px;
+  min-height: 78px;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding: 0 24px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  align-items: center;
+  padding: 10px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
   transition: padding 0.3s ease;
   flex-shrink: 0; /* Header stays fixed size */
+  box-sizing: border-box;
 }
 .admin-sidebar.collapsed .admin-sidebar-brand {
   padding: 0;
   align-items: center;
+}
+
+.admin-sidebar-logo-image {
+  width: 100%;
+  max-width: 220px;
+  max-height: 64px;
+  height: auto;
+  object-fit: contain;
+  display: block;
+  flex-shrink: 0;
+}
+.admin-sidebar.collapsed .admin-sidebar-logo-image {
+  display: none;
 }
 
 .admin-sidebar-logo {
@@ -267,9 +285,11 @@
   color: rgba(255, 255, 255, 0.5);
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  margin-top: 2px;
+  margin-top: 0;
   display: block;
   transition: opacity 0.2s;
+  line-height: 1.2;
+  flex-shrink: 0;
 }
 .admin-sidebar.collapsed .admin-sidebar-role {
   display: none;
@@ -285,6 +305,52 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+/* Hide scrollbar but keep scrolling */
+.admin-sidebar-nav {
+  -ms-overflow-style: none; /* IE/Edge Legacy */
+  scrollbar-width: none; /* Firefox */
+}
+.admin-sidebar-nav::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
+/* --- Sidebar Role Badge --- */
+.sidebar-role-badge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px 14px;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+.sidebar-role-dot {
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(139, 92, 246, 0.85);
+  box-shadow: 0 0 6px rgba(139, 92, 246, 0.55);
+}
+.sidebar-role-label {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.32);
+  white-space: nowrap;
+  overflow: hidden;
+  transition: opacity 0.2s ease;
+}
+.admin-sidebar.collapsed .sidebar-role-label {
+  opacity: 0;
+  pointer-events: none;
+}
+.admin-sidebar.collapsed .sidebar-role-badge {
+  justify-content: center;
+  padding: 10px 0 14px;
 }
 
 /* Isolate sidebar from root font-size changes (user preferences) */
@@ -330,11 +396,11 @@
 }
 
 .admin-sidebar-nav::-webkit-scrollbar {
-  width: 4px;
+  width: 0;
 }
 .admin-sidebar-nav::-webkit-scrollbar-thumb {
-  background: rgba(255,255,255,0.1);
-  border-radius: 4px;
+  background: transparent;
+  border-radius: 0;
 }
 
 .admin-nav-link {
@@ -623,6 +689,16 @@
   background: #1A1E2F;
 }
 
+/* Hide scrollbar but keep scrolling */
+.admin-main {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.admin-main::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
 /* Logout confirmation overlay */
 .admin-logout-confirm-overlay {
   position: fixed;
@@ -735,6 +811,16 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+/* Hide scrollbar but keep scrolling */
+.admin-notifications-list {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.admin-notifications-list::-webkit-scrollbar {
+  width: 0;
+  height: 0;
 }
 
 .admin-notifications-empty {
@@ -940,7 +1026,9 @@
   .admin-sidebar:not(.collapsed) .link-text { display: inline; }
   .admin-sidebar:not(.collapsed) .admin-nav-chevron { display: block; }
   .admin-sidebar:not(.collapsed) .admin-sidebar-role { display: block; }
-  .admin-sidebar:not(.collapsed) .admin-sidebar-brand { padding: 0 24px; align-items: flex-start; }
+  .admin-sidebar:not(.collapsed) .sidebar-role-label { opacity: 1; }
+  .admin-sidebar.collapsed .sidebar-role-label { opacity: 0; }
+  .admin-sidebar:not(.collapsed) .admin-sidebar-brand { padding: 0 16px; align-items: center; }
   .admin-sidebar:not(.collapsed) .admin-nav-link { justify-content: flex-start; padding: 10px 14px; gap: 12px; }
   .admin-sidebar:not(.collapsed) .admin-nav-group-title { justify-content: flex-start; padding: 10px 14px; }
   .admin-sidebar:not(.collapsed) .admin-nav-group-children { display: flex; }

@@ -14,6 +14,7 @@ import { exportTableToPdf } from '../../../utils/exportPdf'
 import { managerApi } from '../../../services/managerApi'
 import { useManagerToast } from '../../../contexts/ManagerToastContext'
 import '../../admin/admin-ui.css'
+import { usePagination, PaginationBar } from '../../admin/Pagination'
 
 export function StockOverviewModule() {
   const navigate = useNavigate()
@@ -66,6 +67,7 @@ export function StockOverviewModule() {
       return true
     })
     .sort((a, b) => (statusOrder[a.status] ?? 3) - (statusOrder[b.status] ?? 3))
+  const pg = usePagination(filtered.length)
 
   const criticalCount = inventoryData.filter(i => i.status === 'Critical').length
   const lowCount = inventoryData.filter(i => i.status === 'Low').length
@@ -202,7 +204,7 @@ export function StockOverviewModule() {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((item) => (
+              {pg.slice(filtered).map((item) => (
                 <tr key={item.product_id}>
                   <td className="admin-table-name">{item.product_name}</td>
                   <td className="admin-table-cell" style={{ fontWeight: 600, color: item.status === 'Critical' ? 'rgba(239,68,68,0.95)' : item.status === 'Low' ? 'rgba(251,191,36,0.95)' : 'rgba(255,255,255,0.85)' }}>{item.current_stock}</td>
@@ -261,6 +263,7 @@ export function StockOverviewModule() {
             </tbody>
           </table>
         </div>
+        <PaginationBar page={pg.page} totalPages={pg.totalPages} setPage={pg.setPage} onPrev={pg.goPrev} onNext={pg.goNext} />
       </Card>
       {viewItem && (
         <div className="admin-modal-backdrop" onClick={() => setViewItem(null)}>

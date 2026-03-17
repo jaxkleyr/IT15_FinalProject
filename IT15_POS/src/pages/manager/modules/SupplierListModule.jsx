@@ -13,6 +13,12 @@ import { exportTableToPdf } from '../../../utils/exportPdf'
 import { managerApi } from '../../../services/managerApi'
 import { useManagerToast } from '../../../contexts/ManagerToastContext'
 import '../../admin/admin-ui.css'
+import { usePagination, PaginationBar } from '../../admin/Pagination'
+
+function supplierAvatarColor(name) {
+  const colors = ['#7c3aed', '#4f46e5', '#0284c7', '#0891b2', '#059669', '#ca8a04', '#dc2626', '#be185d']
+  return colors[(name || 'A').toUpperCase().charCodeAt(0) % colors.length]
+}
 
 export function SupplierListModule() {
   const { showError, showSuccess } = useManagerToast()
@@ -20,7 +26,8 @@ export function SupplierListModule() {
   const [requests, setRequests] = useState([])
   const [viewSupplier, setViewSupplier] = useState(null)
   const [requestModal, setRequestModal] = useState(false)
-  const [requestForm, setRequestForm] = useState({ supplier_name: '', contact_info: '', contact_number: '', address: '', reason: '' })
+  const [requestForm, setRequestForm] = useState({ supplier_name: '', contact_person: '', email: '', contact_number: '', status: 'Active', address: '', reason: '' })
+  const [viewRequest, setViewRequest] = useState(null)
   const tb = useTableToolbar(['All', 'Active', 'Inactive'])
   const tbReq = useTableToolbar(['All', 'Pending', 'Approved', 'Rejected'])
 
@@ -49,12 +56,14 @@ export function SupplierListModule() {
     if (r.submitted_at && !tbReq.inRange(r.submitted_at)) return false
     return true
   })
+  const pgFiltered = usePagination(filtered.length)
+  const pgRequests = usePagination(filteredRequests.length)
 
   /* Submit new supplier request for owner approval */
   const handleSubmitRequest = () => {
     managerApi.createSupplierRequest(requestForm).then(() => {
       setRequestModal(false)
-      setRequestForm({ supplier_name: '', contact_info: '', contact_number: '', address: '', reason: '' })
+      setRequestForm({ supplier_name: '', contact_person: '', email: '', contact_number: '', status: 'Active', address: '', reason: '' })
       showSuccess('Supplier request submitted.')
       managerApi.getSupplierRequests().then(setRequests).catch(() => {})
     }).catch((err) => {
@@ -94,10 +103,12 @@ export function SupplierListModule() {
           {...tb.toolbarProps}
           searchPlaceholder="Search suppliers..."
           onExportPdf={async () => {
-            const columns = ['Supplier Name', 'Contact Info', 'Address', 'Status', 'Total POs']
+            const columns = ['Supplier Name', 'Contact Person', 'Email', 'Contact Number', 'Address', 'Status', 'Total POs']
             const rows = filtered.map((s) => [
               String(s.supplier_name ?? '').slice(0, 40),
-              String(s.contact_info ?? '—').slice(0, 40),
+              String(s.contact_person ?? '—').slice(0, 30),
+              String(s.email ?? '—').slice(0, 30),
+              String(s.contact_number ?? '—').slice(0, 20),
               String(s.address ?? '—').slice(0, 50),
               s.status ? 'Active' : 'Inactive',
               String(s.total_orders ?? '0'),
@@ -109,22 +120,36 @@ export function SupplierListModule() {
           <table className="admin-table admin-table--striped">
             <thead>
               <tr>
-                <th>Supplier Name</th>
-                <th>Contact Info</th>
+                <th>Supplier</th>
                 <th>Address</th>
+                <th>Contact Person</th>
+                <th>Email</th>
+                <th>Contact Number</th>
                 <th>Status</th>
                 <th>Total POs</th>
-                <th>Actions</th>
+                <th>Action</th>
               </tr>
             </thead>
             <tbody>
               {filtered.length === 0 ? (
-                <tr><td colSpan={6} style={{ textAlign: 'center', padding: 32, color: 'rgba(255,255,255,0.4)' }}>No suppliers found.</td></tr>
-              ) : filtered.map((s) => (
+                <tr><td colSpan={8} style={{ textAlign: 'center', padding: 32, color: 'rgba(255,255,255,0.4)' }}>No suppliers found.</td></tr>
+              ) : pgFiltered.slice(filtered).map((s) => (
                 <tr key={s.supplier_id}>
-                  <td className="admin-table-name">{s.supplier_name}</td>
-                  <td className="admin-table-cell">{s.contact_info}</td>
+                  <td>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <div style={{ width: 36, height: 36, borderRadius: 8, background: supplierAvatarColor(s.supplier_name), display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontWeight: 700, fontSize: '1rem', flexShrink: 0 }}>
+                        {(s.supplier_name || '?')[0].toUpperCase()}
+                      </div>
+                      <div>
+                        <div className="admin-table-name" style={{ marginBottom: 1 }}>{s.supplier_name}</div>
+                        <div style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.35)' }}>{s.supplier_id}</div>
+                      </div>
+                    </div>
+                  </td>
                   <td className="admin-table-cell" style={{ fontSize: '0.82rem', color: 'rgba(255,255,255,0.6)' }}>{s.address || '—'}</td>
+                  <td className="admin-table-cell">{s.contact_person || '—'}</td>
+                  <td className="admin-table-cell" style={{ fontSize: '0.82rem' }}>{s.email || '—'}</td>
+                  <td className="admin-table-cell">{s.contact_number || '—'}</td>
                   <td><ManagerBadge status={s.status ? 'Active' : 'Inactive'} /></td>
                   <td className="admin-table-cell" style={{ fontWeight: 600 }}>{s.total_orders}</td>
                   <td>
@@ -137,6 +162,7 @@ export function SupplierListModule() {
             </tbody>
           </table>
         </div>
+        <PaginationBar page={pgFiltered.page} totalPages={pgFiltered.totalPages} setPage={pgFiltered.setPage} onPrev={pgFiltered.goPrev} onNext={pgFiltered.goNext} />
       </Card>
 
       {/* My Supplier Requests — matches reference: title, subtitle, toolbar (search, date range, reset, filter, Export to PDF), striped table */}
@@ -152,14 +178,11 @@ export function SupplierListModule() {
           {...tbReq.toolbarProps}
           searchPlaceholder="Search requests..."
           onExportPdf={async () => {
-            const columns = ['Request ID', 'Supplier Name', 'Contact Info', 'Address', 'Reason', 'Status', 'Submitted']
+            const columns = ['Supplier Name', 'Status', 'Submitted By', 'Date Submitted']
             const rows = filteredRequests.map((r) => [
-              String(r.request_id ?? ''),
               String(r.supplier_name ?? '').slice(0, 40),
-              String(r.contact_info ?? '—').slice(0, 30),
-              String(r.address ?? '—').slice(0, 40),
-              String(r.reason ?? '—').slice(0, 40),
               String(r.status ?? ''),
+              String(r.submitted_by ?? '—'),
               r.submitted_at ? new Date(r.submitted_at).toLocaleDateString() : '—',
             ])
             await exportTableToPdf({ title: 'My Supplier Requests', subtitle: `Exported ${new Date().toLocaleString()} • ${rows.length} request(s)`, columns, rows, filename: 'manager-supplier-requests.pdf' })
@@ -169,32 +192,33 @@ export function SupplierListModule() {
           <table className="admin-table admin-table--striped">
             <thead>
               <tr>
-                <th>Request ID</th>
                 <th>Supplier Name</th>
-                <th>Contact Info</th>
-                <th>Address</th>
-                <th>Reason</th>
                 <th>Status</th>
-                <th>Submitted</th>
+                <th>Submitted By</th>
+                <th>Date Submitted</th>
+                <th>Action</th>
               </tr>
             </thead>
             <tbody>
               {filteredRequests.length === 0 ? (
-                <tr><td colSpan={7} style={{ textAlign: 'center', padding: 32, color: 'rgba(255,255,255,0.4)' }}>No supplier requests found.</td></tr>
-              ) : filteredRequests.map((r) => (
+                <tr><td colSpan={5} style={{ textAlign: 'center', padding: 32, color: 'rgba(255,255,255,0.4)' }}>No supplier requests found.</td></tr>
+              ) : pgRequests.slice(filteredRequests).map((r) => (
                 <tr key={r.request_id}>
-                  <td className="admin-table-cell" style={{ fontFamily: 'monospace' }}>{r.request_id}</td>
                   <td className="admin-table-name">{r.supplier_name || '—'}</td>
-                  <td className="admin-table-cell">{r.contact_info || '—'}</td>
-                  <td className="admin-table-cell" style={{ fontSize: '0.82rem', color: 'rgba(255,255,255,0.6)', maxWidth: 180 }}>{r.address || '—'}</td>
-                  <td className="admin-table-cell" style={{ fontSize: '0.82rem', color: 'rgba(255,255,255,0.6)', maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.reason || '—'}</td>
                   <td><ManagerBadge status={r.status} /></td>
+                  <td className="admin-table-cell">{r.submitted_by || '—'}</td>
                   <td className="admin-table-cell">{r.submitted_at ? new Date(r.submitted_at).toLocaleDateString() : '—'}</td>
+                  <td>
+                    <div className="admin-table-actions">
+                      <button type="button" className="admin-icon-btn admin-btn-view" title="View Details" onClick={() => setViewRequest(r)}><FileSearch size={18} /></button>
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+        <PaginationBar page={pgRequests.page} totalPages={pgRequests.totalPages} setPage={pgRequests.setPage} onPrev={pgRequests.goPrev} onNext={pgRequests.goNext} />
       </Card>
 
       {/* View Supplier Details Modal */}
@@ -207,12 +231,16 @@ export function SupplierListModule() {
             </div>
             <div className="admin-modal-body">
               <div className="admin-modal-field"><label>Supplier Name</label><p className="admin-modal-value">{viewSupplier.supplier_name}</p></div>
-              <div className="admin-modal-field"><label>Contact Info</label><p className="admin-modal-value">{viewSupplier.contact_info}</p></div>
-              <div className="admin-modal-field"><label>Address</label><p className="admin-modal-value">{viewSupplier.address || '—'}</p></div>
               <div className="admin-modal-field-row">
-                <div className="admin-modal-field"><label>Status</label><p className="admin-modal-value"><ManagerBadge status={viewSupplier.status ? 'Active' : 'Inactive'} /></p></div>
-                <div className="admin-modal-field"><label>Total POs</label><p className="admin-modal-value" style={{ fontWeight: 700, fontSize: '1.1rem' }}>{viewSupplier.total_orders}</p></div>
+                <div className="admin-modal-field"><label>Contact Person</label><p className="admin-modal-value">{viewSupplier.contact_person || '—'}</p></div>
+                <div className="admin-modal-field"><label>Email</label><p className="admin-modal-value">{viewSupplier.email || '—'}</p></div>
               </div>
+              <div className="admin-modal-field-row">
+                <div className="admin-modal-field"><label>Contact Number</label><p className="admin-modal-value">{viewSupplier.contact_number || '—'}</p></div>
+                <div className="admin-modal-field"><label>Status</label><p className="admin-modal-value"><ManagerBadge status={viewSupplier.status ? 'Active' : 'Inactive'} /></p></div>
+              </div>
+              <div className="admin-modal-field"><label>Address</label><p className="admin-modal-value">{viewSupplier.address || '—'}</p></div>
+              <div className="admin-modal-field"><label>Total POs</label><p className="admin-modal-value" style={{ fontWeight: 700, fontSize: '1.1rem' }}>{viewSupplier.total_orders}</p></div>
             </div>
           </div>
         </div>
@@ -227,35 +255,92 @@ export function SupplierListModule() {
               <button type="button" className="admin-modal-close" onClick={() => setRequestModal(false)}><X size={22} /></button>
             </div>
             <div className="admin-modal-body">
-              <p style={{ color: 'rgba(255,255,255,0.55)', fontSize: '0.82rem', marginBottom: 12 }}>
-                Submit a new supplier request. The Owner/Admin will review and approve before the supplier becomes available for purchase orders.
-              </p>
               <div className="admin-modal-field">
-                <label>Supplier Name</label>
+                <label>Supplier Name <span style={{ color: 'rgba(239,68,68,0.8)' }}>*</span></label>
                 <input type="text" className="admin-input" placeholder="e.g. BeautyGoods Distributor" value={requestForm.supplier_name} onChange={(e) => setRequestForm({ ...requestForm, supplier_name: e.target.value })} />
               </div>
-              <div className="admin-modal-field">
-                <label>Contact Info (Email)</label>
-                <input type="text" className="admin-input" placeholder="e.g. sales@beautygoods.com" value={requestForm.contact_info} onChange={(e) => setRequestForm({ ...requestForm, contact_info: e.target.value })} />
+              <div className="admin-modal-field-row">
+                <div className="admin-modal-field">
+                  <label>Contact Person</label>
+                  <input type="text" className="admin-input" placeholder="e.g. Juan Dela Cruz" value={requestForm.contact_person} onChange={(e) => setRequestForm({ ...requestForm, contact_person: e.target.value })} />
+                </div>
+                <div className="admin-modal-field">
+                  <label>Email</label>
+                  <input type="email" className="admin-input" placeholder="e.g. supplier@email.com" value={requestForm.email} onChange={(e) => setRequestForm({ ...requestForm, email: e.target.value })} />
+                </div>
+              </div>
+              <div className="admin-modal-field-row">
+                <div className="admin-modal-field">
+                  <label>Contact Number</label>
+                  <input type="text" className="admin-input" placeholder="e.g. 09XX XXX XXXX" value={requestForm.contact_number} onChange={(e) => setRequestForm({ ...requestForm, contact_number: e.target.value })} />
+                </div>
+                <div className="admin-modal-field">
+                  <label>Status</label>
+                  <select className="admin-input" value={requestForm.status} onChange={(e) => setRequestForm({ ...requestForm, status: e.target.value })}>
+                    <option value="Active">Active</option>
+                    <option value="Inactive">Inactive</option>
+                  </select>
+                </div>
               </div>
               <div className="admin-modal-field">
-                <label>Contact Number</label>
-                <input type="tel" className="admin-input" placeholder="e.g. +63 912 345 6789" value={requestForm.contact_number} onChange={(e) => setRequestForm({ ...requestForm, contact_number: e.target.value })} />
-              </div>
-              <div className="admin-modal-field">
-                <label>Address / Location</label>
+                <label>Address</label>
                 <input type="text" className="admin-input" placeholder="e.g. 123 Main St, Manila" value={requestForm.address} onChange={(e) => setRequestForm({ ...requestForm, address: e.target.value })} />
               </div>
               <div className="admin-modal-field">
-                <label>Reason for Adding</label>
-                <input type="text" className="admin-input" placeholder="e.g. Better pricing on skincare products, faster delivery..." value={requestForm.reason} onChange={(e) => setRequestForm({ ...requestForm, reason: e.target.value })} />
+                <label>Reason for Recommendation <span style={{ color: 'rgba(239,68,68,0.8)' }}>*</span></label>
+                <textarea className="admin-input" rows={3} placeholder="e.g. Better pricing on skincare products, faster delivery..." value={requestForm.reason} onChange={(e) => setRequestForm({ ...requestForm, reason: e.target.value })} style={{ resize: 'vertical', minHeight: 72 }} />
               </div>
             </div>
             <div className="admin-modal-actions">
               <button type="button" className="admin-btn admin-btn-secondary" onClick={() => setRequestModal(false)}>Cancel</button>
-              <button type="button" className="admin-btn admin-btn-primary admin-btn--loading-wrap" onClick={handleSubmitRequest} disabled={!requestForm.supplier_name || !requestForm.contact_info || !requestForm.reason}>
+              <button type="button" className="admin-btn admin-btn-primary admin-btn--loading-wrap" onClick={handleSubmitRequest} disabled={!requestForm.supplier_name || !requestForm.reason}>
                 <Send size={16} /> Submit Request
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* View Supplier Request Details Modal */}
+      {viewRequest && (
+        <div className="admin-modal-backdrop" onClick={() => setViewRequest(null)}>
+          <div className="admin-modal-dialog admin-modal-dialog--admin-page" style={{ maxWidth: '480px' }} onClick={(e) => e.stopPropagation()}>
+            <div className="admin-modal-header">
+              <h3 className="admin-modal-title">Supplier Request Details</h3>
+              <button type="button" className="admin-modal-close" onClick={() => setViewRequest(null)}><X size={22} /></button>
+            </div>
+            <div className="admin-modal-body">
+              {(() => {
+                const parts = (viewRequest.contact_info || '').split('||')
+                const cp = parts[0] || '—'
+                const em = parts[1] || '—'
+                const cn = parts[2] || '—'
+                return (
+                  <>
+                    <div className="admin-modal-field-row">
+                      <div className="admin-modal-field"><label>Request ID</label><p className="admin-modal-value" style={{ fontFamily: 'monospace' }}>{viewRequest.request_id}</p></div>
+                      <div className="admin-modal-field"><label>Status</label><p className="admin-modal-value"><ManagerBadge status={viewRequest.status} /></p></div>
+                    </div>
+                    <div className="admin-modal-field"><label>Supplier Name</label><p className="admin-modal-value">{viewRequest.supplier_name || '—'}</p></div>
+                    <div className="admin-modal-field-row">
+                      <div className="admin-modal-field"><label>Contact Person</label><p className="admin-modal-value">{cp}</p></div>
+                      <div className="admin-modal-field"><label>Email</label><p className="admin-modal-value">{em}</p></div>
+                    </div>
+                    <div className="admin-modal-field-row">
+                      <div className="admin-modal-field"><label>Contact Number</label><p className="admin-modal-value">{cn}</p></div>
+                      <div className="admin-modal-field"><label>Address</label><p className="admin-modal-value">{viewRequest.address || '—'}</p></div>
+                    </div>
+                    <div className="admin-modal-field"><label>Reason</label><p className="admin-modal-value" style={{ whiteSpace: 'pre-wrap' }}>{viewRequest.reason || '—'}</p></div>
+                    <div className="admin-modal-field-row">
+                      <div className="admin-modal-field"><label>Submitted By</label><p className="admin-modal-value">{viewRequest.submitted_by || '—'}</p></div>
+                      <div className="admin-modal-field"><label>Date Submitted</label><p className="admin-modal-value">{viewRequest.submitted_at ? new Date(viewRequest.submitted_at).toLocaleString() : '—'}</p></div>
+                    </div>
+                  </>
+                )
+              })()}
+            </div>
+            <div className="admin-modal-actions">
+              <button type="button" className="admin-btn admin-btn-secondary" onClick={() => setViewRequest(null)}>Close</button>
             </div>
           </div>
         </div>

@@ -1,11 +1,8 @@
 /**
- * PayMongo POS helper.
- * Uses the main ASP.NET backend (poseraApiService) and calls /api/paymongo/pos-checkout.
- * This wraps:
- *  - payment_intents
- *  - payment_methods (gcash/paymaya)
- *  - attach
- * and returns a redirectUrl for the cashier UI.
+ * PayMongo helper for POS and Subscription & Billing.
+ * Uses the main ASP.NET backend (poseraApiService).
+ * - POS: /api/paymongo/pos-checkout
+ * - Subscription: /api/paymongo/subscription-checkout (same flow as cashier).
  */
 import { poseraApiService } from './poseraApiService'
 
@@ -28,6 +25,27 @@ export const paymongoService = {
     const res = await poseraApiService.post('/api/paymongo/pos-checkout', body)
     if (!res.ok) {
       throw new Error(res.message || res.data?.message || 'Failed to start PayMongo checkout.')
+    }
+    return res.data || {}
+  },
+
+  /**
+   * Start PayMongo checkout for subscription upgrade (same flow as cashier).
+   * @param {number} planId - Subscription plan ID
+   * @param {number} amount - Amount in PHP (plan price)
+   * @param {'gcash'|'paymaya'} method
+   * @param {{ phone?: string }} [options] - Optional GCash mobile number
+   * @returns {Promise<{ paymentIntentId: string, redirectUrl?: string, planId: number, amount: number }>}
+   */
+  async startSubscriptionCheckout(planId, amount, method = 'gcash', options = {}) {
+    const body = {
+      planId: Number(planId),
+      method: (method || 'gcash').toLowerCase(),
+      phone: options.phone || undefined,
+    }
+    const res = await poseraApiService.post('/api/paymongo/subscription-checkout', body)
+    if (!res.ok) {
+      throw new Error(res.message || res.data?.message || 'Failed to start PayMongo subscription checkout.')
     }
     return res.data || {}
   },

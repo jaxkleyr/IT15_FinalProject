@@ -1,18 +1,18 @@
 /* ============================================================
    FILE: SubscriptionBilling.jsx
    PURPOSE: Owner subscription and billing module, showing current
-            plan details, upgrade options (with PayPal flow), and
-            full payment history with filters and drill‑downs.
+            plan details, upgrade options (PayMongo GCash + Card, same as cashier),
+            and full payment history with filters and drill‑downs.
    ============================================================ */
 
 // Core hooks for local state, side‑effects, and DOM refs
 import { useState, useEffect, useRef } from 'react'
 // Router hook to distinguish between current plan vs history routes
 import { useLocation } from 'react-router-dom'
-// Icons used in subscription cards, history tables, and PayPal modal
+// Icons used in subscription cards, history tables, and upgrade modal
 import {
-  Search, Filter, RefreshCcw, FileDown, X, FileSearch, CreditCard, CheckCircle2, Clock, AlertTriangle,
-  Globe, Loader2, Shield, Lock,
+  Search, Filter, RefreshCcw, FileDown, X, FileSearch, CreditCard, CheckCircle2,
+  Globe, Loader2, Shield, Lock, ArrowDown, ArrowUp, Info, AlertTriangle,
 } from 'lucide-react'
 // Shared admin UI components
 import { Card, Badge, IconButton, SectionHeader } from '../admin/AdminComponents'
@@ -24,6 +24,8 @@ import { usePagination, PaginationBar } from '../admin/Pagination'
 import { activityLogger } from '../../services/activityLogger'
 // Owner API for subscription and billing
 import { ownerApiService } from '../../services/ownerApiService'
+import { paymongoService } from '../../services/paymongoService'
+import { authService } from '../../services/authService'
 import { exportTableToPdf } from '../../utils/exportPdf'
 // Base admin/owner styles
 import '../admin/admin-ui.css'
@@ -37,14 +39,14 @@ function mapSubscriptionToPaymentRow(s) {
     id: `PAY-${s.subscriptionId}`,
     description: `${s.planName} - Monthly`,
     amount: `₱${Number(s.planPrice).toLocaleString('en-PH', { minimumFractionDigits: 2 })}`,
-    status: (s.status || 'paid').toLowerCase() === 'active' ? 'Paid' : (s.status || 'Paid'),
+    status: (() => { const raw = (s.status || '').toLowerCase(); return raw === 'active' ? 'Active' : raw === 'scheduled' ? 'Scheduled' : raw === 'cancelled' ? 'Cancelled' : 'Paid' })(),
     date,
     method: 'Credit Card ****4521',
   }
 }
 
 // Main component: handles "Current Plan" and "Payment History" views,
-// including a mock PayPal upgrade flow with activity logging.
+// upgrade via PayMongo GCash or Card (same as cashier).
 export function SubscriptionBilling() {
   const { pathname } = useLocation()
   const path = pathname.replace(/^\/owner\/billing\/?/, '').replace(/\/$/, '') || 'current-plan'
@@ -72,10 +74,16 @@ export function SubscriptionBilling() {
   const [upgradeToast, setUpgradeToast] = useState('')
   const [upgradeToastExiting, setUpgradeToastExiting] = useState(false)
 
-  // PayPal subscription upgrade modal state
-  const [paypalUpgradeModal, setPaypalUpgradeModal] = useState(null) // plan object or null
-  const [paypalUpgradeStep, setPaypalUpgradeStep] = useState('confirm') // confirm | processing | success
-  const [paypalUpgradeTxn, setPaypalUpgradeTxn] = useState('')
+  // Upgrade modal: GCash (PayMongo) + Card, same as cashier
+  const [upgradeModalPlan, setUpgradeModalPlan] = useState(null) // plan object or null
+  const [upgradeStep, setUpgradeStep] = useState('confirm') // confirm | started | success
+  const [upgradePaymentMethod, setUpgradePaymentMethod] = useState(null) // null | 'gcash' | 'card' (selected in confirm)
+  const [paymongoPaymentIntentId, setPaymongoPaymentIntentId] = useState('')
+  const [paymongoGcashNumber, setPaymongoGcashNumber] = useState('')
+  const [cardName, setCardName] = useState('')
+  const [cardLast4, setCardLast4] = useState('')
+  const [upgradeProcessing, setUpgradeProcessing] = useState(false)
+  const [upgradeError, setUpgradeError] = useState(null)
 
   // Helper: show a short‑lived toast after a successful upgrade
   const showUpgradeToast = (msg) => {
@@ -84,49 +92,113 @@ export function SubscriptionBilling() {
     setTimeout(() => { setUpgradeToast(''); setUpgradeToastExiting(false) }, 5000)
   }
 
-  // PayPal upgrade flow: create subscription via API (backend records the plan).
-  const handlePaypalUpgrade = async () => {
-    if (!paypalUpgradeModal || !paypalUpgradeModal.planId) return
-    setPaypalUpgradeStep('processing')
-    activityLogger.log({ action: 'SUBSCRIPTION_UPGRADE_INITIATED', entity: 'Subscription', details: `Upgrading to ${paypalUpgradeModal.name} plan via PayPal`, category: 'Financial Transaction', level: 'audit' })
-    await new Promise(r => setTimeout(r, 2500 + Math.random() * 1000))
-    const txnId = `PP-SUB-${Date.now().toString(36).toUpperCase()}`
-    const res = await ownerApiService.createSubscription({
-      planId: paypalUpgradeModal.planId,
-      paymentMethod: 'paypal',
-      paypalSubscriptionId: txnId,
-    })
-    if (res.ok) {
-      setPaypalUpgradeTxn(txnId)
-      setPaypalUpgradeStep('success')
-      activityLogger.log({ action: 'SUBSCRIPTION_UPGRADED', entity: 'Subscription', details: `Upgraded to ${paypalUpgradeModal.name} via PayPal. TXN: ${txnId}`, category: 'Financial Transaction', level: 'audit' })
-      // Refresh current plan
-      const curRes = await ownerApiService.getCurrentPlan()
+  // Refresh current plan and plans list after successful upgrade/downgrade
+  const refreshPlanAfterUpgrade = (_planName) => {
+    ownerApiService.getCurrentPlan().then((curRes) => {
       if (curRes.ok && curRes.data) {
         const d = curRes.data
         setCurrentPlan({
           name: d.planName,
+          rawPrice: Number(d.price) || 0,
           price: d.priceDisplay || `₱${Number(d.price).toLocaleString('en-PH', { minimumFractionDigits: 0 })}/mo`,
           renewalDate: d.renewalDate ? new Date(d.renewalDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—',
           status: (d.status || 'Active').charAt(0).toUpperCase() + (d.status || '').slice(1).toLowerCase(),
           features: Array.isArray(d.features) ? d.features : [],
           limits: d.limits || { products: 'Unlimited', employees: '10', storage: '50 GB' },
+          pendingPlanName: d.pendingPlanName || null,
+          pendingPlanPrice: d.pendingPlanPrice != null ? Number(d.pendingPlanPrice) : null,
+          pendingPlanStartDate: d.pendingPlanStartDate || null,
+          pendingSubscriptionId: d.pendingSubscriptionId || null,
         })
+        // Mark "current" based on what the API says is ACTIVE — not what was just subscribed to.
+        // For a downgrade, the old plan is still active so this correctly leaves it as current.
+        setPlans((prev) => prev.map((p) => ({ ...p, current: p.name === d.planName })))
       }
-      setPlans((prev) => prev.map((p) => ({ ...p, current: p.name === paypalUpgradeModal.name })))
-    } else {
-      setPaypalUpgradeStep('confirm')
+    })
+  }
+
+  // PayMongo GCash: start checkout (open PayMongo window), same as cashier
+  const handleGcashStartCheckout = async () => {
+    if (!upgradeModalPlan || upgradeProcessing) return
+    if (!paymongoGcashNumber || String(paymongoGcashNumber).trim().length < 10) {
+      setUpgradeError('Please enter a valid GCash mobile number (e.g. 09XXXXXXXXX).')
+      return
+    }
+    setUpgradeError(null)
+    setUpgradeProcessing(true)
+    try {
+      activityLogger.log({ action: 'SUBSCRIPTION_PAYMONGO_CHECKOUT_INITIATED', entity: 'Subscription', details: `GCash checkout for ${upgradeModalPlan.name} plan`, category: 'Financial Transaction', level: 'audit' })
+      const res = await paymongoService.startSubscriptionCheckout(
+        upgradeModalPlan.planId,
+        upgradeModalPlan.planPrice,
+        'gcash',
+        { phone: paymongoGcashNumber.trim() }
+      )
+      if (!res || !res.redirectUrl) throw new Error('No redirect URL returned from PayMongo.')
+      window.open(res.redirectUrl, '_blank', 'noopener,noreferrer')
+      setPaymongoPaymentIntentId(res.paymentIntentId || '')
+      setUpgradeStep('started')
+    } catch (err) {
+      setUpgradeError(err?.message || 'Failed to start PayMongo checkout.')
+    } finally {
+      setUpgradeProcessing(false)
     }
   }
 
-  // Handler to close the PayPal modal and, on success, trigger a toast
-  const closePaypalUpgrade = () => {
-    if (paypalUpgradeStep === 'success' && paypalUpgradeModal) {
-      showUpgradeToast(`Successfully upgraded to ${paypalUpgradeModal.name} plan via PayPal!`)
+  // Confirm payment and create subscription (GCash after return from PayMongo, or Card directly)
+  const handleConfirmPayment = async () => {
+    if (!upgradeModalPlan) return
+    if (upgradePaymentMethod === 'gcash' && !paymongoPaymentIntentId) return
+    if (upgradePaymentMethod === 'card') {
+      if (!cardName.trim() || !/^\d{4}$/.test(String(cardLast4).trim())) {
+        setUpgradeError('Enter cardholder name and last 4 digits of the card.')
+        return
+      }
     }
-    setPaypalUpgradeModal(null)
-    setPaypalUpgradeStep('confirm')
-    setPaypalUpgradeTxn('')
+    setUpgradeError(null)
+    setUpgradeProcessing(true)
+    try {
+      const method = upgradePaymentMethod === 'card' ? 'card' : 'gcash'
+      const body = {
+        planId: upgradeModalPlan.planId,
+        paymentMethod: method,
+      }
+      if (method === 'gcash') body.paymongoPaymentIntentId = paymongoPaymentIntentId
+      const res = await ownerApiService.createSubscription(body)
+      if (res.ok) {
+        setUpgradeStep('success')
+        const isDowngradeAction = (currentPlan?.rawPrice ?? 0) > 0 && upgradeModalPlan.planPrice < (currentPlan?.rawPrice ?? 0)
+        activityLogger.log({ action: isDowngradeAction ? 'SUBSCRIPTION_DOWNGRADED' : 'SUBSCRIPTION_UPGRADED', entity: 'Subscription', details: isDowngradeAction ? `Downgrade scheduled to ${upgradeModalPlan.name} via ${method === 'gcash' ? 'GCash (PayMongo)' : 'Card'}` : `Upgraded to ${upgradeModalPlan.name} via ${method === 'gcash' ? 'GCash (PayMongo)' : 'Card'}`, category: 'Financial Transaction', level: 'audit' })
+        refreshPlanAfterUpgrade(upgradeModalPlan.name)
+      } else {
+        setUpgradeError(res.message || 'Failed to activate subscription.')
+      }
+    } finally {
+      setUpgradeProcessing(false)
+    }
+  }
+
+  const closeUpgradeModal = () => {
+    if (upgradeStep === 'success' && upgradeModalPlan) {
+      const methodLabel = upgradePaymentMethod === 'card' ? 'Card' : 'GCash'
+      const isDowngradeAction = (currentPlan?.rawPrice ?? 0) > 0 && upgradeModalPlan.planPrice < (currentPlan?.rawPrice ?? 0)
+      showUpgradeToast(isDowngradeAction
+        ? `Downgrade to ${upgradeModalPlan.name} plan scheduled via ${methodLabel}. Your current plan stays active until ${currentPlan?.renewalDate ?? 'its end date'}.`
+        : `Successfully upgraded to ${upgradeModalPlan.name} plan via ${methodLabel}!`)
+      // Permanently suppress the free-plan modal for this account
+      try {
+        const companyId = authService.getCompanyId()
+        window.localStorage.setItem(`posera_free_modal_seen_${companyId}`, '1')
+      } catch { /* ignore */ }
+    }
+    setUpgradeModalPlan(null)
+    setUpgradeStep('confirm')
+    setUpgradePaymentMethod(null)
+    setPaymongoPaymentIntentId('')
+    setPaymongoGcashNumber('')
+    setCardName('')
+    setCardLast4('')
+    setUpgradeError(null)
   }
 
   // Fetch current plan and available plans
@@ -144,11 +216,16 @@ export function SubscriptionBilling() {
             const d = curRes.data
             setCurrentPlan({
               name: d.planName,
+              rawPrice: Number(d.price) || 0,
               price: d.priceDisplay || `₱${Number(d.price).toLocaleString('en-PH', { minimumFractionDigits: 0 })}/mo`,
               renewalDate: d.renewalDate ? new Date(d.renewalDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—',
               status: (d.status || 'Active').charAt(0).toUpperCase() + (d.status || '').slice(1).toLowerCase(),
               features: Array.isArray(d.features) ? d.features : [],
               limits: d.limits || { products: 'Unlimited', employees: '10', storage: '50 GB' },
+              pendingPlanName: d.pendingPlanName || null,
+              pendingPlanPrice: d.pendingPlanPrice != null ? Number(d.pendingPlanPrice) : null,
+              pendingPlanStartDate: d.pendingPlanStartDate || null,
+              pendingSubscriptionId: d.pendingSubscriptionId || null,
             })
           } else setCurrentPlan(null)
           if (plansRes.ok && Array.isArray(plansRes.data)) {
@@ -156,6 +233,7 @@ export function SubscriptionBilling() {
             setPlans(plansRes.data.map((p) => ({
               name: p.planName,
               price: `₱${Number(p.price).toLocaleString('en-PH', { minimumFractionDigits: 0 })}/mo`,
+              planPrice: Number(p.price) || 0,
               features: (p.enabledModules || '').split(',').map((s) => s.trim()).filter(Boolean),
               current: p.planName === currentName,
               planId: p.planId,
@@ -231,8 +309,14 @@ export function SubscriptionBilling() {
                 <Badge status={plan.status || 'Active'} />
               </div>
               <p style={{ margin: 0, color: 'rgba(255,255,255,0.6)', fontSize: '0.9rem' }}>
-                Renews on <strong style={{ color: 'rgba(255,255,255,0.85)' }}>{plan.renewalDate || '—'}</strong>
+                Date of renewal: <strong style={{ color: 'rgba(255,255,255,0.85)' }}>{plan.renewalDate || '—'}</strong>
               </p>
+              {plan.pendingPlanName && (
+                <p style={{ margin: '8px 0 0', display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.82rem', color: 'rgba(251,191,36,0.95)', background: 'rgba(251,191,36,0.08)', border: '1px solid rgba(251,191,36,0.2)', borderRadius: 6, padding: '5px 10px' }}>
+                  <AlertTriangle size={14} style={{ flexShrink: 0 }} />
+                  Downgrade scheduled: switching to <strong style={{ marginLeft: 3 }}>{plan.pendingPlanName}</strong> on {plan.pendingPlanStartDate ? new Date(plan.pendingPlanStartDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—'}.
+                </p>
+              )}
             </div>
             <div style={{ textAlign: 'right' }}>
               <p style={{ margin: 0, fontSize: '1.75rem', fontWeight: 800, color: 'rgba(167, 139, 250, 0.95)' }}>{plan.price || '—'}</p>
@@ -259,111 +343,232 @@ export function SubscriptionBilling() {
         </Card>
         )}
 
-        {/* Plan comparison grid with PayPal upgrade actions */}
+        {/* Plan comparison grid: upgrade via GCash or Card (same as cashier) */}
         <SectionHeader title="Available Plans" subtitle="Compare and upgrade your subscription." />
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
-          {(plans.length ? plans : [{ name: '—', price: '—', features: [], current: false, planId: 0 }]).map((plan) => (
-            <Card key={plan.name} className="admin-card" hover style={{ padding: '24px', border: plan.current ? '2px solid rgba(167, 139, 250, 0.5)' : undefined }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px', alignItems: 'stretch' }}>
+          {(plans.length ? plans : [{ name: '—', price: '—', planPrice: 0, features: [], current: false, planId: 0 }]).map((plan) => (
+            <Card key={plan.name} className="admin-card" hover style={{ padding: '24px', border: plan.current ? '2px solid rgba(167, 139, 250, 0.5)' : undefined, display: 'flex', flexDirection: 'column' }}>
               <h3 style={{ margin: '0 0 4px', fontSize: '1.2rem', fontWeight: 700, color: 'rgba(255,255,255,0.95)' }}>{plan.name}</h3>
               <p style={{ margin: '0 0 16px', fontSize: '1.5rem', fontWeight: 800, color: 'rgba(167, 139, 250, 0.9)' }}>{plan.price}</p>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '20px' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '20px', flex: 1 }}>
                 {plan.features.map((f) => (
                   <div key={f} style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'rgba(255,255,255,0.8)', fontSize: '0.85rem' }}>
                     <CheckCircle2 size={14} style={{ color: 'rgba(34, 197, 94, 0.8)', flexShrink: 0 }} /> {f}
                   </div>
                 ))}
               </div>
-              <button type="button" className={`admin-btn ${plan.current ? 'admin-btn-secondary' : 'admin-btn-primary'}`} style={{ width: '100%', justifyContent: 'center' }} disabled={plan.current || !plan.planId} onClick={() => !plan.current && plan.planId && setPaypalUpgradeModal(plan)}>
-                {plan.current ? 'Current Plan' : 'Upgrade via PayPal'}
-              </button>
+              {(() => {
+                const isPendingPlan = currentPlan?.pendingPlanName === plan.name
+                const isDowngradeOption = (currentPlan?.rawPrice ?? 0) > 0 && plan.planPrice < (currentPlan?.rawPrice ?? 0)
+                if (plan.current) {
+                  return <button type="button" className="admin-btn admin-btn-secondary" style={{ width: '100%', justifyContent: 'center' }} disabled>Current Plan</button>
+                }
+                if (isPendingPlan) {
+                  return <button type="button" className="admin-btn admin-btn-secondary" style={{ width: '100%', justifyContent: 'center', opacity: 0.7 }} disabled><AlertTriangle size={15} /> Downgrade Scheduled</button>
+                }
+                return (
+                  <button type="button" className={`admin-btn ${isDowngradeOption ? 'admin-btn-secondary' : 'admin-btn-primary'}`} style={{ width: '100%', justifyContent: 'center' }} disabled={!plan.planId} onClick={() => plan.planId && (setUpgradeModalPlan(plan), setUpgradePaymentMethod(null), setUpgradeError(null))}>
+                    {isDowngradeOption ? <><ArrowDown size={15} /> Downgrade</> : <><ArrowUp size={15} /> Upgrade</>}
+                  </button>
+                )
+              })()}
             </Card>
           ))}
         </div>
-        {/* Upgrade success toast */}
-        {upgradeToast && (<div className={`admin-toast ${upgradeToastExiting ? 'admin-toast--exiting' : ''}`}><span><CheckCircle2 size={16} style={{ marginRight: 8 }} />{upgradeToast}</span></div>)}
+        {upgradeToast && (
+          <div className={`admin-toast admin-toast--success ${upgradeToastExiting ? 'admin-toast--exiting' : ''}`}>
+            <div className="admin-toast__content">
+              <CheckCircle2 size={18} />
+              <span>{upgradeToast}</span>
+            </div>
+          </div>
+        )}
 
-        {/* PayPal Subscription Upgrade Modal */}
-        {paypalUpgradeModal && (
-          <div className="admin-modal-backdrop" onClick={() => paypalUpgradeStep !== 'processing' && closePaypalUpgrade()}>
+        {/* Upgrade Modal: GCash (PayMongo) + Card — same as cashier */}
+        {upgradeModalPlan && (
+          <div className="admin-modal-backdrop" onClick={() => !upgradeProcessing && upgradeStep !== 'started' && closeUpgradeModal()}>
             <div className="admin-modal-dialog" style={{ maxWidth: '480px' }} onClick={(e) => e.stopPropagation()}>
               <div className="admin-modal-header">
                 <h3 className="admin-modal-title">
-                  {paypalUpgradeStep === 'success' ? 'Upgrade Complete' : 'Upgrade Subscription via PayPal'}
+                  {upgradeStep === 'success'
+                    ? ((currentPlan?.rawPrice ?? 0) > 0 && upgradeModalPlan.planPrice < (currentPlan?.rawPrice ?? 0) ? 'Downgrade Scheduled' : 'Upgrade Complete')
+                    : 'Change Subscription'}
                 </h3>
-                {paypalUpgradeStep !== 'processing' && (
-                  <button type="button" className="admin-modal-close" onClick={closePaypalUpgrade}><X size={20} /></button>
+                {upgradeStep !== 'started' && !upgradeProcessing && (
+                  <button type="button" className="admin-modal-close" onClick={closeUpgradeModal}><X size={20} /></button>
                 )}
               </div>
               <div className="admin-modal-body">
-                {paypalUpgradeStep === 'confirm' && (
+                {upgradeStep === 'confirm' && (
                   <>
-                    <div style={{ textAlign: 'center', marginBottom: 20 }}>
-                      <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 60, height: 60, borderRadius: '50%', background: 'rgba(0,112,243,0.1)', marginBottom: 12 }}>
-                        <Globe size={30} style={{ color: 'rgba(0,112,243,0.9)' }} />
-                      </div>
-                      <h3 style={{ margin: '0 0 4px', fontSize: '1.2rem', fontWeight: 700, color: 'rgba(255,255,255,0.95)' }}>Upgrade to {paypalUpgradeModal.name}</h3>
-                      <p style={{ margin: 0, fontSize: '1.5rem', fontWeight: 800, color: 'rgba(167,139,250,0.95)' }}>{paypalUpgradeModal.price}</p>
-                    </div>
+                    {(() => {
+                      const isDowngradeAction = (currentPlan?.rawPrice ?? 0) > 0 && upgradeModalPlan.planPrice < (currentPlan?.rawPrice ?? 0)
+                      return (
+                        <div style={{ textAlign: 'center', marginBottom: 16 }}>
+                          <h3 style={{ margin: '0 0 4px', fontSize: '1.2rem', fontWeight: 700, color: 'rgba(255,255,255,0.95)' }}>
+                            {isDowngradeAction ? <><ArrowDown size={18} style={{ verticalAlign: 'middle', marginRight: 4, color: 'rgba(251,191,36,0.9)' }} />Downgrade to {upgradeModalPlan.name}</> : <><ArrowUp size={18} style={{ verticalAlign: 'middle', marginRight: 4, color: 'rgba(34,197,94,0.9)' }} />Upgrade to {upgradeModalPlan.name}</>}
+                          </h3>
+                          <p style={{ margin: '2px 0 0', fontSize: '1.5rem', fontWeight: 800, color: 'rgba(167,139,250,0.95)' }}>{upgradeModalPlan.price}</p>
+                          {isDowngradeAction ? (
+                            <div style={{ marginTop: 10, padding: '10px 14px', background: 'rgba(251,191,36,0.07)', border: '1px solid rgba(251,191,36,0.25)', borderRadius: 8, fontSize: '0.82rem', color: 'rgba(251,191,36,0.95)', textAlign: 'left', display: 'flex', gap: 8 }}>
+                              <AlertTriangle size={15} style={{ flexShrink: 0, marginTop: 1 }} />
+                              <span><strong>Downgrade notice:</strong> Your current <strong>{currentPlan?.name}</strong> plan stays active until <strong>{currentPlan?.renewalDate ?? 'its end date'}</strong>. The <strong>{upgradeModalPlan.name}</strong> plan will activate automatically on <strong>{currentPlan?.renewalDate ?? 'that date'}</strong>. No service interruption.</span>
+                            </div>
+                          ) : (
+                            <div style={{ marginTop: 10, padding: '10px 14px', background: 'rgba(34,197,94,0.07)', border: '1px solid rgba(34,197,94,0.2)', borderRadius: 8, fontSize: '0.82rem', color: 'rgba(34,197,94,0.9)', textAlign: 'left', display: 'flex', gap: 8 }}>
+                              <Info size={15} style={{ flexShrink: 0, marginTop: 1 }} />
+                              <span><strong>Upgrade notice:</strong> Your new <strong>{upgradeModalPlan.name}</strong> plan activates <strong>immediately</strong> upon payment. Your current plan will be replaced at once.</span>
+                            </div>
+                          )}
+                        </div>
+                      )
+                    })()}
                     <div style={{ padding: 16, background: 'rgba(255,255,255,0.03)', borderRadius: 10, border: '1px solid rgba(255,255,255,0.08)', marginBottom: 16 }}>
                       <p style={{ margin: '0 0 10px', fontSize: '0.82rem', fontWeight: 600, color: 'rgba(255,255,255,0.6)' }}>Plan Includes:</p>
-                      {paypalUpgradeModal.features.map((f) => (
+                      {upgradeModalPlan.features.map((f) => (
                         <div key={f} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6, fontSize: '0.85rem', color: 'rgba(255,255,255,0.8)' }}>
                           <CheckCircle2 size={14} style={{ color: 'rgba(34,197,94,0.8)', flexShrink: 0 }} /> {f}
                         </div>
                       ))}
                     </div>
-                    <div style={{ padding: 12, background: 'rgba(0,112,243,0.06)', border: '1px solid rgba(0,112,243,0.15)', borderRadius: 10, display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
-                      <Shield size={18} style={{ color: 'rgba(0,112,243,0.8)', flexShrink: 0 }} />
-                      <div>
-                        <p style={{ fontWeight: 600, margin: 0, fontSize: '0.82rem', color: 'rgba(255,255,255,0.9)' }}>Secure PayPal Payment</p>
-                        <p style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.5)', margin: '2px 0 0' }}>Your payment is processed securely through PayPal. You can cancel anytime.</p>
+                    {upgradePaymentMethod === null && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 12 }}>
+                        <button type="button" className="admin-btn admin-btn-primary" style={{ justifyContent: 'center' }} onClick={() => setUpgradePaymentMethod('gcash')}>
+                          <Globe size={16} /> Pay with GCash (PayMongo)
+                        </button>
+                        <button type="button" className="admin-btn admin-btn-secondary" style={{ justifyContent: 'center' }} onClick={() => setUpgradePaymentMethod('card')}>
+                          <CreditCard size={16} /> Pay with Card
+                        </button>
                       </div>
-                    </div>
+                    )}
+                    {upgradePaymentMethod === 'gcash' && (
+                      <>
+                        <div style={{ padding: 12, background: 'rgba(0,112,243,0.06)', border: '1px solid rgba(0,112,243,0.15)', borderRadius: 10, marginBottom: 12 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+                            <Shield size={18} style={{ color: 'rgba(0,112,243,0.8)', flexShrink: 0 }} />
+                            <div>
+                              <p style={{ fontWeight: 600, margin: 0, fontSize: '0.82rem', color: 'rgba(255,255,255,0.9)' }}>GCash (PayMongo)</p>
+                              <p style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.5)', margin: '2px 0 0' }}>Same flow as the cashier. A PayMongo window will open to complete payment.</p>
+                            </div>
+                          </div>
+                          <div className="admin-modal-field">
+                            <label style={{ fontSize: '0.8rem', color: 'rgba(255,255,255,0.6)' }}>GCash Mobile Number</label>
+                            <input
+                              type="tel"
+                              value={paymongoGcashNumber}
+                              onChange={(e) => setPaymongoGcashNumber(e.target.value)}
+                              className="admin-input"
+                              placeholder="09XXXXXXXXX"
+                              style={{ marginTop: 6 }}
+                            />
+                          </div>
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, justifyContent: 'center', marginBottom: 8 }}>
+                          <Lock size={12} style={{ color: 'rgba(255,255,255,0.3)' }} />
+                          <span style={{ fontSize: '0.7rem', color: 'rgba(255,255,255,0.35)' }}>Powered by PayMongo. Secure payment.</span>
+                        </div>
+                      </>
+                    )}
+                    {upgradePaymentMethod === 'card' && (
+                      <div style={{ padding: 12, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 10, marginBottom: 12 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+                          <CreditCard size={18} style={{ color: 'rgba(167,139,250,0.8)', flexShrink: 0 }} />
+                          <p style={{ fontWeight: 600, margin: 0, fontSize: '0.82rem', color: 'rgba(255,255,255,0.9)' }}>Card payment</p>
+                        </div>
+                        <div className="admin-modal-field" style={{ marginBottom: 10 }}>
+                          <label style={{ fontSize: '0.8rem', color: 'rgba(255,255,255,0.6)' }}>Cardholder name</label>
+                          <input type="text" value={cardName} onChange={(e) => setCardName(e.target.value)} className="admin-input" placeholder="Name on card" style={{ marginTop: 6 }} />
+                        </div>
+                        <div className="admin-modal-field">
+                          <label style={{ fontSize: '0.8rem', color: 'rgba(255,255,255,0.6)' }}>Last 4 digits</label>
+                          <input type="text" value={cardLast4} onChange={(e) => setCardLast4(e.target.value.replace(/\D/g, '').slice(0, 4))} className="admin-input" placeholder="1234" maxLength={4} style={{ marginTop: 6, width: 80 }} />
+                        </div>
+                      </div>
+                    )}
+                    {(upgradePaymentMethod === 'gcash' || upgradePaymentMethod === 'card') && (
+                      <button type="button" className="admin-btn admin-btn-secondary" style={{ marginBottom: 8, fontSize: '0.8rem' }} onClick={() => { setUpgradePaymentMethod(null); setUpgradeError(null); }}>Change method</button>
+                    )}
+                    {upgradeError && (
+                      <div style={{ padding: 10, borderRadius: 8, background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', fontSize: '0.82rem', color: 'rgba(239,68,68,0.95)', marginBottom: 12 }}>{upgradeError}</div>
+                    )}
                   </>
                 )}
-                {paypalUpgradeStep === 'processing' && (
-                  <div style={{ textAlign: 'center', padding: '30px 20px' }}>
-                    <Loader2 size={40} style={{ color: 'rgba(0,112,243,0.9)', animation: 'spin 1s linear infinite', marginBottom: 16 }} />
-                    <p style={{ fontWeight: 700, fontSize: '1rem', color: 'rgba(255,255,255,0.95)', margin: '0 0 6px' }}>Processing PayPal Subscription...</p>
-                    <p style={{ fontSize: '0.82rem', color: 'rgba(255,255,255,0.5)', margin: 0 }}>Setting up recurring billing via PayPal API. Please wait.</p>
-                    <style>{`@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`}</style>
-                  </div>
-                )}
-                {paypalUpgradeStep === 'success' && (
-                  <div style={{ textAlign: 'center', padding: '20px' }}>
-                    <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 60, height: 60, borderRadius: '50%', background: 'rgba(34,197,94,0.12)', marginBottom: 16 }}>
-                      <CheckCircle2 size={34} style={{ color: 'rgba(34,197,94,0.95)' }} />
+                {upgradeStep === 'started' && (
+                  <>
+                    <div style={{ padding: '12px 14px', borderRadius: 8, background: 'rgba(34,197,94,0.1)', border: '1px solid rgba(34,197,94,0.4)', fontSize: '0.85rem', color: 'rgba(34,197,94,0.95)', marginBottom: 16 }}>
+                      <CheckCircle2 size={16} style={{ marginRight: 8, verticalAlign: 'middle' }} />
+                      PayMongo checkout started. After finishing payment in the other window, click <strong>Confirm Payment</strong> below to activate your plan.
                     </div>
-                    <p style={{ fontWeight: 700, fontSize: '1.1rem', color: 'rgba(34,197,94,0.95)', margin: '0 0 8px' }}>Subscription Upgraded!</p>
-                    <p style={{ fontSize: '0.85rem', color: 'rgba(255,255,255,0.6)', margin: '0 0 16px' }}>Your {paypalUpgradeModal.name} plan is now active.</p>
-                    <div style={{ padding: 14, background: 'rgba(255,255,255,0.03)', borderRadius: 10, border: '1px solid rgba(255,255,255,0.08)', textAlign: 'left' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
-                        <span style={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.5)' }}>PayPal Subscription ID</span>
-                        <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'rgba(255,255,255,0.9)', fontFamily: 'monospace' }}>{paypalUpgradeTxn}</span>
+                    {upgradeError && (
+                      <div style={{ padding: 10, borderRadius: 8, background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', fontSize: '0.82rem', color: 'rgba(239,68,68,0.95)', marginBottom: 12 }}>{upgradeError}</div>
+                    )}
+                  </>
+                )}
+                {upgradeStep === 'success' && (() => {
+                  const isDowngradeAction = (currentPlan?.rawPrice ?? 0) > 0 && upgradeModalPlan.planPrice < (currentPlan?.rawPrice ?? 0)
+                  return (
+                    <div style={{ textAlign: 'center', padding: '20px' }}>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 60, height: 60, borderRadius: '50%', background: isDowngradeAction ? 'rgba(251,191,36,0.12)' : 'rgba(34,197,94,0.12)', marginBottom: 16 }}>
+                        {isDowngradeAction ? <AlertTriangle size={34} style={{ color: 'rgba(251,191,36,0.95)' }} /> : <CheckCircle2 size={34} style={{ color: 'rgba(34,197,94,0.95)' }} />}
                       </div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
-                        <span style={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.5)' }}>Plan</span>
-                        <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'rgba(167,139,250,0.95)' }}>{paypalUpgradeModal.name}</span>
-                      </div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <span style={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.5)' }}>Billing Cycle</span>
-                        <span style={{ fontSize: '0.82rem', color: 'rgba(255,255,255,0.9)' }}>{paypalUpgradeModal.price} / month</span>
+                      <p style={{ fontWeight: 700, fontSize: '1.1rem', color: isDowngradeAction ? 'rgba(251,191,36,0.95)' : 'rgba(34,197,94,0.95)', margin: '0 0 8px' }}>
+                        {isDowngradeAction ? 'Downgrade Scheduled!' : 'Subscription Upgraded!'}
+                      </p>
+                      <p style={{ fontSize: '0.85rem', color: 'rgba(255,255,255,0.6)', margin: '0 0 16px' }}>
+                        {isDowngradeAction
+                          ? `Your current ${currentPlan?.name ?? ''} plan stays active until ${currentPlan?.renewalDate ?? 'its end date'}. ${upgradeModalPlan.name} activates automatically after that.`
+                          : `Your ${upgradeModalPlan.name} plan is now active.`}
+                      </p>
+                      <div style={{ padding: 14, background: 'rgba(255,255,255,0.03)', borderRadius: 10, border: '1px solid rgba(255,255,255,0.08)', textAlign: 'left' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
+                          <span style={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.5)' }}>Payment</span>
+                          <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'rgba(34,197,94,0.95)' }}>{upgradePaymentMethod === 'card' ? 'Card' : 'GCash (PayMongo)'}</span>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
+                          <span style={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.5)' }}>{isDowngradeAction ? 'Scheduled Plan' : 'Plan'}</span>
+                          <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'rgba(167,139,250,0.95)' }}>{upgradeModalPlan.name}</span>
+                        </div>
+                        {isDowngradeAction && (
+                          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
+                            <span style={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.5)' }}>Effective Date</span>
+                            <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'rgba(251,191,36,0.95)' }}>{currentPlan?.renewalDate ?? '—'}</span>
+                          </div>
+                        )}
+                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                          <span style={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.5)' }}>Billing Cycle</span>
+                          <span style={{ fontSize: '0.82rem', color: 'rgba(255,255,255,0.9)' }}>{upgradeModalPlan.price} / month</span>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                )}
+                  )
+                })()}
               </div>
               <div className="admin-modal-actions">
-                {paypalUpgradeStep === 'confirm' && (
+                {upgradeStep === 'confirm' && (
                   <>
-                    <button type="button" className="admin-btn admin-btn-secondary" onClick={closePaypalUpgrade}>Cancel</button>
-                    <button type="button" className="admin-btn admin-btn-primary" style={{ background: 'rgba(0,112,243,0.9)' }} onClick={handlePaypalUpgrade}>
-                      <Globe size={16} /> Subscribe with PayPal
+                    <button type="button" className="admin-btn admin-btn-secondary" onClick={closeUpgradeModal}>Cancel</button>
+                    {upgradePaymentMethod === 'gcash' && (
+                      <button type="button" className="admin-btn admin-btn-primary" style={{ background: 'rgba(0,112,243,0.9)' }} onClick={handleGcashStartCheckout} disabled={upgradeProcessing}>
+                        {upgradeProcessing ? (<><Loader2 size={16} className="admin-btn-loading-spinner" /> Starting...</>) : (<><Globe size={16} /> Pay with GCash</>)}
+                      </button>
+                    )}
+                    {upgradePaymentMethod === 'card' && (
+                      <button type="button" className="admin-btn admin-btn-primary" onClick={handleConfirmPayment} disabled={upgradeProcessing}>
+                        {upgradeProcessing ? (<><Loader2 size={16} className="admin-btn-loading-spinner" /> Processing...</>) : (<><CreditCard size={16} /> Confirm Payment</>)}
+                      </button>
+                    )}
+                  </>
+                )}
+                {upgradeStep === 'started' && (
+                  <>
+                    <button type="button" className="admin-btn admin-btn-secondary" onClick={closeUpgradeModal}>Cancel</button>
+                    <button type="button" className="admin-btn admin-btn-primary" onClick={handleConfirmPayment} disabled={upgradeProcessing}>
+                      {upgradeProcessing ? (<><Loader2 size={16} className="admin-btn-loading-spinner" /> Activating...</>) : (<><CheckCircle2 size={16} /> Confirm Payment</>)}
                     </button>
                   </>
                 )}
-                {paypalUpgradeStep === 'success' && (
-                  <button type="button" className="admin-btn admin-btn-primary" style={{ width: '100%', justifyContent: 'center' }} onClick={closePaypalUpgrade}>Done</button>
+                {upgradeStep === 'success' && (
+                  <button type="button" className="admin-btn admin-btn-primary" style={{ width: '100%', justifyContent: 'center' }} onClick={closeUpgradeModal}>Done</button>
                 )}
               </div>
             </div>
@@ -426,7 +631,7 @@ export function SubscriptionBilling() {
           </div>
           <div className="admin-table-wrap">
             <table className="admin-table">
-              <thead><tr><th>Transaction</th><th>Description</th><th>Status</th><th>Amount</th><th>Actions</th></tr></thead>
+              <thead><tr><th>Transaction</th><th>Description</th><th>Status</th><th>Amount</th><th>Action</th></tr></thead>
               <tbody>
                 {pageData.length > 0 ? pageData.map((item, idx) => (
                   <tr key={idx}>
@@ -437,7 +642,7 @@ export function SubscriptionBilling() {
                       </div>
                     </td>
                     <td><span className="admin-table-cell">{item.description}</span></td>
-                    <td><Badge status={item.status === 'Paid' ? 'Active' : 'Inactive'} /></td>
+                    <td><Badge status={item.status} /></td>
                     <td><span className="admin-table-cell">{item.amount}</span></td>
                     <td>
                       <div className="admin-table-actions"><IconButton icon={FileSearch} title="View" onClick={() => setViewingPayment(item)} className="admin-btn-view" /></div>

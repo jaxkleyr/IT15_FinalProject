@@ -11,11 +11,17 @@ public partial class Supplier
 
     public string SupplierName { get; set; } = null!;
 
-    public string ContactInfo { get; set; } = null!;
+    public string? ContactPerson { get; set; }
+
+    public string? Email { get; set; }
+
+    public string? ContactNumber { get; set; }
 
     public string Address { get; set; } = null!;
 
     public string Status { get; set; } = null!;
+
+    public DateTime? CreatedAt { get; set; }
 
     public virtual Company Company { get; set; } = null!;
 

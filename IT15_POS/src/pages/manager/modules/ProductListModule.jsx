@@ -9,12 +9,14 @@ import React, { useState, useEffect } from 'react'
 import { Plus, X, FileSearch, Edit3, Archive, RefreshCcw, Save, ArrowLeft, ImagePlus, Loader2 } from 'lucide-react'
 import { ManagerBadge, TableToolbar, useTableToolbar } from './_shared'
 import { Card, SectionHeader } from '../../admin/AdminComponents'
+import { usePagination, PaginationBar } from '../../admin/Pagination'
 import { exportTableToPdf } from '../../../utils/exportPdf'
 import { managerApi } from '../../../services/managerApi'
 import { poseraApiService } from '../../../services/poseraApiService'
 import { authService } from '../../../services/authService'
 import { useManagerToast } from '../../../contexts/ManagerToastContext'
 import { uploadImageToCloudinary } from '../../../services/cloudinaryService'
+import { activityLogger } from '../../../services/activityLogger'
 import '../../admin/admin-ui.css'
 
 // Normalize API response to { id, name } for brands/categories (admin uses Posera/C# API; manager may use Node)
@@ -101,6 +103,7 @@ export function ProductListModule() {
     if (p.expiry_date && !tb.inRange(p.expiry_date)) return false
     return true
   })
+  const pg = usePagination(filtered.length)
 
   /* Open add-product modal with empty form */
   const openAddModal = () => {
@@ -154,20 +157,24 @@ export function ProductListModule() {
       status: formData.status,
       image_url: formData.image_url || null,
     }
-    const done = () => {
+    const done = (id) => {
       setModalOpen(false)
       showSuccess(editingProduct ? 'Product updated.' : 'Product created.')
+      activityLogger.logCrud(editingProduct ? 'update' : 'create', 'Product', id ?? editingProduct?.product_id, payload?.product_name || '')
       setProductsLoadError(null)
       managerApi.getProducts().then((list) => setProducts(Array.isArray(list) ? list : [])).catch((err) => {
         showError(err && err.message ? err.message : 'Product saved but list could not refresh.')
       })
     }
     if (editingProduct) {
-      managerApi.updateProduct(editingProduct.product_id, payload).then(done).catch((err) => {
+      managerApi.updateProduct(editingProduct.product_id, payload).then(() => done(editingProduct.product_id)).catch((err) => {
         showError(err && err.message ? err.message : 'Failed to update product.')
       })
     } else {
-      managerApi.createProduct(payload).then(done).catch((err) => {
+      managerApi.createProduct(payload).then((res) => {
+        const id = res?.data?.productId ?? res?.productId ?? res?.data?.id
+        done(id)
+      }).catch((err) => {
         showError(err && err.message ? err.message : 'Failed to create product.')
       })
     }
@@ -178,6 +185,7 @@ export function ProductListModule() {
     const newStatus = showArchived ? 'Active' : 'Archived'
     managerApi.setProductStatus(id, newStatus).then(() => {
       setArchiveConfirm(null)
+      activityLogger.logCrud(showArchived ? 'restore' : 'archive', 'Product', id, newStatus)
       showSuccess(showArchived ? 'Product restored.' : 'Product archived.')
       managerApi.getProducts().then(setProducts).catch(() => {})
     }).catch((err) => {
@@ -234,6 +242,7 @@ export function ProductListModule() {
           <table className="admin-table">
             <thead>
               <tr>
+                <th style={{ width: 56 }}>Photo</th>
                 <th>Product Name</th>
                 <th>Brand</th>
                 <th>Category</th>
@@ -248,12 +257,19 @@ export function ProductListModule() {
             <tbody>
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={9} style={{ textAlign: 'center', padding: 40, color: 'rgba(255,255,255,0.5)' }}>
+                  <td colSpan={10} style={{ textAlign: 'center', padding: 40, color: 'rgba(255,255,255,0.5)' }}>
                     {products.length === 0 ? 'No products yet. Add your first product above.' : 'No products match the current filters.'}
                   </td>
                 </tr>
-              ) : filtered.map((p) => (
+              ) : pg.slice(filtered).map((p) => (
                 <tr key={p.product_id}>
+                  <td style={{ paddingLeft: 12, paddingRight: 4 }}>
+                    {p.image_url ? (
+                      <img src={p.image_url} alt={p.product_name} style={{ width: 36, height: 36, borderRadius: 8, objectFit: 'cover', display: 'block' }} />
+                    ) : (
+                      <div style={{ width: 36, height: 36, borderRadius: 8, background: 'rgba(255,255,255,0.06)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.65rem', color: 'rgba(255,255,255,0.3)' }}>N/A</div>
+                    )}
+                  </td>
                   <td className="admin-table-name">{p.product_name}</td>
                   <td className="admin-table-cell">{p.brand_name}</td>
                   <td className="admin-table-cell">{p.category_name}</td>
@@ -280,6 +296,7 @@ export function ProductListModule() {
             </tbody>
           </table>
         </div>
+        <PaginationBar page={pg.page} totalPages={pg.totalPages} setPage={pg.setPage} onPrev={pg.goPrev} onNext={pg.goNext} />
       </Card>
 
       {/* View product details modal (read-only) */}
@@ -291,6 +308,11 @@ export function ProductListModule() {
               <button type="button" className="admin-modal-close" onClick={() => setViewProduct(null)}><X size={22} /></button>
             </div>
             <div className="admin-modal-body">
+              {viewProduct.image_url && (
+                <div style={{ display: 'flex', justifyContent: 'center', paddingBottom: 12 }}>
+                  <img src={viewProduct.image_url} alt={viewProduct.product_name} style={{ width: 96, height: 96, borderRadius: 12, objectFit: 'cover', border: '1px solid rgba(255,255,255,0.1)' }} />
+                </div>
+              )}
               <div className="admin-modal-field"><label>Product Name</label><p className="admin-modal-value">{viewProduct.product_name}</p></div>
               <div className="admin-modal-field-row">
                 <div className="admin-modal-field"><label>Brand</label><p className="admin-modal-value">{viewProduct.brand_name}</p></div>

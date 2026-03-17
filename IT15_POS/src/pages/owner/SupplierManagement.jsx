@@ -12,7 +12,7 @@ import { useLocation } from 'react-router-dom'
 // Icons for toolbar actions, table actions, and modals
 import {
   Search, Filter, RefreshCcw, FileDown, Plus, Edit3, Archive, X, Loader2,
-  Save, ArrowLeft, FileSearch,
+  Save, ArrowLeft, FileSearch, CheckCircle2, XCircle,
 } from 'lucide-react'
 // Shared admin UI components
 import { Card, Badge, IconButton, SectionHeader } from '../admin/AdminComponents'
@@ -22,6 +22,7 @@ import { DateRangePicker } from '../admin/DateRangePicker'
 import { usePagination, PaginationBar } from '../admin/Pagination'
 // Owner API for suppliers and purchase orders
 import { ownerApiService } from '../../services/ownerApiService'
+import { activityLogger } from '../../services/activityLogger'
 import { exportTableToPdf } from '../../utils/exportPdf'
 // Base admin/owner styles
 import '../admin/admin-ui.css'
@@ -37,7 +38,7 @@ function mapSupplierToRow(s) {
     name: s.supplierName,
     contactPerson: s.contactPerson || '—',
     email: s.email || '—',
-    phone: s.phone || '—',
+    contactNumber: s.contactNumber || '—',
     address: s.address || '—',
     status: statusDisplay,
     created: s.createdAt ? new Date(s.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—',
@@ -85,11 +86,13 @@ export function SupplierManagement() {
   const [editOpen, setEditOpen] = useState(false)
   const [editingItem, setEditingItem] = useState(null)
   const [viewingItem, setViewingItem] = useState(null)
-  const [form, setForm] = useState({ name: '', contactPerson: '', email: '', phone: '', address: '', status: 'Active' })
+  const [form, setForm] = useState({ name: '', contactPerson: '', email: '', contactNumber: '', address: '', status: 'Active' })
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [archiveTarget, setArchiveTarget] = useState(null)
   const [archiveLoading, setArchiveLoading] = useState(false)
+  const [viewType, setViewType] = useState(null) // 'supplier' | 'po'
   const [toastMessage, setToastMessage] = useState('')
+  const [toastIsError, setToastIsError] = useState(false)
   const [toastExiting, setToastExiting] = useState(false)
 
   // Fetch suppliers and purchase orders from API
@@ -152,7 +155,7 @@ export function SupplierManagement() {
 
   // Column headers differ between supplier list and purchase history
   const columns = isList
-    ? ['Supplier', 'Contact Person', 'Status', 'Phone']
+    ? ['Supplier', 'Address', 'Contact Person', 'Email', 'Contact Number', 'Status']
     : ['PO Number', 'Supplier', 'Status', 'Total Amount']
 
   const statusOptions = isList ? ['All', 'Active', 'Inactive'] : ['All', 'Completed', 'Pending', 'Cancelled']
@@ -164,10 +167,10 @@ export function SupplierManagement() {
   const resetTableDate = () => { const def = getDefaultRange(); setTableDateRange(def); setAppliedDateFrom(''); setAppliedDateTo(''); setStatusFilter('All'); setSearchQuery('') }
 
   // Open create supplier dialog with a fresh form model
-  const openCreate = () => { setForm({ name: '', contactPerson: '', email: '', phone: '', address: '', status: 'Active' }); setCreateOpen(true) }
+  const openCreate = () => { setForm({ name: '', contactPerson: '', email: '', contactNumber: '', address: '', status: 'Active' }); setCreateOpen(true) }
   const closeCreate = () => { if (!isSubmitting) setCreateOpen(false) }
   // Open edit supplier dialog prefilled from the selected supplier
-  const openEdit = (item) => { setForm({ name: item.name, contactPerson: item.contactPerson, email: item.email, phone: item.phone, address: item.address, status: item.status }); setEditingItem(item); setEditOpen(true) }
+  const openEdit = (item) => { setForm({ name: item.name, contactPerson: item.contactPerson, email: item.email, contactNumber: item.contactNumber, address: item.address, status: item.status }); setEditingItem(item); setEditOpen(true) }
   const closeEdit = () => { if (!isSubmitting) { setEditOpen(false); setEditingItem(null) } }
 
   const handleSubmitCreate = async () => {
@@ -177,15 +180,18 @@ export function SupplierManagement() {
         supplierName: form.name,
         contactPerson: form.contactPerson,
         email: form.email,
-        phone: form.phone,
+        contactNumber: form.contactNumber,
         address: form.address,
         status: form.status,
       })
       if (res.ok && res.data) {
+        const data = res.data
+        activityLogger.logCrud('create', 'Supplier', data.supplierId ?? data.supplier_id ?? data.id, form.name)
         setSuppliersData((p) => [...p, mapSupplierToRow(res.data)])
         setCreateOpen(false)
+        setToastIsError(false)
         setToastMessage('Supplier created successfully.')
-      } else setToastMessage(res.message || 'Failed to create supplier.')
+      } else { setToastIsError(true); setToastMessage(res.message || 'Failed to create supplier.') }
     } finally { setIsSubmitting(false) }
   }
 
@@ -197,15 +203,17 @@ export function SupplierManagement() {
         supplierName: form.name,
         contactPerson: form.contactPerson,
         email: form.email,
-        phone: form.phone,
+        contactNumber: form.contactNumber,
         address: form.address,
         status: form.status,
       })
       if (res.ok && res.data) {
+        activityLogger.logCrud('update', 'Supplier', editingItem.id, form.name)
         setSuppliersData((prev) => prev.map((a) => a.id === editingItem.id ? mapSupplierToRow(res.data) : a))
         setEditOpen(false); setEditingItem(null)
+        setToastIsError(false)
         setToastMessage('Supplier updated successfully.')
-      } else setToastMessage(res.message || 'Failed to update supplier.')
+      } else { setToastIsError(true); setToastMessage(res.message || 'Failed to update supplier.') }
     } finally { setIsSubmitting(false) }
   }
 
@@ -219,8 +227,9 @@ export function SupplierManagement() {
         const displayStatus = showArchived ? 'Active' : 'Archived'
         setSuppliersData((prev) => prev.map((a) => a.id === archiveTarget.id ? { ...a, status: displayStatus } : a))
         setArchiveTarget(null)
+        setToastIsError(false)
         setToastMessage(showArchived ? 'Supplier restored.' : 'Supplier archived.')
-      } else setToastMessage(res.message || 'Failed to update status.')
+      } else { setToastIsError(true); setToastMessage(res.message || 'Failed to update status.') }
     } finally { setArchiveLoading(false) }
   }
 
@@ -228,7 +237,14 @@ export function SupplierManagement() {
   return (
     <div className="admin-module admin-module--full admin-animate-fade-in admin-module-with-overlay">
       {/* Global toast for supplier CRUD/archive feedback */}
-      {toastMessage && (<div className={`admin-toast ${toastExiting ? 'admin-toast--exiting' : ''}`}><span>{toastMessage}</span></div>)}
+      {toastMessage && (
+        <div className={`admin-toast ${toastIsError ? 'admin-toast--error' : 'admin-toast--success'} ${toastExiting ? 'admin-toast--exiting' : ''}`} role="status">
+          <div className="admin-toast__content">
+            {toastIsError ? <XCircle size={18} /> : <CheckCircle2 size={18} />}
+            <span>{toastMessage}</span>
+          </div>
+        </div>
+      )}
       <div className={showBlur ? 'admin-module-content admin-module-content--blurred' : 'admin-module-content'}>
         {/* Header with context‑aware title and actions for Supplier vs Purchase History */}
         <SectionHeader
@@ -285,8 +301,10 @@ export function SupplierManagement() {
                     type="button"
                     className="admin-btn admin-btn-primary admin-toolbar-export-pdf"
                     onClick={async () => {
-                      const cols = isList ? ['Supplier', 'Contact Person', 'Status', 'Phone'] : ['PO Number', 'Supplier', 'Status', 'Total Amount']
-                      const rows = filteredData.map((item) => isList ? [item.name || item.id, item.contactPerson || '—', item.status, item.phone || '—'] : [item.id, item.supplier || '—', item.status, item.totalAmount || '—'])
+                      const cols = isList ? ['Supplier', 'Address', 'Contact Person', 'Email', 'Contact Number', 'Status'] : ['PO Number', 'Supplier', 'Status', 'Total Amount']
+                      const rows = filteredData.map((item) => isList
+                        ? [item.name || item.id, item.address || '—', item.contactPerson || '—', item.email || '—', item.contactNumber || '—', item.status]
+                        : [item.id, item.supplier || '—', item.status, item.totalAmount || '—'])
                       await exportTableToPdf({ title: isList ? 'Supplier Directory' : 'Purchase History', subtitle: `Exported ${new Date().toLocaleString()} • ${filteredData.length} record(s)`, columns: cols, rows, filename: isList ? 'owner-suppliers.pdf' : 'owner-purchase-history.pdf' })
                     }}
                   >
@@ -310,21 +328,34 @@ export function SupplierManagement() {
                         <div><div className="admin-table-name">{isList ? item.name : item.id}</div><div className="admin-table-muted">{isList ? item.id : item.date}</div></div>
                       </div>
                     </td>
-                    <td><span className="admin-table-cell">{isList ? (item.contactPerson || '—') : (item.supplier || '—')}</span></td>
-                    <td><Badge status={item.status} /></td>
-                    <td><span className="admin-table-cell">{isList ? (item.phone || '—') : (item.totalAmount || '—')}</span></td>
+                    {isList ? (
+                      <>
+                        <td><span className="admin-table-cell" style={{ fontSize: '0.82rem', color: 'rgba(255,255,255,0.65)' }}>{item.address}</span></td>
+                        <td><span className="admin-table-cell">{item.contactPerson}</span></td>
+                        <td><span className="admin-table-cell" style={{ fontSize: '0.82rem' }}>{item.email}</span></td>
+                        <td><span className="admin-table-cell">{item.contactNumber}</span></td>
+                        <td><Badge status={item.status} /></td>
+                      </>
+                    ) : (
+                      <>
+                        <td><span className="admin-table-cell">{item.supplier || '—'}</span></td>
+                        <td><Badge status={item.status} /></td>
+                        <td><span className="admin-table-cell">{item.totalAmount || '—'}</span></td>
+                      </>
+                    )}
                     <td>
                       {isList ? (
                         showArchived ? (
                           <div className="admin-table-actions"><IconButton icon={RefreshCcw} title="Retrieve" onClick={() => setArchiveTarget(item)} className="admin-btn-archive" /></div>
                         ) : (
                           <div className="admin-table-actions">
+                            <IconButton icon={FileSearch} title="View" onClick={() => { setViewingItem(item); setViewType('supplier') }} className="admin-btn-view" />
                             <IconButton icon={Edit3} title="Edit" onClick={() => openEdit(item)} className="admin-btn-edit" />
                             <IconButton icon={Archive} title="Archive" onClick={() => setArchiveTarget(item)} className="admin-btn-archive" />
                           </div>
                         )
                       ) : (
-                        <div className="admin-table-actions"><IconButton icon={FileSearch} title="View" onClick={() => setViewingItem(item)} className="admin-btn-view" /></div>
+                        <div className="admin-table-actions"><IconButton icon={FileSearch} title="View" onClick={() => { setViewingItem(item); setViewType('po') }} className="admin-btn-view" /></div>
                       )}
                     </td>
                   </tr>
@@ -348,7 +379,7 @@ export function SupplierManagement() {
                 <div className="admin-modal-field"><label>Email</label><input type="email" className="admin-input" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} /></div>
               </div>
               <div className="admin-modal-field-row">
-                <div className="admin-modal-field"><label>Phone</label><input type="text" className="admin-input" value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))} /></div>
+                <div className="admin-modal-field"><label>Contact Number</label><input type="text" className="admin-input" value={form.contactNumber} onChange={(e) => setForm((f) => ({ ...f, contactNumber: e.target.value }))} /></div>
                 <div className="admin-modal-field">
                   <label>Status</label>
                   <select className="admin-input admin-modal-select" value={form.status} onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))}>
@@ -380,7 +411,7 @@ export function SupplierManagement() {
                 <div className="admin-modal-field"><label>Email</label><input type="email" className="admin-input" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} /></div>
               </div>
               <div className="admin-modal-field-row">
-                <div className="admin-modal-field"><label>Phone</label><input type="text" className="admin-input" value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))} /></div>
+                <div className="admin-modal-field"><label>Contact Number</label><input type="text" className="admin-input" value={form.contactNumber} onChange={(e) => setForm((f) => ({ ...f, contactNumber: e.target.value }))} /></div>
                 <div className="admin-modal-field"><label>Status</label><select className="admin-input admin-modal-select" value={form.status} onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))}><option value="Active">Active</option><option value="Inactive">Inactive</option></select></div>
               </div>
               <div className="admin-modal-field"><label>Address</label><input type="text" className="admin-input" value={form.address} onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))} /></div>
@@ -411,27 +442,46 @@ export function SupplierManagement() {
         </div>
       )}
 
-      {/* ===================== View Purchase Order Modal ===================== */}
-      {viewingItem && (
-        <div className="admin-modal-backdrop" onClick={() => setViewingItem(null)}>
+      {/* ===================== View Supplier Modal ===================== */}
+      {viewingItem && viewType === 'supplier' && (
+        <div className="admin-modal-backdrop" onClick={() => { setViewingItem(null); setViewType(null) }}>
           <div className="admin-modal-dialog" onClick={(e) => e.stopPropagation()}>
-            <div className="admin-modal-header"><h3 className="admin-modal-title">Purchase Order Details</h3><button type="button" className="admin-modal-close" onClick={() => setViewingItem(null)}><X size={20} /></button></div>
-            <div className="admin-modal-body">
-              <div className="admin-modal-field"><label>PO Number</label><p style={{ color: 'rgba(255,255,255,0.9)', margin: '4px 0 0' }}>{viewingItem.id}</p></div>
-              <div className="admin-modal-field-row">
-                <div className="admin-modal-field"><label>Supplier</label><p style={{ color: 'rgba(255,255,255,0.9)', margin: '4px 0 0' }}>{viewingItem.supplier}</p></div>
-                <div className="admin-modal-field"><label>Items</label><p style={{ color: 'rgba(255,255,255,0.9)', margin: '4px 0 0' }}>{viewingItem.items}</p></div>
-              </div>
-              <div className="admin-modal-field-row">
-                <div className="admin-modal-field"><label>Total Amount</label><p style={{ color: 'rgba(255,255,255,0.9)', margin: '4px 0 0' }}>{viewingItem.totalAmount}</p></div>
-                <div className="admin-modal-field"><label>Status</label><div style={{ marginTop: '4px' }}><Badge status={viewingItem.status} /></div></div>
-              </div>
-              <div className="admin-modal-field-row">
-                <div className="admin-modal-field"><label>Order Date</label><p style={{ color: 'rgba(255,255,255,0.9)', margin: '4px 0 0' }}>{viewingItem.date}</p></div>
-                <div className="admin-modal-field"><label>Received Date</label><p style={{ color: 'rgba(255,255,255,0.9)', margin: '4px 0 0' }}>{viewingItem.receivedDate}</p></div>
-              </div>
+            <div className="admin-modal-header">
+              <h3 className="admin-modal-title">View Supplier</h3>
+              <button type="button" className="admin-modal-close" onClick={() => { setViewingItem(null); setViewType(null) }}><X size={20} /></button>
             </div>
-            <div className="admin-modal-actions"><button type="button" className="admin-btn admin-btn-secondary" onClick={() => setViewingItem(null)}>Close</button></div>
+            <div className="admin-modal-body">
+              <div className="admin-modal-field"><label>Supplier Name</label><div className="admin-modal-select admin-modal-select--readonly">{viewingItem.name}</div></div>
+              <div className="admin-modal-field"><label>ID</label><div className="admin-modal-select admin-modal-select--readonly">{viewingItem.id}</div></div>
+              <div className="admin-modal-field"><label>Address</label><div className="admin-modal-select admin-modal-select--readonly">{viewingItem.address || '—'}</div></div>
+              <div className="admin-modal-field"><label>Contact Person</label><div className="admin-modal-select admin-modal-select--readonly">{viewingItem.contactPerson || '—'}</div></div>
+              <div className="admin-modal-field"><label>Email</label><div className="admin-modal-select admin-modal-select--readonly">{viewingItem.email || '—'}</div></div>
+              <div className="admin-modal-field"><label>Contact Number</label><div className="admin-modal-select admin-modal-select--readonly">{viewingItem.contactNumber || '—'}</div></div>
+              <div className="admin-modal-field"><label>Status</label><div className="admin-modal-select admin-modal-select--readonly"><Badge status={viewingItem.status} /></div></div>
+              <div className="admin-modal-field"><label>Date created</label><div className="admin-modal-select admin-modal-select--readonly">{viewingItem.created || '—'}</div></div>
+            </div>
+            <div className="admin-modal-actions">
+              <button type="button" className="admin-btn admin-btn-primary" onClick={() => { setViewingItem(null); setViewType(null) }}>Close</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ===================== View Purchase Order Modal ===================== */}
+      {viewingItem && viewType === 'po' && (
+        <div className="admin-modal-backdrop" onClick={() => { setViewingItem(null); setViewType(null) }}>
+          <div className="admin-modal-dialog" onClick={(e) => e.stopPropagation()}>
+            <div className="admin-modal-header"><h3 className="admin-modal-title">Purchase Order Details</h3><button type="button" className="admin-modal-close" onClick={() => { setViewingItem(null); setViewType(null) }}><X size={20} /></button></div>
+            <div className="admin-modal-body">
+              <div className="admin-modal-field"><label>PO Number</label><div className="admin-modal-select admin-modal-select--readonly">{viewingItem.id}</div></div>
+              <div className="admin-modal-field"><label>Supplier</label><div className="admin-modal-select admin-modal-select--readonly">{viewingItem.supplier || '—'}</div></div>
+              <div className="admin-modal-field"><label>Items</label><div className="admin-modal-select admin-modal-select--readonly">{viewingItem.items ?? '—'}</div></div>
+              <div className="admin-modal-field"><label>Total Amount</label><div className="admin-modal-select admin-modal-select--readonly">{viewingItem.totalAmount || '—'}</div></div>
+              <div className="admin-modal-field"><label>Status</label><div className="admin-modal-select admin-modal-select--readonly"><Badge status={viewingItem.status} /></div></div>
+              <div className="admin-modal-field"><label>Order Date</label><div className="admin-modal-select admin-modal-select--readonly">{viewingItem.date || '—'}</div></div>
+              <div className="admin-modal-field"><label>Received Date</label><div className="admin-modal-select admin-modal-select--readonly">{viewingItem.receivedDate || '—'}</div></div>
+            </div>
+            <div className="admin-modal-actions"><button type="button" className="admin-btn admin-btn-primary" onClick={() => { setViewingItem(null); setViewType(null) }}>Close</button></div>
           </div>
         </div>
       )}

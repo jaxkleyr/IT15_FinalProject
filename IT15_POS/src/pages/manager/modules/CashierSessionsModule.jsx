@@ -4,7 +4,7 @@
             sessions, transactions, sales, returns, cash variance.
    ---------------------------------------------------------- */
 
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useCallback } from 'react'
 import { FileSearch, X, Loader2 } from 'lucide-react'
 import { ManagerBadge, TableToolbar, useTableToolbar } from './_shared'
 import { Card, SectionHeader } from '../../admin/AdminComponents'
@@ -12,6 +12,7 @@ import { exportTableToPdf } from '../../../utils/exportPdf'
 import { managerApi } from '../../../services/managerApi'
 import { useManagerToast } from '../../../contexts/ManagerToastContext'
 import '../../admin/admin-ui.css'
+import { usePagination, PaginationBar } from '../../admin/Pagination'
 
 export function CashierSessionsModule() {
   const { showError } = useManagerToast()
@@ -20,16 +21,23 @@ export function CashierSessionsModule() {
   const tb = useTableToolbar(['All', 'Open', 'Closed'])
   const [viewSession, setViewSession] = useState(null)
 
-  useEffect(() => {
+  const fetchSessions = useCallback(() => {
     setLoading(true)
-    managerApi.getCashierSessionsReport()
+    managerApi.getCashierSessionsReport(tb.appliedFrom || null, tb.appliedTo || null)
       .then((list) => setSessions(Array.isArray(list) ? list : []))
       .catch((err) => {
         showError(err && err.message ? err.message : 'Failed to load cashier sessions.')
         setSessions([])
       })
       .finally(() => setLoading(false))
-  }, [showError])
+  }, [showError, tb.appliedFrom, tb.appliedTo])
+
+  useEffect(() => { fetchSessions() }, [fetchSessions])
+
+  useEffect(() => {
+    const t = setInterval(fetchSessions, 30000)
+    return () => clearInterval(t)
+  }, [fetchSessions])
 
   const filtered = sessions.filter(s => {
     if (tb.searchTerm && !((s.cashier || '').toLowerCase().includes(tb.searchTerm.toLowerCase()) || String(s.session_id).includes(tb.searchTerm))) return false
@@ -37,6 +45,7 @@ export function CashierSessionsModule() {
     if (s.opened_at && !tb.inRange(s.opened_at)) return false
     return true
   })
+  const pg = usePagination(filtered.length)
   const activeSessions = sessions.filter(s => (s.status || '').toLowerCase() === 'open')
   return (
     <div className="admin-module admin-animate-fade-in">
@@ -51,8 +60,8 @@ export function CashierSessionsModule() {
           <h3 className="admin-stat-value">{loading ? '—' : [...new Set(sessions.map(s => s.cashier))].length}</h3>
         </Card>
         <Card className="admin-stat-card" hover>
-          <div className="admin-stat-card-row admin-stat-card-row--top"><p className="admin-stat-label">Today's Total Sales</p></div>
-          <h3 className="admin-stat-value">₱{loading ? '—' : activeSessions.reduce((s, a) => s + (a.total_sales || 0), 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</h3>
+          <div className="admin-stat-card-row admin-stat-card-row--top"><p className="admin-stat-label">Total Sales</p></div>
+          <h3 className="admin-stat-value">₱{loading ? '—' : sessions.reduce((s, a) => s + (a.total_sales || 0), 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</h3>
         </Card>
         <Card className="admin-stat-card" hover>
           <div className="admin-stat-card-row admin-stat-card-row--top"><p className="admin-stat-label">Cash Variance Alerts</p></div>
@@ -117,7 +126,7 @@ export function CashierSessionsModule() {
                 <th>Returns</th>
                 <th>Variance</th>
                 <th>Status</th>
-                <th>Actions</th>
+                <th>Action</th>
               </tr>
             </thead>
             <tbody>
@@ -125,7 +134,7 @@ export function CashierSessionsModule() {
                 <tr><td colSpan={10} className="admin-table-cell" style={{ textAlign: 'center', padding: 32 }}><Loader2 size={24} className="admin-spin" /> Loading...</td></tr>
               ) : filtered.length === 0 ? (
                 <tr><td colSpan={10} className="admin-table-empty">No sessions found.</td></tr>
-              ) : filtered.map(s => (
+              ) : pg.slice(filtered).map(s => (
                 <tr key={s.session_id}>
                   <td className="admin-table-cell" style={{ fontFamily: 'monospace', fontWeight: 600 }}>#{s.session_id}</td>
                   <td className="admin-table-cell">{s.cashier}</td>
@@ -142,6 +151,7 @@ export function CashierSessionsModule() {
             </tbody>
           </table>
         </div>
+        <PaginationBar page={pg.page} totalPages={pg.totalPages} setPage={pg.setPage} onPrev={pg.goPrev} onNext={pg.goNext} />
       </Card>
       {viewSession && (
         <div className="admin-modal-backdrop" onClick={() => setViewSession(null)}>
@@ -157,9 +167,9 @@ export function CashierSessionsModule() {
                 <div><p className="admin-field-label">Closed At</p><p className="admin-field-value">{viewSession.closed_at ? new Date(viewSession.closed_at).toLocaleString() : 'Still open'}</p></div>
                 <div><p className="admin-field-label">Opening Cash</p><p className="admin-field-value">₱{Number(viewSession.opening_cash || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</p></div>
                 <div><p className="admin-field-label">Transactions</p><p className="admin-field-value" style={{ fontWeight: 700 }}>{viewSession.transactions}</p></div>
-                <div><p className="admin-field-label">Total Sales</p><p className="admin-field-value" style={{ fontWeight: 700, color: 'rgba(34,197,94,0.95)' }}>₱{viewSession.total_sales.toLocaleString()}</p></div>
-                <div><p className="admin-field-label">Returns</p><p className="admin-field-value" style={{ color: viewSession.returns > 0 ? 'rgba(239,68,68,0.9)' : 'inherit' }}>{viewSession.returns} (₱{viewSession.return_amount.toLocaleString()})</p></div>
-                <div><p className="admin-field-label">Cash Variance</p><p className="admin-field-value" style={{ fontWeight: 700, color: viewSession.variance < 0 ? 'rgba(239,68,68,0.9)' : viewSession.variance > 0 ? 'rgba(251,191,36,0.9)' : 'rgba(34,197,94,0.9)' }}>{viewSession.variance === 0 ? '₱0 (Balanced)' : `${viewSession.variance > 0 ? '+' : ''}₱${viewSession.variance.toLocaleString()}`}</p></div>
+                <div><p className="admin-field-label">Total Sales</p><p className="admin-field-value" style={{ fontWeight: 700, color: 'rgba(34,197,94,0.95)' }}>₱{Number(viewSession.total_sales ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</p></div>
+                <div><p className="admin-field-label">Returns</p><p className="admin-field-value" style={{ color: (viewSession.returns ?? 0) > 0 ? 'rgba(239,68,68,0.9)' : 'inherit' }}>{viewSession.returns ?? 0} (₱{Number(viewSession.return_amount ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })})</p></div>
+                <div><p className="admin-field-label">Cash Variance</p><p className="admin-field-value" style={{ fontWeight: 700, color: (viewSession.variance ?? 0) < 0 ? 'rgba(239,68,68,0.9)' : (viewSession.variance ?? 0) > 0 ? 'rgba(251,191,36,0.9)' : 'rgba(34,197,94,0.9)' }}>{(viewSession.variance ?? 0) === 0 ? '₱0 (Balanced)' : `${(viewSession.variance ?? 0) > 0 ? '+' : ''}₱${Number(viewSession.variance ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`}</p></div>
               </div>
             </div>
           </div>

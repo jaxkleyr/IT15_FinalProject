@@ -31,8 +31,13 @@ import {
   AlertCircle,
 } from 'lucide-react'
 
+// Branding assets
+import poseraLogo from '../../assets/posera-logo.png'
+import poseraDark from '../../assets/posera-dark.png'
+
 // Domain services
 import { authService } from '../../services/authService'
+import { poseraApiService } from '../../services/poseraApiService'
 import { themeService } from '../../services/themeService'
 import { notificationsService } from '../../services/notificationsService'
 import { useBackendHealth } from '../../hooks/useBackendHealth'
@@ -167,6 +172,10 @@ export function AdminLayout() {
   const location = useLocation()
   const isMobile = useIsMobile()
 
+  const [theme, setTheme] = useState(() =>
+    document.documentElement.getAttribute('data-theme') || themeService.getTheme()
+  )
+
   // Sidebar interaction & layout state
   const [expandedGroup, setExpandedGroup] = useState(null)
   const [collapsed, setCollapsed] = useState(() => window.innerWidth <= 768)
@@ -181,6 +190,13 @@ export function AdminLayout() {
 
   // Backend connectivity (same URL for all roles)
   const { serverUnavailable, retryHealth } = useBackendHealth()
+
+  // Keep logo in sync when user toggles light/dark theme
+  useEffect(() => {
+    const handler = () => setTheme(themeService.getTheme())
+    window.addEventListener('posera-theme-changed', handler)
+    return () => window.removeEventListener('posera-theme-changed', handler)
+  }, [])
 
   // Prompt any user (admin, superadmin, etc.) to change default password when flagged on login
   const [showDefaultPwPrompt, setShowDefaultPwPrompt] = useState(false)
@@ -222,12 +238,11 @@ export function AdminLayout() {
   // Notifications: load from API and filter by notification preferences
   const [notifications, setNotifications] = useState([])
   const [notificationsLoading, setNotificationsLoading] = useState(false)
-  useEffect(() => {
-    let isMounted = true
+
+  function loadNotifications() {
     setNotificationsLoading(true)
     notificationsService.fetchNotifications()
       .then((list) => {
-        if (!isMounted) return
         setNotifications(list.map((n) => ({
           id: n.id,
           title: n.title,
@@ -237,14 +252,48 @@ export function AdminLayout() {
           read: n.read,
         })))
       })
-      .catch(() => { if (isMounted) setNotifications([]) })
-      .finally(() => { if (isMounted) setNotificationsLoading(false) })
-    return () => { isMounted = false }
+      .catch(() => { setNotifications([]) })
+      .finally(() => { setNotificationsLoading(false) })
+  }
+
+  useEffect(() => {
+    loadNotifications()
+    window.addEventListener('posera_notification_prefs_updated', loadNotifications)
+    return () => window.removeEventListener('posera_notification_prefs_updated', loadNotifications)
   }, [])
 
   // Get user initials for avatar
   const email = user?.email || 'Admin'
-  const initial = email.charAt(0).toUpperCase()
+  const username = email.split('@')[0]
+  const initial = username.charAt(0).toUpperCase()
+
+  const [profileImageUrl, setProfileImageUrl] = useState(() => {
+    try {
+      const uid = authService.getUserId()
+      return uid ? window.localStorage.getItem(`posera_profile_image_${uid}`) || null : null
+    } catch { return null }
+  })
+  useEffect(() => {
+    const handler = () => {
+      const uid = authService.getUserId()
+      setProfileImageUrl(uid ? window.localStorage.getItem(`posera_profile_image_${uid}`) || null : null)
+    }
+    window.addEventListener('posera_profile_image_updated', handler)
+    return () => window.removeEventListener('posera_profile_image_updated', handler)
+  }, [])
+
+  // Fetch profile image from backend on mount so it shows on any device
+  useEffect(() => {
+    const uid = authService.getUserId()
+    if (!uid) return
+    poseraApiService.get(`/api/users/${uid}`).then((res) => {
+      if (res.ok && res.data?.profileImageUrl) {
+        const url = res.data.profileImageUrl
+        try { window.localStorage.setItem(`posera_profile_image_${uid}`, url) } catch { /* ignore */ }
+        setProfileImageUrl(url)
+      }
+    }).catch(() => {})
+  }, [])
 
   // When opening the notifications dropdown, mark all notifications as read
   function toggleNotifications() {
@@ -384,9 +433,11 @@ export function AdminLayout() {
       <aside className={`admin-sidebar ${collapsed ? 'collapsed' : ''}`}>
         {/* Sidebar branding / role label */}
         <div className="admin-sidebar-brand">
-          <span className="admin-sidebar-logo">POSÉRA</span>
-          <span className="admin-sidebar-logo-mini">P</span>
-          <span className="admin-sidebar-role">Superadmin</span>
+          <img
+            src={theme === 'dark' ? poseraDark : poseraLogo}
+            alt="POSÉRA logo"
+            className="admin-sidebar-logo-image"
+          />
         </div>
 
         {/* Primary sidebar navigation */}
@@ -442,6 +493,12 @@ export function AdminLayout() {
             )
           )}
         </nav>
+
+        {/* Role indicator */}
+        <div className="sidebar-role-badge">
+          <div className="sidebar-role-dot" />
+          <span className="sidebar-role-label">Super Admin</span>
+        </div>
       </aside>
 
       {/* Main body: navbar + routed content */}
@@ -468,6 +525,9 @@ export function AdminLayout() {
                 onClick={toggleNotifications}
               >
                 <Bell size={20} />
+                {notifications.filter((n) => !n.read).length > 0 && (
+                  <span className="admin-navbar-notif-badge">{notifications.filter((n) => !n.read).length}</span>
+                )}
               </button>
               {notificationsOpen && (
                 <>
@@ -512,10 +572,10 @@ export function AdminLayout() {
                 aria-haspopup="true"
                 title="Account menu"
               >
-                <div className="admin-navbar-user-avatar">
-                  {initial}
+                <div className="admin-navbar-user-avatar" style={profileImageUrl ? { padding: 0, overflow: 'hidden' } : {}}>
+                  {profileImageUrl ? <img src={profileImageUrl} alt="Profile" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }} /> : initial}
                 </div>
-                <span className="admin-navbar-user-email">{email}</span>
+                <span className="admin-navbar-user-email">{username}</span>
                 <ChevronDown size={16} className="admin-navbar-user-chevron" />
               </button>
               {profileMenuOpen && (

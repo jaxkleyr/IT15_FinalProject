@@ -12,6 +12,7 @@ import { exportTableToPdf } from '../../../utils/exportPdf'
 import { managerApi } from '../../../services/managerApi'
 import { useManagerToast } from '../../../contexts/ManagerToastContext'
 import '../../admin/admin-ui.css'
+import { usePagination, PaginationBar } from '../../admin/Pagination'
 
 export function ExpiryMonitoringModule() {
   const { showError, showSuccess } = useManagerToast()
@@ -46,6 +47,8 @@ export function ExpiryMonitoringModule() {
     if (item.expiry_date && !tb.inRange(item.expiry_date)) return false
     return true
   })
+  const pgFiltered = usePagination(filtered.length)
+  const pgRequests = usePagination(discountRequests.length)
   const expiringCount = rows.filter(r => r.days_left <= 7 && r.days_left > 0).length
   const expiredCount = rows.filter(r => r.days_left <= 0).length
 
@@ -169,7 +172,7 @@ export function ExpiryMonitoringModule() {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((item, i) => (
+              {pgFiltered.slice(filtered).map((item, i) => (
                 <tr key={item.product_id || i}>
                   <td className="admin-table-name">{item.product_name}</td>
                   <td className="admin-table-cell">{item.expiry_date}</td>
@@ -185,7 +188,7 @@ export function ExpiryMonitoringModule() {
                       <div className="admin-table-actions" style={{ flexWrap: 'wrap' }}>
                         <button type="button" className="admin-icon-btn admin-btn-view" title="View Details" onClick={() => setViewItem(item)}><FileSearch size={18} /></button>
                         <button type="button" className="admin-icon-btn admin-btn-edit" title="Request Discount" onClick={() => setPriceRequestItem(item)}><Percent size={18} /></button>
-                        <button type="button" className="admin-icon-btn admin-btn-reject" title="Record disposal" onClick={() => {
+                        <button type="button" className="admin-icon-btn admin-btn-reject" title="Record Disposal" onClick={() => {
                           setAdjustItem(item)
                           setAdjustForm({ quantity_change: item.stock_remaining ? String(-item.stock_remaining) : '-1', reason: 'Expired / disposed' })
                         }}><Package size={18} /></button>
@@ -197,6 +200,7 @@ export function ExpiryMonitoringModule() {
             </tbody>
           </table>
         </div>
+        <PaginationBar page={pgFiltered.page} totalPages={pgFiltered.totalPages} setPage={pgFiltered.setPage} onPrev={pgFiltered.goPrev} onNext={pgFiltered.goNext} />
       </Card>
 
       {discountRequests.length > 0 && (
@@ -218,7 +222,7 @@ export function ExpiryMonitoringModule() {
                 </tr>
               </thead>
               <tbody>
-                {discountRequests.map((r) => (
+                {pgRequests.slice(discountRequests).map((r) => (
                   <tr key={r.request_id}>
                     <td className="admin-table-cell" style={{ fontFamily: 'monospace' }}>{r.request_id}</td>
                     <td className="admin-table-name">{r.product_name || '—'}</td>
@@ -231,6 +235,7 @@ export function ExpiryMonitoringModule() {
               </tbody>
             </table>
           </div>
+          <PaginationBar page={pgRequests.page} totalPages={pgRequests.totalPages} setPage={pgRequests.setPage} onPrev={pgRequests.goPrev} onNext={pgRequests.goNext} />
         </Card>
       )}
 

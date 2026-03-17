@@ -5,7 +5,7 @@
             subscription trend data.
    ============================================================ */
 
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Store,
@@ -22,7 +22,8 @@ import { Card, SectionHeader } from '../AdminComponents'
 import { DateRangePicker } from '../DateRangePicker'
 import { EChartsBar, EChartsLine, EChartsPie } from '../../../components/charts'
 import { poseraApiService } from '../../../services/poseraApiService'
-import { exportTableToPdf } from '../../../utils/exportPdf'
+import { exportReportToPdf } from '../../../utils/exportPdf'
+import { useDashboardRefresh } from '../../../hooks/useDashboardRefresh'
 import '../admin-ui.css'
 
 import { DASHBOARD_DAILY_LABELS, DASHBOARD_MONTHLY_LABELS } from './_shared'
@@ -56,6 +57,8 @@ export function DashboardModule() {
   })
   // Dropdown visibility for filter (daily/monthly/annual)
   const [dashboardSortOpen, setDashboardSortOpen] = useState(false)
+  // When true, charts render in light theme so PDF export has visible labels/numbers (dark text on white)
+  const [pdfExportMode, setPdfExportMode] = useState(false)
   // Ref for click-outside detection to close filter dropdown
   const dashboardSortRef = useRef(null)
 
@@ -70,10 +73,13 @@ export function DashboardModule() {
   }, [dashboardSortOpen])
 
   // Apply current date range to filter state
-  const applyFilters = () => setAppliedRange({
-    from: dateRange.start ? dateRange.start.toISOString().slice(0, 10) : '',
-    to: dateRange.end ? dateRange.end.toISOString().slice(0, 10) : '',
-  })
+  const applyFilters = (range) => {
+    const r = range || dateRange
+    setAppliedRange({
+      from: r.start ? r.start.toISOString().slice(0, 10) : '',
+      to: r.end ? r.end.toISOString().slice(0, 10) : '',
+    })
+  }
   // Reset date range and filter to default (current month)
   const resetFilters = () => {
     const def = getDefaultRange()
@@ -99,21 +105,31 @@ export function DashboardModule() {
   const chartRefPie = useRef(null)
   const chartRefTrend = useRef(null)
 
-  useEffect(() => {
+    const fetchDashboard = useCallback(() => {
     setDashboardLoading(true)
     const from = appliedRange.from || undefined
     const to = appliedRange.to || undefined
     Promise.all([
-      poseraApiService.get('/api/dashboard/stats'),
+      poseraApiService.get(`/api/dashboard/stats?from=${from || ''}&to=${to || ''}`),
       poseraApiService.get(`/api/dashboard/charts?period=${sortFilter}&from=${from || ''}&to=${to || ''}`),
     ]).then(([statsRes, chartsRes]) => {
       setDashboardLoading(false)
       if (statsRes.ok && statsRes.data) {
         const d = statsRes.data
+        const fmtDelta = (val) => {
+          if (!val) return ''
+          const sign = val > 0 ? '+' : ''
+          return `${sign}${val.toLocaleString()}`
+        }
+        const fmtCurrencyDelta = (val) => {
+          if (!val) return ''
+          const sign = val > 0 ? '+' : ''
+          return `${sign}₱${Math.abs(val).toLocaleString()}`
+        }
         setStats([
-          { label: 'Total Stores', value: (d.totalStores ?? 0).toLocaleString(), change: '', trend: 'up', icon: Store, colorClass: 'admin-stat-icon--blue' },
-          { label: 'Active Subscriptions', value: (d.activeSubscriptions ?? 0).toLocaleString(), change: '', trend: 'up', icon: CreditCard, colorClass: 'admin-stat-icon--emerald' },
-          { label: 'Monthly Revenue', value: `₱${Number(d.monthlyRevenue ?? 0).toLocaleString()}`, change: '', trend: 'up', icon: TrendingUp, colorClass: 'admin-stat-icon--indigo' },
+          { label: 'Total Stores', value: (d.totalStores ?? 0).toLocaleString(), change: fmtDelta(d.totalStoresDelta), trend: (d.totalStoresDelta ?? 0) >= 0 ? 'up' : 'down', icon: Store, colorClass: 'admin-stat-icon--blue' },
+          { label: 'Active Subscriptions', value: (d.activeSubscriptions ?? 0).toLocaleString(), change: fmtDelta(d.activeSubscriptionsDelta), trend: (d.activeSubscriptionsDelta ?? 0) >= 0 ? 'up' : 'down', icon: CreditCard, colorClass: 'admin-stat-icon--emerald' },
+          { label: 'Monthly Revenue', value: `₱${Number(d.monthlyRevenue ?? 0).toLocaleString()}`, change: fmtCurrencyDelta(d.monthlyRevenueDelta), trend: (d.monthlyRevenueDelta ?? 0) >= 0 ? 'up' : 'down', icon: TrendingUp, colorClass: 'admin-stat-icon--indigo' },
           { label: 'System Alerts', value: String(d.systemAlertsCount ?? 0), change: '', trend: 'down', icon: AlertCircle, colorClass: 'admin-stat-icon--amber' },
         ])
       }
@@ -124,6 +140,11 @@ export function DashboardModule() {
       }
     }).catch(() => { setDashboardLoading(false); setCharts(null) })
   }, [appliedRange.from, appliedRange.to, sortFilter])
+
+  useEffect(() => { fetchDashboard() }, [fetchDashboard])
+
+  // Auto-refresh when user returns to tab and every 60s so new subscriptions and revenue stay in sync
+  useDashboardRefresh(fetchDashboard, { pollIntervalMs: 60000 })
 
   const revenueLabels = charts?.revenueLabels?.length ? charts.revenueLabels : (sortFilter === 'daily' ? DASHBOARD_DAILY_LABELS : DASHBOARD_MONTHLY_LABELS)
   const revenueBars = charts?.revenueSeries?.length ? charts.revenueSeries.map((v) => Number(v)) : (sortFilter === 'daily' ? [0, 0, 0, 0, 0, 0, 0] : [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
@@ -194,10 +215,23 @@ export function DashboardModule() {
           type="button"
           className="admin-btn admin-btn-primary admin-dashboard-export-pdf"
           onClick={async () => {
+            // Render charts in light theme so labels/numbers are dark and visible in PDF
+            setPdfExportMode(true)
+            // Wait for React to re-render charts with light theme, then for ECharts to paint
+            await new Promise((r) => setTimeout(r, 100))
+            await new Promise((r) => requestAnimationFrame(r))
+            await new Promise((r) => setTimeout(r, 700))
             const getChartData = (ref) => {
               try {
-                const inst = ref?.current?.getEchartsInstance?.()
-                return inst ? inst.getDataURL({ type: 'png', pixelRatio: 2 }) : null
+                const echartsRef = ref?.current
+                const inst = typeof echartsRef?.getEchartsInstance === 'function' ? echartsRef.getEchartsInstance() : null
+                return inst
+                  ? inst.getDataURL({
+                      type: 'png',
+                      pixelRatio: 2,
+                      backgroundColor: '#ffffff',
+                    })
+                  : null
               } catch { return null }
             }
             const chartItems = [
@@ -216,14 +250,19 @@ export function DashboardModule() {
               rows.push(['Date range', `${appliedRange.from || '—'} to ${appliedRange.to || '—'}`])
             }
             rows.push(['Period', sortFilter.charAt(0).toUpperCase() + sortFilter.slice(1)])
-            await exportTableToPdf({
+
+            await exportReportToPdf({
               title: 'Platform Overview (Admin Dashboard)',
               subtitle: `Exported ${new Date().toLocaleString()}`,
-              columns,
-              rows,
               filename: 'admin-dashboard.pdf',
-              charts: chartsForPdf,
+              sections: [
+                {
+                  charts: chartsForPdf,
+                  tables: [{ columns, rows }],
+                },
+              ],
             })
+            setPdfExportMode(false)
           }}
         >
           <FileDown size={18} /> Export to PDF
@@ -279,7 +318,7 @@ export function DashboardModule() {
           <div className="admin-chart-header">
             <h3 className="admin-chart-title">Revenue Analytics</h3>
           </div>
-          <EChartsBar ref={chartRefRevenue} categories={revenueLabels} series={revenueBars} height={220} valueFormatter="₱%sk" />
+          <EChartsBar ref={chartRefRevenue} categories={revenueLabels} series={revenueBars} height={220} valueFormatter="₱%sk" theme={pdfExportMode ? 'light' : null} />
           <div className="admin-chart-interpretation">
             <strong>Super Admin insight:</strong> {revenueInterpretation}
           </div>
@@ -292,7 +331,7 @@ export function DashboardModule() {
           <div className="admin-chart-header">
             <h3 className="admin-chart-title">Revenue Trend (Line)</h3>
           </div>
-          <EChartsLine ref={chartRefLine} categories={storeSignupLabels} series={storeSignupBars} height={220} />
+          <EChartsLine ref={chartRefLine} categories={storeSignupLabels} series={storeSignupBars} height={220} theme={pdfExportMode ? 'light' : null} />
           <div className="admin-chart-interpretation">
             <strong>Super Admin insight:</strong> {storeSignupInterpretation}
           </div>
@@ -305,7 +344,7 @@ export function DashboardModule() {
           <div className="admin-chart-header">
             <h3 className="admin-chart-title">New Store Signups</h3>
           </div>
-          <EChartsBar ref={chartRefSignups} categories={storeSignupLabels} series={storeSignupBars} height={220} />
+          <EChartsBar ref={chartRefSignups} categories={storeSignupLabels} series={storeSignupBars} height={220} theme={pdfExportMode ? 'light' : null} />
           <div className="admin-chart-interpretation">
             <strong>Super Admin insight:</strong> {storeSignupInterpretation}
           </div>
@@ -318,7 +357,7 @@ export function DashboardModule() {
           <div className="admin-chart-header">
             <h3 className="admin-chart-title">Subscriptions by Plan (Pie)</h3>
           </div>
-          <EChartsPie ref={chartRefPie} data={pieData} height={240} />
+          <EChartsPie ref={chartRefPie} data={pieData} height={240} theme={pdfExportMode ? 'light' : null} />
           <div className="admin-chart-interpretation">
             <strong>Super Admin insight:</strong> Basic leads; consider promotions to Premium and Enterprise to increase ARPU.
           </div>
@@ -334,7 +373,7 @@ export function DashboardModule() {
           <div className="admin-chart-header">
             <h3 className="admin-chart-title">Subscription Trend (Active %)</h3>
           </div>
-          <EChartsBar ref={chartRefTrend} categories={trendLabels.length ? trendLabels : ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul']} series={trendSeries.length ? trendSeries : [0, 0, 0, 0, 0, 0, 0]} height={220} valueFormatter="%s%" />
+          <EChartsBar ref={chartRefTrend} categories={trendLabels.length ? trendLabels : ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul']} series={trendSeries.length ? trendSeries : [0, 0, 0, 0, 0, 0, 0]} height={220} valueFormatter="%s%" theme={pdfExportMode ? 'light' : null} />
           <div className="admin-chart-interpretation">
             <strong>Super Admin insight:</strong> Churn remains under 8%. Keep current onboarding and support; consider a win-back campaign for stores that paused.
           </div>

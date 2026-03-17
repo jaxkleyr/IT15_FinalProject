@@ -23,7 +23,8 @@ import { DateRangePicker } from '../admin/DateRangePicker'
 // Generic pagination hook and UI component
 import { usePagination, PaginationBar } from '../admin/Pagination'
 import { ownerApiService } from '../../services/ownerApiService'
-import { exportTableToPdf } from '../../utils/exportPdf'
+import { managerApi } from '../../services/managerApi'
+import { exportTableToPdf, exportReportToPdf } from '../../utils/exportPdf'
 // Admin/owner base styles and report‑specific styles
 import '../admin/admin-ui.css'
 import '../admin/Reports.css'
@@ -98,6 +99,15 @@ export function OwnerReports() {
   const [accountingExpenses, setAccountingExpenses] = useState([])
   const [analyticsBestSellers, setAnalyticsBestSellers] = useState([])
   const [analyticsWorstSellers, setAnalyticsWorstSellers] = useState([])
+  const [analyticsDailySales, setAnalyticsDailySales] = useState([]) // for Analytics bar chart (sales trend)
+  // Supplier & Store Sales (Manager API)
+  const [supplierReport, setSupplierReport] = useState([])
+  const [storeSalesReport, setStoreSalesReport] = useState(null)
+  // Analytics Intelligence (Manager API)
+  const [salesTrend, setSalesTrend] = useState(null)
+  const [salesTrendPeriod, setSalesTrendPeriod] = useState('weekly')
+  const [pricingImpact, setPricingImpact] = useState([])
+  const [wastePrediction, setWastePrediction] = useState([])
   const [inventoryStock, setInventoryStock] = useState([])
   const [inventoryExpiry, setInventoryExpiry] = useState([])
   const [inventoryWaste, setInventoryWaste] = useState([])
@@ -123,18 +133,30 @@ export function OwnerReports() {
     if (path.includes('payment-history')) {
       ownerApiService.getSubscriptionHistory().then((res) => {
         if (res.ok && Array.isArray(res.data))
-          setPaymentHistoryReportData(res.data.map((s) => ({
-            id: `PAY-${s.subscriptionId}`,
-            description: `${s.planName} - Monthly`,
-            amount: `₱${Number(s.planPrice).toLocaleString('en-PH', { minimumFractionDigits: 2 })}`,
-            status: (s.status || 'Paid').charAt(0).toUpperCase() + (s.status || '').slice(1),
-            date: s.startDate ? new Date(s.startDate).toLocaleDateString('en-US') : '—',
-            method: s.paymentMethod || '—',
-          })))
+          setPaymentHistoryReportData(res.data.map((s) => {
+            const raw = (s.status || '').toLowerCase()
+            const payStatus = raw === 'active' ? 'Active' : raw === 'scheduled' ? 'Scheduled' : raw === 'cancelled' ? 'Cancelled' : 'Paid'
+            return {
+              id: `PAY-${s.subscriptionId}`,
+              description: `${s.planName} - Monthly`,
+              amount: `₱${Number(s.planPrice).toLocaleString('en-PH', { minimumFractionDigits: 2 })}`,
+              status: payStatus,
+              date: s.startDate ? new Date(s.startDate).toLocaleDateString('en-US') : '—',
+              method: s.paymentMethod || '—',
+            }
+          }))
         else setPaymentHistoryReportData([])
       })
     }
   }, [path])
+
+  // Effective subTab for fetch: when path changed, use default for that path so first load fetches immediately
+  const effectiveSubTab = path === 'manager' && !['stockIn', 'stockOut', 'supplierReport', 'storeSales'].includes(subTab) ? 'stockIn'
+    : path === 'cashier' && !['transactions', 'refunds'].includes(subTab) ? 'transactions'
+    : path === 'accounting' && !['dailySales', 'taxReport', 'profitLoss', 'expenses'].includes(subTab) ? 'dailySales'
+    : path === 'analytics' && !['bestSellers', 'worstSellers', 'salesTrend', 'pricingImpact', 'wastePrediction'].includes(subTab) ? 'bestSellers'
+    : path === 'inventory' && !['stock', 'expiry', 'waste'].includes(subTab) ? 'stock'
+    : subTab
 
   // Fetch DB-backed reports when path, subTab, or date range changes
   useEffect(() => {
@@ -142,59 +164,90 @@ export function OwnerReports() {
     const to = appliedRange.to || (dateRange.end ? dateRange.end.toISOString().slice(0, 10) : null)
     const fromDt = from ? new Date(from + 'T00:00:00') : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
     const toDt = to ? new Date(to + 'T23:59:59') : new Date()
+    const tab = effectiveSubTab
 
     const run = async () => {
       setReportsLoading(true)
       try {
-        if (path === 'manager' && subTab === 'stockIn') {
+        if (path === 'manager' && tab === 'stockIn') {
           const res = await ownerApiService.getReportStockIn(fromDt, toDt)
           const raw = (res.ok && Array.isArray(res.data)) ? res.data : []
           setManagerStockIn(raw.map((r) => ({ id: r.id, product: r.product, supplier: r.supplier, quantity: r.quantity, date: fmtDate(r.date) })))
-        } else if (path === 'manager' && subTab === 'stockOut') {
+        } else if (path === 'manager' && tab === 'stockOut') {
           const res = await ownerApiService.getReportStockOut(fromDt, toDt)
           const raw = (res.ok && Array.isArray(res.data)) ? res.data : []
           setManagerStockOut(raw.map((r) => ({ id: r.id, product: r.product, reason: r.reason, quantity: r.quantity, date: fmtDate(r.date) })))
-        } else if (path === 'cashier' && subTab === 'transactions') {
+        } else if (path === 'cashier' && tab === 'transactions') {
           const res = await ownerApiService.getReportTransactions(fromDt, toDt)
           const raw = (res.ok && Array.isArray(res.data)) ? res.data : []
           setCashierTransactions(raw.map((r) => ({ id: r.id, cashier: r.cashier, items: r.items, total: fmt(r.total), paymentMethod: r.paymentMethod, date: fmtDate(r.date), time: fmtTime(r.time) })))
-        } else if (path === 'cashier' && subTab === 'refunds') {
+        } else if (path === 'cashier' && tab === 'refunds') {
           const res = await ownerApiService.getReportRefunds(fromDt, toDt)
           const raw = (res.ok && Array.isArray(res.data)) ? res.data : []
           setCashierRefunds(raw.map((r) => ({ id: r.id, transaction: r.transaction, cashier: r.cashier, amount: fmt(r.amount), reason: r.reason, date: fmtDate(r.date) })))
-        } else if (path === 'accounting' && subTab === 'dailySales') {
+        } else if (path === 'accounting' && tab === 'dailySales') {
           const res = await ownerApiService.getReportDailySales(fromDt, toDt)
           const raw = (res.ok && Array.isArray(res.data)) ? res.data : []
           setAccountingDailySales(raw.map((r) => ({ date: fmtDate(r.date), transactions: r.transactions, totalSales: fmt(r.totalSales), returns: fmt(r.returns), netSales: fmt(r.netSales) })))
-        } else if (path === 'accounting' && subTab === 'taxReport') {
+        } else if (path === 'accounting' && tab === 'taxReport') {
           const res = await ownerApiService.getReportTaxReport(fromDt, toDt)
           const raw = (res.ok && Array.isArray(res.data)) ? res.data : []
           setAccountingTaxReport(raw.map((r) => ({ id: r.id, description: r.description, period: r.period, amount: fmt(r.amount), status: (r.status || 'Filed').charAt(0).toUpperCase() + (r.status || '').slice(1) })))
-        } else if (path === 'accounting' && subTab === 'profitLoss') {
+        } else if (path === 'accounting' && tab === 'profitLoss') {
           const res = await ownerApiService.getReportProfitLoss(fromDt, toDt)
           const raw = (res.ok && Array.isArray(res.data)) ? res.data : []
           setAccountingProfitLoss(raw.map((r) => ({ category: r.category, subcategory: r.subcategory || '', amount: fmt(r.amount) })))
-        } else if (path === 'accounting' && subTab === 'expenses') {
+        } else if (path === 'accounting' && tab === 'expenses') {
           const res = await ownerApiService.getReportExpenses(fromDt, toDt)
           const raw = (res.ok && Array.isArray(res.data)) ? res.data : []
           setAccountingExpenses(raw.map((r) => ({ id: r.id, description: r.description, amount: fmt(r.amount), category: r.category, date: fmtDate(r.date), loggedBy: r.loggedBy })))
-        } else if (path === 'analytics' && subTab === 'bestSellers') {
-          const res = await ownerApiService.getReportBestSellers(fromDt, toDt, 10)
-          const raw = (res.ok && Array.isArray(res.data)) ? res.data : []
-          setAnalyticsBestSellers(raw.map((r) => ({ rank: r.rank, product: r.product, category: r.category, unitsSold: r.unitsSold, revenue: fmt(r.revenue) })))
-        } else if (path === 'analytics' && subTab === 'worstSellers') {
-          const res = await ownerApiService.getReportWorstSellers(fromDt, toDt, 10)
-          const raw = (res.ok && Array.isArray(res.data)) ? res.data : []
-          setAnalyticsWorstSellers(raw.map((r) => ({ rank: r.rank, product: r.product, category: r.category, unitsSold: r.unitsSold, revenue: fmt(r.revenue) })))
-        } else if (path === 'inventory' && subTab === 'stock') {
+        } else if (path === 'analytics' && (tab === 'bestSellers' || tab === 'worstSellers')) {
+          const [resBest, resWorst, resDaily] = await Promise.all([
+            ownerApiService.getReportBestSellers(fromDt, toDt, 10),
+            ownerApiService.getReportWorstSellers(fromDt, toDt, 10),
+            ownerApiService.getReportDailySales(fromDt, toDt),
+          ])
+          const rawBest = (resBest.ok && Array.isArray(resBest.data)) ? resBest.data : []
+          const rawWorst = (resWorst.ok && Array.isArray(resWorst.data)) ? resWorst.data : []
+          const rawDaily = (resDaily.ok && Array.isArray(resDaily.data)) ? resDaily.data : []
+          setAnalyticsBestSellers(rawBest.map((r) => ({ rank: r.rank, product: r.product, category: r.category, unitsSold: r.unitsSold, revenue: fmt(r.revenue) })))
+          setAnalyticsWorstSellers(rawWorst.map((r) => ({ rank: r.rank, product: r.product, category: r.category, unitsSold: r.unitsSold, revenue: fmt(r.revenue) })))
+          setAnalyticsDailySales(rawDaily)
+        } else if (path === 'analytics' && tab === 'salesTrend') {
+          try {
+            const data = await managerApi.getSalesTrend(salesTrendPeriod, from, to)
+            setSalesTrend(data)
+          } catch { setSalesTrend(null) }
+        } else if (path === 'analytics' && tab === 'pricingImpact') {
+          try {
+            const data = await managerApi.getPricingImpact()
+            setPricingImpact(Array.isArray(data) ? data : [])
+          } catch { setPricingImpact([]) }
+        } else if (path === 'analytics' && tab === 'wastePrediction') {
+          try {
+            const data = await managerApi.getWasteRisk(from, to)
+            setWastePrediction(Array.isArray(data) ? data : [])
+          } catch { setWastePrediction([]) }
+        } else if (path === 'manager' && tab === 'supplierReport') {
+          try {
+            const data = await managerApi.getSupplierReport()
+            setSupplierReport(Array.isArray(data) ? data : [])
+          } catch { setSupplierReport([]) }
+        } else if (path === 'manager' && tab === 'storeSales') {
+          try {
+            const data = await managerApi.getStoreSalesReport()
+            setStoreSalesReport(data && typeof data === 'object' ? data : null)
+          } catch { setStoreSalesReport(null) }
+        }
+        if (path === 'inventory' && tab === 'stock') {
           const res = await ownerApiService.getReportStockOverview()
           const raw = (res.ok && Array.isArray(res.data)) ? res.data : []
           setInventoryStock(raw.map((r) => ({ id: r.id, name: r.name, category: r.category, brand: r.brand, quantity: r.quantity, minStock: r.minStock, unit: r.unit || 'pcs', costPrice: fmt(r.costPrice), sellingPrice: fmt(r.sellingPrice), status: r.status })))
-        } else if (path === 'inventory' && subTab === 'expiry') {
+        } else if (path === 'inventory' && tab === 'expiry') {
           const res = await ownerApiService.getReportExpiry()
           const raw = (res.ok && Array.isArray(res.data)) ? res.data : []
           setInventoryExpiry(raw.map((r) => ({ id: r.id, product: r.product, sku: r.sku, category: r.category, quantity: r.quantity, expiryDate: r.expiryDate ? (typeof r.expiryDate === 'string' ? r.expiryDate : new Date(r.expiryDate).toISOString().slice(0, 10)) : '—', daysLeft: r.daysLeft, status: r.status })))
-        } else if (path === 'inventory' && subTab === 'waste') {
+        } else if (path === 'inventory' && tab === 'waste') {
           const res = await ownerApiService.getReportWaste(fromDt, toDt)
           const raw = (res.ok && Array.isArray(res.data)) ? res.data : []
           setInventoryWaste(raw.map((r) => ({ id: r.id, product: r.product, sku: r.sku, reason: r.reason, quantity: r.quantity, unit: r.unit || 'pcs', valueAt: fmt(r.valueAt), date: fmtDate(r.date), handledBy: r.handledBy })))
@@ -208,7 +261,7 @@ export function OwnerReports() {
       }
     }
     if (path === 'manager' || path === 'cashier' || path === 'accounting' || path === 'analytics' || path === 'inventory' || path === 'transactions') run()
-  }, [path, subTab, appliedRange.from, appliedRange.to, dateRange.start, dateRange.end, txFilter])
+  }, [path, subTab, effectiveSubTab, appliedRange.from, appliedRange.to, dateRange.start, dateRange.end, txFilter, salesTrendPeriod])
 
   // When the report route changes, reset context and open the default sub‑tab
   useEffect(() => {
@@ -258,13 +311,13 @@ export function OwnerReports() {
 
   /* ─── Sub-tabs ─── */
   const subTabs = isManager
-    ? [{ key: 'stockIn', label: 'Stock In' }, { key: 'stockOut', label: 'Stock Out' }]
+    ? [{ key: 'stockIn', label: 'Stock In' }, { key: 'stockOut', label: 'Stock Out' }, { key: 'supplierReport', label: 'Supplier & Purchasing' }, { key: 'storeSales', label: 'Store Sales & Performance' }]
     : isCashier
       ? [{ key: 'transactions', label: 'Transactions' }, { key: 'refunds', label: 'Refunds & Voids' }]
       : isAccounting
         ? [{ key: 'dailySales', label: 'Daily Sales' }, { key: 'taxReport', label: 'Tax Report' }, { key: 'profitLoss', label: 'P&L' }, { key: 'expenses', label: 'Expenses' }]
         : isAnalytics
-          ? [{ key: 'bestSellers', label: 'Best Sellers' }, { key: 'worstSellers', label: 'Worst Sellers' }]
+          ? [{ key: 'bestSellers', label: 'Best Sellers' }, { key: 'worstSellers', label: 'Worst Sellers' }, { key: 'salesTrend', label: 'Sales Trend Analysis' }, { key: 'pricingImpact', label: 'Pricing Impact Analysis' }, { key: 'wastePrediction', label: 'Waste Prediction' }]
           : isInventory
             ? [{ key: 'stock', label: 'Stock Overview' }, { key: 'expiry', label: 'Expiry Overview' }, { key: 'waste', label: 'Waste Summary' }]
             : []
@@ -277,6 +330,13 @@ export function OwnerReports() {
     tableData = managerStockIn; columns = ['Product', 'Supplier', 'Quantity', 'Date']
   } else if (isManager && subTab === 'stockOut') {
     tableData = managerStockOut; columns = ['Product', 'Reason', 'Quantity', 'Date']
+  } else if (isManager && subTab === 'supplierReport') {
+    tableData = supplierReport.map((s) => ({ supplier_name: s.supplier_name, status: s.status || 'active', total_orders: s.total_orders, fulfillment_rate: s.fulfillment_rate + '%', total_spending: fmt(s.total_spending), avg_order_value: fmt(s.avg_order_value), last_order_date: s.last_order_date ? fmtDate(s.last_order_date) : '—' }))
+    columns = ['Supplier', 'Orders', 'Fulfillment', 'Total Spending', 'Avg Order', 'Last Order']
+  } else if (isManager && subTab === 'storeSales') {
+    const ws = Array.isArray(storeSalesReport?.weeklySales) ? storeSalesReport.weeklySales : []
+    tableData = ws.map((w) => ({ period: w.period, revenue: fmt(w.revenue), transactions: w.transactions, avg_transaction: fmt(w.avg_transaction), units_sold: w.units_sold, growth: w.growth || '—' }))
+    columns = ['Period', 'Revenue', 'Transactions', 'Avg Transaction', 'Units Sold', 'Growth']
   } else if (isCashier && subTab === 'transactions') {
     tableData = cashierTransactions; columns = ['Transaction', 'Cashier', 'Total', 'Payment']
   } else if (isCashier && subTab === 'refunds') {
@@ -289,9 +349,19 @@ export function OwnerReports() {
     tableData = accountingProfitLoss; columns = ['Category', 'Subcategory', 'Amount', '']
   } else if (isAccounting && subTab === 'expenses') {
     tableData = accountingExpenses; columns = ['Description', 'Category', 'Amount', 'Date']
-  } else if (isAnalytics) {
+  } else if (isAnalytics && (subTab === 'bestSellers' || subTab === 'worstSellers')) {
     tableData = subTab === 'worstSellers' ? analyticsWorstSellers : analyticsBestSellers
     columns = ['Rank', 'Product', 'Units Sold', 'Revenue']
+  } else if (isAnalytics && subTab === 'salesTrend') {
+    const best = salesTrend?.bestSelling ?? []
+    tableData = best.map((b, i) => ({ rank: i + 1, product: b.name, sold: b.sold, revenue: fmt(b.revenue) }))
+    columns = ['Rank', 'Product', 'Units Sold', 'Revenue']
+  } else if (isAnalytics && subTab === 'pricingImpact') {
+    tableData = pricingImpact.map((p) => ({ product: p.product, old_price: fmt(p.old_price), new_price: fmt(p.new_price), sales_before: p.sales_before, sales_after: p.sales_after, margin_before: p.margin_before + '%', margin_after: p.margin_after + '%' }))
+    columns = ['Product', 'Old Price', 'New Price', 'Sales Before', 'Sales After', 'Margin Before', 'Margin After']
+  } else if (isAnalytics && subTab === 'wastePrediction') {
+    tableData = wastePrediction.map((w) => ({ product: w.product_name, expiry_date: w.expiry_date, days_left: w.days_left, stock: w.stock_remaining, cost_price: fmt(w.cost_price), selling_price: fmt(w.selling_price), estimated_loss: fmt(w.estimated_loss) }))
+    columns = ['Product', 'Expiry Date', 'Days Left', 'Stock', 'Cost Price', 'Selling Price', 'Est. Loss']
   } else if (isPurchaseHistory) {
     tableData = purchaseHistoryReportData; columns = ['PO Number', 'Supplier', 'Status', 'Total Amount']
   } else if (isPaymentHistory) {
@@ -366,7 +436,90 @@ export function OwnerReports() {
   const filterOptions = getFilterOptions()
 
   /* ─── Summary cards (from current report data) ─── */
-  const summaryCards = isAnalytics ? (() => {
+  const summaryCards = isManager && subTab === 'stockIn' ? (() => {
+    const totalQty = managerStockIn.reduce((s, r) => s + (Number(r.quantity) || 0), 0)
+    const suppliers = new Set(managerStockIn.map(r => r.supplier).filter(Boolean)).size
+    return [
+      { label: 'Restock Events', value: String(managerStockIn.length) },
+      { label: 'Total Units In', value: String(totalQty) },
+      { label: 'Suppliers Used', value: String(suppliers) },
+      { label: 'Avg Qty / Order', value: managerStockIn.length ? String(Math.round(totalQty / managerStockIn.length)) : '—' },
+    ]
+  })() : isManager && subTab === 'stockOut' ? (() => {
+    const totalQty = managerStockOut.reduce((s, r) => s + (Number(r.quantity) || 0), 0)
+    const products = new Set(managerStockOut.map(r => r.product).filter(Boolean)).size
+    return [
+      { label: 'Adjustments Made', value: String(managerStockOut.length) },
+      { label: 'Total Units Out', value: String(totalQty) },
+      { label: 'Products Affected', value: String(products) },
+      { label: 'Most Recent', value: managerStockOut.length > 0 ? managerStockOut[0].date : '—' },
+    ]
+  })() : isManager && subTab === 'supplierReport' ? (() => {
+    const totalSpending = supplierReport.reduce((s, r) => s + (r.total_spending || 0), 0)
+    const totalOrders = supplierReport.reduce((s, r) => s + (r.total_orders || 0), 0)
+    const avgFulfillment = supplierReport.length ? Math.round(supplierReport.reduce((s, r) => s + (r.fulfillment_rate || 0), 0) / supplierReport.length) : 0
+    return [
+      { label: 'Total Suppliers', value: String(supplierReport.length) },
+      { label: 'Total Orders', value: String(totalOrders) },
+      { label: 'Total Spending', value: fmt(totalSpending) },
+      { label: 'Avg Fulfillment', value: avgFulfillment + '%' },
+    ]
+  })() : isManager && subTab === 'storeSales' ? (() => {
+    const totalRev = Number(storeSalesReport?.totalRevenue ?? 0)
+    const totalTx = Number(storeSalesReport?.totalTransactions ?? 0)
+    const ws = Array.isArray(storeSalesReport?.weeklySales) ? storeSalesReport.weeklySales : []
+    const totalUnits = ws.reduce((s, w) => s + (w.units_sold ?? w.unitsSold ?? 0), 0)
+    return [
+      { label: 'Total Revenue', value: fmt(totalRev) },
+      { label: 'Transactions', value: String(totalTx) },
+      { label: 'Avg Transaction', value: totalTx > 0 ? fmt(Math.round(totalRev / totalTx)) : '—' },
+      { label: 'Units Sold', value: String(totalUnits) },
+    ]
+  })() : isCashier && subTab === 'transactions' ? (() => {
+    const toNum = (r) => parseFloat(String(r.total).replace(/[₱,\s]/g, '')) || 0
+    const total = cashierTransactions.reduce((s, r) => s + toNum(r), 0)
+    const cashCount = cashierTransactions.filter(r => (r.paymentMethod || '').toLowerCase() === 'cash').length
+    const paypalCount = cashierTransactions.filter(r => (r.paymentMethod || '').toLowerCase() === 'paypal').length
+    return [
+      { label: 'Total Transactions', value: String(cashierTransactions.length) },
+      { label: 'Total Sales', value: fmt(total) },
+      { label: 'Cash Payments', value: String(cashCount) },
+      { label: 'Online Payments', value: String(paypalCount) },
+    ]
+  })() : isCashier && subTab === 'refunds' ? (() => {
+    const toNum = (r) => parseFloat(String(r.amount).replace(/[₱,\s]/g, '')) || 0
+    const total = cashierRefunds.reduce((s, r) => s + toNum(r), 0)
+    return [
+      { label: 'Total Refunds', value: String(cashierRefunds.length) },
+      { label: 'Total Refunded', value: fmt(total) },
+      { label: 'Avg Refund', value: cashierRefunds.length ? fmt(total / cashierRefunds.length) : '—' },
+      { label: 'Most Recent', value: cashierRefunds.length > 0 ? cashierRefunds[0].date : '—' },
+    ]
+  })() : isAnalytics && subTab === 'salesTrend' ? (() => {
+    const totalRev = salesTrend?.totalRevenue ?? 0
+    const txCount = salesTrend?.transactionCount ?? 0
+    const aov = salesTrend?.averageOrderValue ?? 0
+    return [
+      { label: 'Total Revenue', value: fmt(totalRev) },
+      { label: 'Transactions', value: String(txCount) },
+      { label: 'Avg Order Value', value: fmt(aov) },
+      { label: 'Period', value: (salesTrend?.periodDays ?? 30) + ' days' },
+    ]
+  })() : isAnalytics && subTab === 'pricingImpact' ? [
+    { label: 'Price Changes', value: String(pricingImpact.length) },
+    { label: 'Avg Sales Before', value: pricingImpact.length ? String(Math.round(pricingImpact.reduce((s, p) => s + (p.sales_before || 0), 0) / pricingImpact.length)) : '—' },
+    { label: 'Avg Sales After', value: pricingImpact.length ? String(Math.round(pricingImpact.reduce((s, p) => s + (p.sales_after || 0), 0) / pricingImpact.length)) : '—' },
+    { label: 'Avg Margin After', value: pricingImpact.length ? Math.round(pricingImpact.reduce((s, p) => s + (p.margin_after || 0), 0) / pricingImpact.length) + '%' : '—' },
+  ] : isAnalytics && subTab === 'wastePrediction' ? (() => {
+    const totalLoss = wastePrediction.reduce((s, w) => s + (w.estimated_loss || 0), 0)
+    const critical = wastePrediction.filter(w => (w.days_left ?? 999) <= 7).length
+    return [
+      { label: 'At-Risk Products', value: String(wastePrediction.length) },
+      { label: 'Critical (≤7 days)', value: String(critical) },
+      { label: 'Total Stock At Risk', value: String(wastePrediction.reduce((s, w) => s + (w.stock_remaining || 0), 0)) },
+      { label: 'Estimated Loss', value: fmt(totalLoss) },
+    ]
+  })() : isAnalytics ? (() => {
     const best = analyticsBestSellers
     const totalUnits = best.reduce((s, r) => s + (Number(r.unitsSold) || 0), 0)
     const totalRev = best.reduce((s, r) => { const m = (typeof r.revenue === 'string' && r.revenue.startsWith('₱')) ? parseFloat(r.revenue.replace(/[₱,\s]/g, '')) : r.revenue; return s + (Number(m) || 0) }, 0)
@@ -438,10 +591,17 @@ export function OwnerReports() {
                       ? (idx === 0 ? <DollarSign size={20} /> : idx === 1 ? <ShoppingCart size={20} /> : idx === 2 ? <TrendingUp size={20} /> : <RotateCcw size={20} />)
                       : isInventory
                         ? (subTab === 'waste' ? <Trash2 size={20} /> : subTab === 'expiry' ? <AlertTriangle size={20} /> : <Package size={20} />)
+                      : isManager
+                        ? <Package size={20} />
+                      : isCashier
+                        ? (subTab === 'transactions' ? <ShoppingCart size={20} /> : <RotateCcw size={20} />)
                         : <DollarSign size={20} />}
                   </div>
                 </div>
-                <h3 className="admin-stat-value" style={isTransactions && idx === 3 ? { color: 'rgba(239,68,68,0.95)' } : undefined}>{stat.value}</h3>
+                <h3 className="admin-stat-value" style={
+                  (isTransactions && idx === 3) || (isCashier && subTab === 'refunds' && idx === 1)
+                    ? { color: 'rgba(239,68,68,0.95)' } : undefined
+                }>{stat.value}</h3>
               </Card>
             ))}
           </div>
@@ -478,23 +638,99 @@ export function OwnerReports() {
           </div>
         )}
 
-        {/* Analytics charts */}
-        {isAnalytics && (
+        {/* Analytics charts — driven by report data (daily sales, best/worst sellers) */}
+        {isAnalytics && (subTab === 'bestSellers' || subTab === 'worstSellers') && (
           <div className="admin-dashboard-charts-grid" style={{ marginBottom: '24px' }}>
             <Card className="admin-chart-card">
               <div className="admin-chart-header"><h3 className="admin-chart-title">Sales Trend</h3></div>
-              <EChartsBar ref={chartRefAnalyticsBar} categories={['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']} series={[55, 72, 60, 88, 65, 78, 92, 98, 70, 82, 64, 105]} height={220} valueFormatter="₱%sk" />
-              <div className="admin-chart-interpretation"><strong>Admin insight:</strong> Sales have been trending upward with a strong Q4 push. Maintain momentum with seasonal promotions.</div>
+              <EChartsBar
+                ref={chartRefAnalyticsBar}
+                categories={analyticsDailySales.length > 0 ? analyticsDailySales.slice(0, 31).map((r) => fmtDate(r.date)).reverse() : ['No data']}
+                series={analyticsDailySales.length > 0 ? analyticsDailySales.slice(0, 31).map((r) => Number(r.totalSales) || 0).reverse() : [0]}
+                height={220}
+                valueFormatter="₱%sk"
+              />
+              <div className="admin-chart-interpretation"><strong>Data:</strong> Daily total sales for the selected date range. Use the date filter above to change the period.</div>
             </Card>
             <Card className="admin-chart-card">
-              <div className="admin-chart-header"><h3 className="admin-chart-title">Waste vs. Profit</h3></div>
-              <EChartsPie ref={chartRefAnalyticsPie} data={[{ name: 'Profit', value: 85 }, { name: 'Waste', value: 15 }]} height={220} />
+              <div className="admin-chart-header"><h3 className="admin-chart-title">Revenue: Best vs Worst Sellers</h3></div>
+              <EChartsPie
+                ref={chartRefAnalyticsPie}
+                data={(() => {
+                  const toNum = (r) => typeof r.revenue === 'string' ? parseFloat(String(r.revenue).replace(/[₱,\s]/g, '')) || 0 : Number(r.revenue) || 0
+                  const bestRev = analyticsBestSellers.reduce((s, r) => s + toNum(r), 0)
+                  const worstRev = analyticsWorstSellers.reduce((s, r) => s + toNum(r), 0)
+                  const total = bestRev + worstRev
+                  if (total <= 0) return [{ name: 'No sales in range', value: 100 }]
+                  return [
+                    { name: 'Top 10 Best Sellers', value: Math.round((bestRev / total) * 100) },
+                    { name: 'Top 10 Worst Sellers', value: Math.round((worstRev / total) * 100) },
+                  ]
+                })()}
+                height={220}
+              />
               <div className="admin-chart-pie-legend" style={{ marginTop: 8, display: 'flex', gap: 16, justifyContent: 'center', flexWrap: 'wrap' }}>
-                <span><em style={{ background: 'rgba(16, 185, 129, 0.8)' }} /> Profit 85%</span>
-                <span><em style={{ background: 'rgba(239, 68, 68, 0.8)' }} /> Waste 15%</span>
+                <span><em style={{ background: 'rgba(16, 185, 129, 0.8)' }} /> Best Sellers (revenue)</span>
+                <span><em style={{ background: 'rgba(239, 68, 68, 0.8)' }} /> Worst Sellers (revenue)</span>
               </div>
-              <div className="admin-chart-interpretation"><strong>Admin insight:</strong> Waste accounts for 15% of costs. Focus on expiry management and reducing damaged goods to improve margins.</div>
+              <div className="admin-chart-interpretation"><strong>Data:</strong> Revenue from top 10 best and worst sellers in the selected date range.</div>
             </Card>
+          </div>
+        )}
+
+        {/* Sales Trend chart + period selector */}
+        {isAnalytics && subTab === 'salesTrend' && (
+          <div style={{ marginBottom: '24px' }}>
+            <div style={{ marginBottom: 12 }}>
+              <select className="admin-select" value={salesTrendPeriod} onChange={(e) => setSalesTrendPeriod(e.target.value)} style={{ maxWidth: 220 }}>
+                <option value="daily">Daily</option>
+                <option value="weekly">Weekly (by day of week)</option>
+                <option value="monthly">Monthly</option>
+              </select>
+            </div>
+            <Card className="admin-chart-card">
+              <div className="admin-chart-header"><h3 className="admin-chart-title">Sales Chart ({salesTrendPeriod})</h3></div>
+              <EChartsBar
+                categories={(salesTrend?.categories ?? []).length > 0 ? salesTrend.categories : ['No data']}
+                series={(salesTrend?.series ?? []).length > 0 ? salesTrend.series : [0]}
+                height={260}
+                valueFormatter="₱%s"
+              />
+            </Card>
+          </div>
+        )}
+
+        {/* Store Sales: category breakdown cards */}
+        {isManager && subTab === 'storeSales' && storeSalesReport && (
+          <div style={{ marginBottom: '24px' }}>
+            {Array.isArray(storeSalesReport.categorySales) && storeSalesReport.categorySales.length > 0 && (
+              <>
+                <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'rgba(255,255,255,0.9)', marginBottom: 12 }}>Sales by Category</h3>
+                <div className="admin-stats-grid" style={{ marginBottom: 16 }}>
+                  {storeSalesReport.categorySales.slice(0, 8).map((cat, i) => (
+                    <Card key={i} className="admin-stat-card admin-stat-card--box" hover>
+                      <p className="admin-stat-label">{cat.category}</p>
+                      <h3 className="admin-stat-value" style={{ fontSize: '1.1rem' }}>{fmt(cat.revenue)}</h3>
+                      <p style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.5)', margin: 0 }}>{cat.units} units • {cat.pct}% • Top: {cat.top_product}</p>
+                    </Card>
+                  ))}
+                </div>
+              </>
+            )}
+            {Array.isArray(storeSalesReport.topProducts) && storeSalesReport.topProducts.length > 0 && (
+              <>
+                <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'rgba(255,255,255,0.9)', marginBottom: 12 }}>Top Products</h3>
+                <div className="admin-stats-grid" style={{ marginBottom: 16 }}>
+                  {storeSalesReport.topProducts.slice(0, 8).map((p, i) => (
+                    <Card key={i} className="admin-stat-card admin-stat-card--box" hover>
+                      <p className="admin-stat-label">{p.name}</p>
+                      <h3 className="admin-stat-value" style={{ fontSize: '1.1rem' }}>{fmt(p.revenue)}</h3>
+                      <p style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.5)', margin: 0 }}>{p.sold} sold • {p.margin}% margin • {p.category}</p>
+                    </Card>
+                  ))}
+                </div>
+              </>
+            )}
           </div>
         )}
 
@@ -571,12 +807,35 @@ export function OwnerReports() {
                           tx.status || 'Completed',
                           fmt(tx.total_amount),
                         ])
-                        await exportTableToPdf({ title: 'Transaction Oversight', subtitle: `Exported ${new Date().toLocaleString()} • ${filteredTx.length} transaction(s)`, columns, rows, filename: 'owner-transactions.pdf', charts: chartItems })
+                        await exportReportToPdf({
+                          title: 'Transaction Oversight',
+                          subtitle: `Exported ${new Date().toLocaleString()} • ${filteredTx.length} transaction(s)`,
+                          filename: 'owner-transactions.pdf',
+                          sections: [
+                            {
+                              charts: chartItems,
+                              tables: [{ columns, rows }],
+                            },
+                          ],
+                        })
                       } else {
                         const data = filteredTableData
                         const columns = data.length && typeof data[0] === 'object' && data[0] !== null ? Object.keys(data[0]).filter((k) => typeof data[0][k] !== 'object' || data[0][k] === null) : ['Data']
                         const rows = data.map((item) => (columns.length ? columns.map((c) => (item[c] != null ? String(item[c]).slice(0, 60) : '—')) : ['—']))
-                        await exportTableToPdf({ title: title || 'Owner Report', subtitle: `Exported ${new Date().toLocaleString()} • ${data.length} row(s)`, columns: columns.length ? columns : ['Value'], rows, filename: 'owner-report.pdf', charts: chartItems })
+                        await exportReportToPdf({
+                          title: title || 'Owner Report',
+                          subtitle: `Exported ${new Date().toLocaleString()} • ${data.length} row(s)`,
+                          filename: 'owner-report.pdf',
+                          sections: [
+                            {
+                              charts: chartItems,
+                              tables: [{
+                                columns: columns.length ? columns : ['Value'],
+                                rows,
+                              }],
+                            },
+                          ],
+                        })
                       }
                     }}
                   >
@@ -605,7 +864,7 @@ export function OwnerReports() {
                     <th>Payment</th>
                     <th>Status</th>
                     <th style={{ textAlign: 'right' }}>Total</th>
-                    <th>Actions</th>
+                    <th>Action</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -630,7 +889,7 @@ export function OwnerReports() {
             /* Standard table for all other report types */
             <div className="admin-table-wrap">
               <table className="admin-table">
-                <thead><tr>{columns.map((col, i) => (<th key={i}>{col}</th>))}{(isPurchaseHistory || isPaymentHistory || isInventory) && <th>Actions</th>}</tr></thead>
+                <thead><tr>{columns.map((col, i) => (<th key={i}>{col}</th>))}{(isPurchaseHistory || isPaymentHistory || isInventory) && <th>Action</th>}</tr></thead>
                 <tbody>
                   {pageData.length > 0 ? pageData.map((item, idx) => (
                     <tr key={idx}>
@@ -638,6 +897,10 @@ export function OwnerReports() {
                       {isManager && subTab === 'stockIn' && (<><td><div className="admin-table-user"><div className="admin-table-avatar">{item.product.charAt(0)}</div><div><div className="admin-table-name">{item.product}</div><div className="admin-table-muted">{item.id}</div></div></div></td><td>{item.supplier}</td><td>{item.quantity}</td><td>{item.date}</td></>)}
                       {/* Manager: Stock Out */}
                       {isManager && subTab === 'stockOut' && (<><td><div className="admin-table-user"><div className="admin-table-avatar">{item.product.charAt(0)}</div><div><div className="admin-table-name">{item.product}</div><div className="admin-table-muted">{item.id}</div></div></div></td><td>{item.reason}</td><td>{item.quantity}</td><td>{item.date}</td></>)}
+                      {/* Manager: Supplier Report */}
+                      {isManager && subTab === 'supplierReport' && (<><td><div className="admin-table-user"><div className="admin-table-avatar">{(item.supplier_name || 'S').charAt(0)}</div><div><div className="admin-table-name">{item.supplier_name}</div><div className="admin-table-muted">{item.status}</div></div></div></td><td>{item.total_orders}</td><td>{item.fulfillment_rate}</td><td>{item.total_spending}</td><td>{item.avg_order_value}</td><td>{item.last_order_date}</td></>)}
+                      {/* Manager: Store Sales */}
+                      {isManager && subTab === 'storeSales' && (<><td>{item.period}</td><td>{item.revenue}</td><td>{item.transactions}</td><td>{item.avg_transaction}</td><td>{item.units_sold}</td><td>{item.growth}</td></>)}
                       {/* Cashier: Transactions */}
                       {isCashier && subTab === 'transactions' && (<><td><div className="admin-table-user"><div className="admin-table-avatar">T</div><div><div className="admin-table-name">{item.id}</div><div className="admin-table-muted">{item.date} {item.time}</div></div></div></td><td>{item.cashier}</td><td>{item.total}</td><td>{item.paymentMethod}</td></>)}
                       {/* Cashier: Refunds */}
@@ -647,15 +910,28 @@ export function OwnerReports() {
                       {/* Accounting: Tax */}
                       {isAccounting && subTab === 'taxReport' && (<><td>{item.description}</td><td>{item.period}</td><td>{item.amount}</td><td><Badge status={item.status === 'Paid' ? 'Active' : 'Pending'} /></td></>)}
                       {/* Accounting: P&L */}
-                      {isAccounting && subTab === 'profitLoss' && (<><td style={{ fontWeight: item.category === 'Net Profit' ? 700 : 400 }}>{item.category}</td><td>{item.subcategory}</td><td style={{ fontWeight: item.category === 'Net Profit' ? 700 : 400, color: item.category === 'Net Profit' ? 'rgba(34,197,94,0.95)' : 'inherit' }}>{item.amount}</td><td></td></>)}
+                      {isAccounting && subTab === 'profitLoss' && (() => {
+                        const isHighlight = item.category === 'Net Profit' || item.category === 'Gross Profit'
+                        const amtNum = parseFloat(String(item.amount).replace(/[₱,\s]/g, '')) || 0
+                        const netColor = item.category === 'Net Profit'
+                          ? (amtNum >= 0 ? 'rgba(34,197,94,0.95)' : 'rgba(239,68,68,0.9)')
+                          : item.category === 'Gross Profit' ? 'rgba(167,139,250,0.9)' : 'inherit'
+                        return (<><td style={{ fontWeight: isHighlight ? 700 : 400, color: netColor }}>{item.category}</td><td style={{ color: 'rgba(255,255,255,0.5)' }}>{item.subcategory}</td><td style={{ fontWeight: isHighlight ? 700 : 400, color: netColor }}>{item.amount}</td><td></td></>)
+                      })()}
                       {/* Accounting: Expenses */}
                       {isAccounting && subTab === 'expenses' && (<><td><div className="admin-table-user"><div className="admin-table-avatar">E</div><div><div className="admin-table-name">{item.description}</div><div className="admin-table-muted">{item.id}</div></div></div></td><td>{item.category}</td><td>{item.amount}</td><td>{item.date}</td></>)}
-                      {/* Analytics */}
-                      {isAnalytics && (<><td style={{ fontWeight: 700, color: 'rgba(167,139,250,0.9)' }}>#{item.rank}</td><td><div className="admin-table-user"><div className="admin-table-avatar">{item.product.charAt(0)}</div><div><div className="admin-table-name">{item.product}</div><div className="admin-table-muted">{item.category}</div></div></div></td><td>{item.unitsSold}</td><td>{item.revenue}</td></>)}
+                      {/* Analytics: Best/Worst Sellers */}
+                      {isAnalytics && (subTab === 'bestSellers' || subTab === 'worstSellers') && (<><td style={{ fontWeight: 700, color: 'rgba(167,139,250,0.9)' }}>#{item.rank}</td><td><div className="admin-table-user"><div className="admin-table-avatar">{item.product.charAt(0)}</div><div><div className="admin-table-name">{item.product}</div><div className="admin-table-muted">{item.category}</div></div></div></td><td>{item.unitsSold}</td><td>{item.revenue}</td></>)}
+                      {/* Analytics: Sales Trend (best selling table) */}
+                      {isAnalytics && subTab === 'salesTrend' && (<><td style={{ fontWeight: 700, color: 'rgba(167,139,250,0.9)' }}>#{item.rank}</td><td><div className="admin-table-user"><div className="admin-table-avatar">{(item.product || 'P').charAt(0)}</div><div><div className="admin-table-name">{item.product}</div></div></div></td><td>{item.sold}</td><td>{item.revenue}</td></>)}
+                      {/* Analytics: Pricing Impact */}
+                      {isAnalytics && subTab === 'pricingImpact' && (<><td><div className="admin-table-user"><div className="admin-table-avatar">{(item.product || 'P').charAt(0)}</div><div><div className="admin-table-name">{item.product}</div></div></div></td><td>{item.old_price}</td><td>{item.new_price}</td><td>{item.sales_before}</td><td>{item.sales_after}</td><td>{item.margin_before}</td><td>{item.margin_after}</td></>)}
+                      {/* Analytics: Waste Prediction */}
+                      {isAnalytics && subTab === 'wastePrediction' && (<><td><div className="admin-table-user"><div className="admin-table-avatar">{(item.product || 'W').charAt(0)}</div><div><div className="admin-table-name">{item.product}</div></div></div></td><td>{item.expiry_date}</td><td style={{ color: (item.days_left ?? 999) <= 7 ? 'rgba(239,68,68,0.9)' : (item.days_left ?? 999) <= 30 ? 'rgba(245,158,11,0.9)' : 'inherit', fontWeight: 700 }}>{item.days_left} days</td><td>{item.stock}</td><td>{item.cost_price}</td><td>{item.selling_price}</td><td style={{ color: 'rgba(239,68,68,0.9)', fontWeight: 700 }}>{item.estimated_loss}</td></>)}
                       {/* Purchase History */}
                       {isPurchaseHistory && (<><td><div className="admin-table-user"><div className="admin-table-avatar">{item.id.charAt(0)}</div><div><div className="admin-table-name">{item.id}</div><div className="admin-table-muted">{item.date}</div></div></div></td><td>{item.supplier}</td><td><Badge status={item.status} /></td><td>{item.totalAmount}</td><td><div className="admin-table-actions"><IconButton icon={FileSearch} title="View" onClick={() => setViewingItem(item)} className="admin-btn-view" /></div></td></>)}
                       {/* Payment History */}
-                      {isPaymentHistory && (<><td><div className="admin-table-user"><div className="admin-table-avatar">{item.id.charAt(0)}</div><div><div className="admin-table-name">{item.id}</div><div className="admin-table-muted">{item.date}</div></div></div></td><td>{item.description}</td><td><Badge status={item.status === 'Paid' ? 'Active' : 'Inactive'} /></td><td>{item.amount}</td><td><div className="admin-table-actions"><IconButton icon={FileSearch} title="View" onClick={() => setViewingItem(item)} className="admin-btn-view" /></div></td></>)}
+                      {isPaymentHistory && (<><td><div className="admin-table-user"><div className="admin-table-avatar">{item.id.charAt(0)}</div><div><div className="admin-table-name">{item.id}</div><div className="admin-table-muted">{item.date}</div></div></div></td><td>{item.description}</td><td><Badge status={item.status} /></td><td>{item.amount}</td><td><div className="admin-table-actions"><IconButton icon={FileSearch} title="View" onClick={() => setViewingItem(item)} className="admin-btn-view" /></div></td></>)}
                       {/* Inventory: Stock */}
                       {isInventory && subTab === 'stock' && (<><td><div className="admin-table-user"><div className="admin-table-avatar">{item.name.charAt(0)}</div><div><div className="admin-table-name">{item.name}</div><div className="admin-table-muted">{item.id}</div></div></div></td><td>{item.category}</td><td><Badge status={item.status === 'In Stock' ? 'Active' : item.status === 'Low Stock' ? 'Pending' : 'Inactive'} /></td><td>{item.quantity}</td><td><div className="admin-table-actions"><IconButton icon={FileSearch} title="View" onClick={() => setViewingItem(item)} className="admin-btn-view" /></div></td></>)}
                       {/* Inventory: Expiry */}
@@ -709,7 +985,7 @@ export function OwnerReports() {
                 <div className="admin-modal-field"><label>Description</label><p style={{ color: 'rgba(255,255,255,0.9)', margin: '4px 0 0' }}>{viewingItem.description}</p></div>
                 <div className="admin-modal-field-row">
                   <div className="admin-modal-field"><label>Amount</label><p style={{ color: 'rgba(255,255,255,0.9)', margin: '4px 0 0' }}>{viewingItem.amount}</p></div>
-                  <div className="admin-modal-field"><label>Status</label><div style={{ marginTop: '4px' }}><Badge status={viewingItem.status === 'Paid' ? 'Active' : 'Inactive'} /></div></div>
+                  <div className="admin-modal-field"><label>Status</label><div style={{ marginTop: '4px' }}><Badge status={viewingItem.status} /></div></div>
                 </div>
                 <div className="admin-modal-field"><label>Payment Method</label><p style={{ color: 'rgba(255,255,255,0.9)', margin: '4px 0 0' }}>{viewingItem.method}</p></div>
               </>)}

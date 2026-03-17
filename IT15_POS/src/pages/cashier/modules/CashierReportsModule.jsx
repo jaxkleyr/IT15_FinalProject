@@ -25,6 +25,7 @@ import { managerApi } from '../../../services/managerApi'
 import { authService } from '../../../services/authService'
 import { exportTableToPdf } from '../../../utils/exportPdf'
 import { TransactionsModule } from './TransactionsModule'
+import { POS_SALE_COMPLETED_EVENT } from '../../../hooks/useDashboardRefresh'
 import '../../admin/admin-ui.css'
 
 /* ----------------------------------------------------------
@@ -58,10 +59,11 @@ export function CashierReportsModule({ initialTab }) {
   const [salesLoading, setSalesLoading] = useState(false)
   const [returnsLoading, setReturnsLoading] = useState(false)
 
-  const applyFilters = () => {
+  const applyFilters = (range) => {
+    const r = range || dateRange
     setAppliedRange({
-      from: dateRange.start ? dateRange.start.toISOString().slice(0, 10) : '',
-      to: dateRange.end ? dateRange.end.toISOString().slice(0, 10) : '',
+      from: r.start ? r.start.toISOString().slice(0, 10) : '',
+      to: r.end ? r.end.toISOString().slice(0, 10) : '',
     })
   }
 
@@ -92,7 +94,8 @@ export function CashierReportsModule({ initialTab }) {
     const def = getDefaultRange()
     const from = appliedRange.from || (def.start ? def.start.toISOString().slice(0, 10) : '')
     const to = appliedRange.to || (def.end ? def.end.toISOString().slice(0, 10) : '')
-    managerApi.getTransactions(from, to)
+    const userId = authService.getUserId()
+    managerApi.getTransactions(from, to, userId)
       .then((list) => {
         const mapped = (Array.isArray(list) ? list : []).map((r) => ({
           sale_id: r.sale_id,
@@ -111,17 +114,21 @@ export function CashierReportsModule({ initialTab }) {
   const fetchReturns = useCallback(() => {
     if (authService.getCompanyId() == null) return
     setReturnsLoading(true)
-    managerApi.getRefundVoidRequests()
+    const userId = authService.getUserId()
+    managerApi.getRefundVoidRequests(userId)
       .then((list) => {
-        const mapped = (Array.isArray(list) ? list : []).map((r) => ({
-          refund_id: r.refund_id ?? (parseInt(String(r.request_id || '').replace(/^RV-/, ''), 10) || 0),
-          sale_id: r.sale_id,
-          amount: Number(r.amount) || 0,
-          reason: r.reason || '',
-          status: r.status === 'approved' ? 'Approved' : r.status === 'rejected' ? 'Rejected' : 'Pending',
-          approved_by_name: r.approved_by_name || null,
-          created_at: r.requested_at ?? r.created_at,
-        }))
+        const mapped = (Array.isArray(list) ? list : []).map((r) => {
+          const rawSt = (r.status || 'pending').toString().toLowerCase()
+          return {
+            refund_id: r.refund_id ?? (parseInt(String(r.request_id || '').replace(/^RV-/, ''), 10) || 0),
+            sale_id: r.sale_id,
+            amount: Number(r.amount) || 0,
+            reason: r.reason || '',
+            status: rawSt === 'paid' ? 'Refund Issued' : rawSt === 'approved' ? 'Approved' : rawSt === 'rejected' ? 'Rejected' : 'Pending',
+            approved_by_name: r.approved_by_name || null,
+            created_at: r.requested_at ?? r.created_at,
+          }
+        })
         setReturnsData(mapped)
       })
       .catch(() => setReturnsData([]))
@@ -130,6 +137,22 @@ export function CashierReportsModule({ initialTab }) {
 
   useEffect(() => { if (activeTab === 'sales') fetchSales() }, [activeTab, appliedRange.from, appliedRange.to, fetchSales])
   useEffect(() => { if (activeTab === 'returns') fetchReturns() }, [activeTab, fetchReturns])
+
+  // 30-second polling so data stays current without manual refresh
+  useEffect(() => {
+    const id = setInterval(fetchSales, 30000)
+    return () => clearInterval(id)
+  }, [fetchSales])
+  useEffect(() => {
+    const id = setInterval(fetchReturns, 30000)
+    return () => clearInterval(id)
+  }, [fetchReturns])
+  // Immediately refresh sales when a POS sale is completed
+  useEffect(() => {
+    const handler = () => fetchSales()
+    window.addEventListener(POS_SALE_COMPLETED_EVENT, handler)
+    return () => window.removeEventListener(POS_SALE_COMPLETED_EVENT, handler)
+  }, [fetchSales])
 
   const filteredSales = salesData.filter((s) => {
     if (!inRange(s.sale_date)) return false
@@ -156,9 +179,9 @@ export function CashierReportsModule({ initialTab }) {
   const salesCashTotal = filteredSales.filter((s) => s.payment_method === 'CASH').reduce((sum, s) => sum + s.total_amount, 0)
   const salesPaypalTotal = filteredSales.filter((s) => s.payment_method === 'PAYPAL').reduce((sum, s) => sum + s.total_amount, 0)
 
-  const returnsApproved = filteredReturns.filter((r) => r.status === 'Approved')
+  const returnsApproved = filteredReturns.filter((r) => r.status === 'Approved' || r.status === 'Refund Issued')
   const returnsPending = filteredReturns.filter((r) => r.status === 'Pending')
-  const returnsTotalRefunded = returnsApproved.reduce((sum, r) => sum + r.amount, 0)
+  const returnsTotalRefunded = filteredReturns.filter((r) => r.status === 'Approved' || r.status === 'Refund Issued').reduce((sum, r) => sum + r.amount, 0)
 
   const salesPg = usePagination(filteredSales.length, salesPage)
   const pagedSales = salesPg.slice(filteredSales)
@@ -365,6 +388,7 @@ export function CashierReportsModule({ initialTab }) {
                         <option value="All">All Statuses</option>
                         <option value="Pending">Pending</option>
                         <option value="Approved">Approved</option>
+                        <option value="Refund Issued">Refund Issued</option>
                         <option value="Rejected">Rejected</option>
                       </select>
                     </div>

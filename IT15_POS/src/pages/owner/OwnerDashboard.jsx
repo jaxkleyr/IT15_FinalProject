@@ -6,7 +6,7 @@
    ============================================================ */
 
 // Core React hooks for local state, side‑effects, and DOM refs
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 // Icon set used across dashboard stat cards and toolbar
 import {
@@ -26,7 +26,8 @@ import { Card, SectionHeader } from '../admin/AdminComponents'
 import { DateRangePicker } from '../admin/DateRangePicker'
 import { EChartsBar, EChartsLine, EChartsPie } from '../../components/charts'
 import { ownerApiService } from '../../services/ownerApiService'
-import { exportTableToPdf } from '../../utils/exportPdf'
+import { exportReportToPdf } from '../../utils/exportPdf'
+import { useDashboardRefresh, POS_SALE_COMPLETED_EVENT } from '../../hooks/useDashboardRefresh'
 import '../admin/admin-ui.css'
 import '../admin/AdminDashboard.css'
 
@@ -76,34 +77,48 @@ export function OwnerDashboard() {
   }, [sortOpen])
 
   // Fetch store-scoped stats and charts (owner's store only)
-  useEffect(() => {
-    let cancelled = false
+  const requestIdRef = useRef(0)
+  const fetchDashboard = useCallback(() => {
+    const myId = ++requestIdRef.current
     setDashboardLoading(true)
     const from = appliedRange.from || undefined
     const to = appliedRange.to || undefined
     const period = sortFilter === 'annual' ? 'monthly' : sortFilter
     Promise.all([
-      ownerApiService.getDashboardStats(),
+      ownerApiService.getDashboardStats(from, to),
       ownerApiService.getDashboardCharts(from, to, period),
     ]).then(([statsRes, chartsRes]) => {
-      if (cancelled) return
+      if (requestIdRef.current !== myId) return
       setDashboardLoading(false)
       if (statsRes.ok && statsRes.data) setApiStats(statsRes.data)
       else setApiStats(null)
       if (chartsRes.ok && chartsRes.data) setApiCharts(chartsRes.data)
       else setApiCharts(null)
     }).catch(() => {
-      if (!cancelled) { setDashboardLoading(false); setApiStats(null); setApiCharts(null) }
+      if (requestIdRef.current !== myId) return
+      setDashboardLoading(false)
+      setApiStats(null)
+      setApiCharts(null)
     })
-    return () => { cancelled = true }
   }, [appliedRange.from, appliedRange.to, sortFilter])
+
+  useEffect(() => { fetchDashboard() }, [fetchDashboard])
+  useDashboardRefresh(fetchDashboard, { pollIntervalMs: 60000 })
+  useEffect(() => {
+    const onSaleCompleted = () => fetchDashboard()
+    window.addEventListener(POS_SALE_COMPLETED_EVENT, onSaleCompleted)
+    return () => window.removeEventListener(POS_SALE_COMPLETED_EVENT, onSaleCompleted)
+  }, [fetchDashboard])
 
   // Handler: apply the current date range to the human‑readable
   // appliedRange summary (used for display / export context).
-  const applyFilters = () => setAppliedRange({
-    from: dateRange.start ? dateRange.start.toISOString().slice(0, 10) : '',
-    to: dateRange.end ? dateRange.end.toISOString().slice(0, 10) : '',
-  })
+  const applyFilters = (range) => {
+    const r = range || dateRange
+    setAppliedRange({
+      from: r.start ? r.start.toISOString().slice(0, 10) : '',
+      to: r.end ? r.end.toISOString().slice(0, 10) : '',
+    })
+  }
   // Handler: reset date and sort controls back to the default view
   const resetFilters = () => {
     const def = getDefaultRange()
@@ -119,11 +134,15 @@ export function OwnerDashboard() {
   const monthlyRevenueFormatted = `₱${monthlyRevenue.toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`
   const estimatedNetProfit = Math.round(monthlyRevenue * 0.35)
   const netProfitFormatted = `₱${estimatedNetProfit.toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`
+  const revenueDelta = apiStats?.monthlyRevenueDelta != null ? Number(apiStats.monthlyRevenueDelta) : null
+  const revenueDeltaStr = revenueDelta != null
+    ? (revenueDelta >= 0 ? `+₱${Math.abs(revenueDelta).toLocaleString('en-PH', { maximumFractionDigits: 0 })}` : `-₱${Math.abs(revenueDelta).toLocaleString('en-PH', { maximumFractionDigits: 0 })}`)
+    : ''
   const stats = [
-    { label: 'Monthly Revenue', value: monthlyRevenueFormatted, change: '', trend: 'up', icon: DollarSign, colorClass: 'admin-stat-icon--emerald' },
-    { label: 'Net Profit', value: netProfitFormatted, change: '', trend: 'up', icon: TrendingUp, colorClass: 'admin-stat-icon--indigo' },
+    { label: 'Monthly Revenue', value: monthlyRevenueFormatted, change: revenueDeltaStr, trend: revenueDelta != null && revenueDelta < 0 ? 'down' : 'up', icon: DollarSign, colorClass: 'admin-stat-icon--emerald' },
+    { label: 'Est. Gross Profit', value: netProfitFormatted, change: revenueDelta != null ? (revenueDelta >= 0 ? `+₱${Math.abs(Math.round(revenueDelta * 0.35)).toLocaleString('en-PH', { maximumFractionDigits: 0 })}` : `-₱${Math.abs(Math.round(revenueDelta * 0.35)).toLocaleString('en-PH', { maximumFractionDigits: 0 })}`) : '~35% gross margin est.', trend: revenueDelta != null && revenueDelta < 0 ? 'down' : 'up', icon: TrendingUp, colorClass: 'admin-stat-icon--indigo' },
     { label: 'Active Plan', value: apiStats?.activeSubscriptions != null ? String(apiStats.activeSubscriptions) : '0', change: '', trend: 'up', icon: ShoppingCart, colorClass: 'admin-stat-icon--blue' },
-    { label: 'Low Stock Alerts', value: 'N/A', change: '', trend: 'down', icon: AlertTriangle, colorClass: 'admin-stat-icon--amber' },
+    { label: 'Low Stock Alerts', value: apiStats?.lowStockCount != null ? String(apiStats.lowStockCount) : '—', change: '', trend: 'down', icon: AlertTriangle, colorClass: 'admin-stat-icon--amber' },
   ]
 
   // Chart data: use store-scoped revenue from API when available
@@ -144,7 +163,35 @@ export function OwnerDashboard() {
     ? profitSeries
     : (sortFilter === 'daily' ? new Array(DAILY_LABELS.length).fill(0) : new Array(MONTHLY_LABELS.length).fill(0))
 
-  // Natural‑language insights that interpret the revenue chart
+  // Sales by category: use real API data if available (from date range)
+  const categoryPieData = apiCharts?.salesByCategoryLabels?.length
+    ? apiCharts.salesByCategoryLabels.map((name, i) => ({ name, value: Number(apiCharts.salesByCategoryData?.[i] ?? 0) }))
+    : []
+  const categoryInsight = categoryPieData.length > 0
+    ? `${categoryPieData[0].name} leads sales. Focus on restocking this category and consider cross-selling with complementary items.`
+    : 'No sales data available for the selected date range.'
+
+  // Employee activity: use real staff counts by role from API
+  const empActivityLabels = apiCharts?.employeeActivityLabels?.length ? apiCharts.employeeActivityLabels : ['Manager', 'Cashier', 'Accounting']
+  const empActivityData = apiCharts?.employeeActivityData?.length ? apiCharts.employeeActivityData.map(Number) : [0, 0, 0]
+
+  // Inventory health: % of products at/above min level per category
+  const invHealthLabels = apiCharts?.inventoryHealthLabels?.length ? apiCharts.inventoryHealthLabels : []
+  const invHealthData = apiCharts?.inventoryHealthData?.length ? apiCharts.inventoryHealthData.map(Number) : []
+
+  // Alerts & Actions: drive from real API stats
+  const liveAlerts = []
+  if (apiStats?.lowStockCount > 0)
+    liveAlerts.push({ title: `${apiStats.lowStockCount} Product${apiStats.lowStockCount === 1 ? '' : 's'} Low Stock`, time: 'now', type: 'warning' })
+  if (apiStats?.nearExpiryCount > 0)
+    liveAlerts.push({ title: `${apiStats.nearExpiryCount} Item${apiStats.nearExpiryCount === 1 ? '' : 's'} Near Expiry (30 days)`, time: 'now', type: 'error' })
+  if (apiStats?.pendingRequestsCount > 0)
+    liveAlerts.push({ title: `${apiStats.pendingRequestsCount} Pending Approval Request${apiStats.pendingRequestsCount === 1 ? '' : 's'}`, time: 'now', type: 'info' })
+  if (apiStats?.todaysSalesAmount > 0)
+    liveAlerts.push({ title: `Today's Sales: ₱${Number(apiStats.todaysSalesAmount).toLocaleString('en-PH', { maximumFractionDigits: 0 })}`, time: 'today', type: 'success' })
+  if (liveAlerts.length === 0 && apiStats != null)
+    liveAlerts.push({ title: 'No active alerts — store is running smoothly.', time: 'now', type: 'info' })
+
   const revenueInterpretation = sortFilter === 'daily'
     ? 'Factors: Each bar is completed sales for your store on that day, taken from the live sales data for this range. Taller bars near weekends mean customers buy more then. What to do: Schedule more staff and stock on peak days, and experiment with small promos or bundles on slower days.'
     : 'Factors: Bars show monthly revenue for your store based on actual transaction totals. Growth months are usually driven by a few top‑selling categories. What to do: Invest in those strong categories, trim or re‑price very slow movers, and track how changes move these bars over the next months.'
@@ -230,13 +277,16 @@ export function OwnerDashboard() {
             const rows = stats.map((s) => [s.label, s.value])
             if (appliedRange.from || appliedRange.to) rows.push(['Date range', `${appliedRange.from || '—'} to ${appliedRange.to || '—'}`])
             rows.push(['Period', sortFilter.charAt(0).toUpperCase() + sortFilter.slice(1)])
-            await exportTableToPdf({
+            await exportReportToPdf({
               title: 'Executive Overview (Owner Dashboard)',
               subtitle: `Exported ${new Date().toLocaleString()}`,
-              columns,
-              rows,
               filename: 'owner-dashboard.pdf',
-              charts: chartItems,
+              sections: [
+                {
+                  charts: chartItems,
+                  tables: [{ columns, rows }],
+                },
+              ],
             })
           }}
         >
@@ -323,9 +373,9 @@ export function OwnerDashboard() {
           <div className="admin-chart-header">
             <h3 className="admin-chart-title">Sales by Category</h3>
           </div>
-          <EChartsPie ref={chartRefPie} data={[{ name: 'Medicines', value: 35 }, { name: 'Beverages', value: 25 }, { name: 'Snacks', value: 20 }, { name: 'Personal Care', value: 20 }]} height={240} />
+          <EChartsPie ref={chartRefPie} data={categoryPieData} height={240} />
           <div className="admin-chart-interpretation">
-            <strong>Admin insight:</strong> Medicines lead sales. Consider expanding inventory in this category and cross-selling with personal care.
+            <strong>Admin insight:</strong> {categoryInsight}
           </div>
         </Card>
 
@@ -335,11 +385,11 @@ export function OwnerDashboard() {
           onClick={() => navigate('/owner/employees/managers')}
         >
           <div className="admin-chart-header">
-            <h3 className="admin-chart-title">Employee Activity</h3>
+            <h3 className="admin-chart-title">Staff by Role</h3>
           </div>
-          <EChartsBar ref={chartRefActivity} categories={['Manager', 'Cashier', 'Accounting']} series={[42, 38, 15]} height={220} valueFormatter="%s actions" />
+          <EChartsBar ref={chartRefActivity} categories={empActivityLabels} series={empActivityData} height={220} valueFormatter="%s staff" />
           <div className="admin-chart-interpretation">
-            <strong>Admin insight:</strong> Manager activity is highest. Monitor cashier transactions for efficiency and accounting entries for accuracy.
+            <strong>Admin insight:</strong> Staff distribution by role in your store. Add employees in under-staffed roles to balance workload.
           </div>
         </Card>
       </div>
@@ -354,9 +404,9 @@ export function OwnerDashboard() {
           <div className="admin-chart-header">
             <h3 className="admin-chart-title">Inventory Health</h3>
           </div>
-          <EChartsBar ref={chartRefInventory} categories={['Week 1', 'Week 2', 'Week 3', 'Week 4', 'Week 5', 'Week 6', 'Week 7']} series={[92, 88, 95, 78, 85, 90, 82]} height={220} valueFormatter="%s%" />
+          <EChartsBar ref={chartRefInventory} categories={invHealthLabels} series={invHealthData} height={220} valueFormatter="%s%" />
           <div className="admin-chart-interpretation">
-            <strong>Admin insight:</strong> Stock health is generally strong. Week 4 dip suggests a supply delay — review supplier lead times for that period.
+            <strong>Admin insight:</strong> {invHealthData.length > 0 ? 'Percentage of products per category that are at or above the minimum stock level. Categories below 80% need immediate restocking.' : 'No product data available for this store yet.'}
           </div>
         </Card>
         {/* Key alerts and recommended actions feed */}
@@ -367,16 +417,10 @@ export function OwnerDashboard() {
         >
           <div className="admin-alerts-header">
             <h3 className="admin-alerts-title">Alerts & Actions</h3>
-            <span className="admin-alerts-badge">5 New</span>
+            {liveAlerts.length > 0 && <span className="admin-alerts-badge">{liveAlerts.length} Active</span>}
           </div>
           <div className="admin-alerts-list">
-            {[
-              { title: '7 Products Low Stock', time: '5m ago', type: 'warning' },
-              { title: '3 Items Near Expiry', time: '30m ago', type: 'error' },
-              { title: 'Refund Request Pending', time: '1h ago', type: 'warning' },
-              { title: 'Daily Sales: ₱24.5k', time: '6h ago', type: 'success' },
-              { title: 'Price Change Approved', time: '1d ago', type: 'info' },
-            ].map((alert, i) => (
+            {liveAlerts.map((alert, i) => (
               <div key={i} className="admin-alert-item">
                 <span className={`admin-alert-dot admin-alert-dot--${alert.type}`} />
                 <div>
@@ -385,9 +429,15 @@ export function OwnerDashboard() {
                 </div>
               </div>
             ))}
+            {liveAlerts.length === 0 && !apiStats && (
+              <div className="admin-alert-item">
+                <span className="admin-alert-dot admin-alert-dot--info" />
+                <div><p className="admin-alert-title">Loading alerts…</p></div>
+              </div>
+            )}
           </div>
           <div className="admin-chart-interpretation admin-chart-interpretation--compact">
-            <strong>Admin insight:</strong> Address low stock and near-expiry items first. Approve pending refund to maintain cashier workflow.
+            <strong>Admin insight:</strong> Alerts refresh automatically every 60 seconds. Address low stock and near-expiry items first to prevent lost sales and waste.
           </div>
         </Card>
       </div>

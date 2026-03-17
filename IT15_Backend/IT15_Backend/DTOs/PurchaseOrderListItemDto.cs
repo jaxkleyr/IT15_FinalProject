@@ -10,4 +10,5 @@ public class PurchaseOrderListItemDto
     public string Status { get; set; } = null!;
     public DateTime CreatedAt { get; set; }
     public DateTime? ReceivedAt { get; set; }
+    public DateTime? PaymentDueDate { get; set; }
 }

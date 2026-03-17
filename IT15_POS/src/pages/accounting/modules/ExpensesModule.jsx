@@ -4,15 +4,14 @@
    CRUD from database via manager API.
    ---------------------------------------------------------- */
 
-import React, { useState, useEffect, useCallback } from 'react'
-import { Plus, X, FileSearch, Edit3, Save, RefreshCcw, Loader2 } from 'lucide-react'
+import React, { useState, useEffect, useCallback, useRef } from 'react'
+import { Plus, X, FileSearch, Edit3, Save, RefreshCcw, Loader2, CheckCircle2, XCircle, Upload, ImageIcon } from 'lucide-react'
 import { AccountingBadge, TableToolbar, useTableToolbar, Pagination } from './_shared'
 import { Card, SectionHeader } from '../../admin/AdminComponents'
 import { managerApi } from '../../../services/managerApi'
+import { poseraApiService } from '../../../services/poseraApiService'
+import { exportTableToPdf } from '../../../utils/exportPdf'
 import '../../admin/admin-ui.css'
-
-const CATEGORIES = ['Utilities', 'Supplies', 'Salaries', 'Logistics', 'Maintenance', 'Rent', 'Miscellaneous']
-const PAYMENT_METHODS = ['Cash', 'Bank Transfer', 'Petty Cash', 'Check']
 
 function formatAmount(n) {
   if (n == null) return '—'
@@ -31,12 +30,29 @@ function mapApiToRow(e) {
     amountNum: Number(e.amount) || 0,
     paymentMethod: e.paymentMethod ?? e.payment_method ?? 'Cash',
     receipt: e.receipt ?? (e.receipt_attached ? 'Yes' : 'No'),
-    status: e.status ?? 'Paid',
+    receiptUrl: e.receipt_url ?? null,
+    // Normalize status to Titlecase so badge map and filter comparisons work
+    status: e.status ? (e.status.charAt(0).toUpperCase() + e.status.slice(1).toLowerCase()) : 'Pending',
   }
 }
 
+// Upload a file to Cloudinary via the backend proxy and return the URL
+async function uploadReceiptImage(file) {
+  const baseUrl = poseraApiService.getBaseUrl ? poseraApiService.getBaseUrl() : 'https://posera-backend.runasp.net'
+  const formData = new FormData()
+  formData.append('file', file)
+  const res = await fetch(`${baseUrl}/api/cloudinary/upload`, { method: 'POST', body: formData })
+  if (!res.ok) throw new Error('Receipt upload failed')
+  const data = await res.json()
+  if (!data.url) throw new Error('No URL returned from upload')
+  return data.url
+}
+
+const CATEGORIES = ['Utilities', 'Supplies', 'Salaries', 'Logistics', 'Maintenance', 'Rent', 'Miscellaneous']
+const PAYMENT_METHODS = ['Cash', 'Bank Transfer', 'Petty Cash', 'Check']
+
 export function ExpensesModule() {
-  const toolbar = useTableToolbar(['All', 'Paid', 'Unpaid'])
+  const toolbar = useTableToolbar(['All', 'Paid', 'Unpaid', 'Pending'])
   const [addModal, setAddModal] = useState(false)
   const [viewItem, setViewItem] = useState(null)
   const [editItem, setEditItem] = useState(null)
@@ -45,8 +61,13 @@ export function ExpensesModule() {
   const [error, setError] = useState(null)
   const [saving, setSaving] = useState(false)
   const [toast, setToast] = useState(null)
+  const [toastIsError, setToastIsError] = useState(false)
   const perPage = 10
-  const [newExpense, setNewExpense] = useState({ category: '', description: '', amount: '', paymentMethod: 'Cash', receipt: 'No' })
+  const [newExpense, setNewExpense] = useState({ category: '', description: '', amount: '', paymentMethod: 'Cash', receipt: 'No', receiptUrl: null })
+  const [uploadingNew, setUploadingNew] = useState(false)
+  const [uploadingEdit, setUploadingEdit] = useState(false)
+  const newFileRef = useRef(null)
+  const editFileRef = useRef(null)
 
   const fetchExpenses = useCallback(async () => {
     setLoading(true)
@@ -81,6 +102,7 @@ export function ExpensesModule() {
   const handleSaveNew = async () => {
     const amt = parseFloat(String(newExpense.amount).replace(/[^0-9.-]/g, ''))
     if (!newExpense.category || !Number.isFinite(amt) || amt < 0) {
+      setToastIsError(true)
       setToast('Please enter category and a valid amount.')
       setTimeout(() => setToast(null), 3000)
       return
@@ -93,12 +115,15 @@ export function ExpensesModule() {
         amount: amt,
         paymentMethod: newExpense.paymentMethod,
         receipt: newExpense.receipt,
+        receipt_url: newExpense.receiptUrl,
       })
       setAddModal(false)
-      setNewExpense({ category: '', description: '', amount: '', paymentMethod: 'Cash', receipt: 'No' })
+      setNewExpense({ category: '', description: '', amount: '', paymentMethod: 'Cash', receipt: 'No', receiptUrl: null })
       await fetchExpenses()
+      setToastIsError(false)
       setToast('Expense added.')
     } catch (err) {
+      setToastIsError(true)
       setToast(err instanceof Error ? err.message : 'Failed to add expense.')
     } finally {
       setSaving(false)
@@ -118,12 +143,15 @@ export function ExpensesModule() {
         amount: Number.isFinite(amt) ? amt : editItem.amountNum,
         paymentMethod: editItem.paymentMethod,
         receipt: editItem.receipt,
+        receipt_url: editItem.receiptUrl,
         status: editItem.status,
       })
       setEditItem(null)
       await fetchExpenses()
+      setToastIsError(false)
       setToast('Expense updated.')
     } catch (err) {
+      setToastIsError(true)
       setToast(err instanceof Error ? err.message : 'Failed to update expense.')
     } finally {
       setSaving(false)
@@ -141,9 +169,16 @@ export function ExpensesModule() {
         }
       />
       {error && <div className="admin-alert admin-alert-danger" style={{ marginBottom: 16 }}>{error}</div>}
-      {toast && <div className="admin-toast"><div className="admin-toast__content">{toast}</div></div>}
+      {toast && (
+        <div className={`admin-toast ${toastIsError ? 'admin-toast--error' : 'admin-toast--success'}`}>
+          <div className="admin-toast__content">
+            {toastIsError ? <XCircle size={18} /> : <CheckCircle2 size={18} />}
+            <span>{toast}</span>
+          </div>
+        </div>
+      )}
       <Card className="admin-table-card">
-        <TableToolbar searchTerm={toolbar.searchTerm} onSearchChange={toolbar.setSearchTerm} searchPlaceholder="Search expenses..." dateRange={toolbar.dateRange} onDateRangeChange={toolbar.setDateRange} filterOpen={toolbar.filterOpen} onFilterToggle={() => toolbar.setFilterOpen((o) => !o)} filterRef={toolbar.filterRef} filterOptions={toolbar.statusOptions} filterValue={toolbar.statusFilter} onFilterSelect={toolbar.setStatusFilter} onApplyFilter={toolbar.applyFilter} onResetAll={toolbar.resetAll} />
+        <TableToolbar searchTerm={toolbar.searchTerm} onSearchChange={toolbar.setSearchTerm} searchPlaceholder="Search expenses..." dateRange={toolbar.dateRange} onDateRangeChange={toolbar.setDateRange} filterOpen={toolbar.filterOpen} onFilterToggle={() => toolbar.setFilterOpen((o) => !o)} filterRef={toolbar.filterRef} filterOptions={toolbar.statusOptions} filterValue={toolbar.statusFilter} onFilterSelect={toolbar.setStatusFilter} onApplyFilter={toolbar.applyFilter} onResetAll={toolbar.resetAll} onExportPdf={async () => { const columns = ['ID', 'Date', 'Category', 'Description', 'Amount', 'Payment', 'Receipt', 'Status']; const rows = filtered.map((e) => [e.id, e.date, e.category, (e.description || '').slice(0, 50), e.amount, e.paymentMethod, e.receipt, e.status]); await exportTableToPdf({ title: 'Expense Tracking', subtitle: `Exported ${new Date().toLocaleString()} • ${filtered.length} expense(s)`, columns, rows, filename: 'accounting-expenses.pdf' }); }} />
         <div className="admin-table-wrap">
           <table className="admin-table">
             <thead>
@@ -155,15 +190,14 @@ export function ExpensesModule() {
                 <th>Amount</th>
                 <th>Payment</th>
                 <th>Receipt</th>
-                <th>Status</th>
                 <th>Actions</th>
               </tr>
             </thead>
             <tbody>
               {loading && expenseData.length === 0 ? (
-                <tr><td colSpan={9} style={{ textAlign: 'center', padding: 32, color: 'rgba(255,255,255,0.7)' }}><Loader2 size={24} className="animate-spin" style={{ display: 'inline-block', marginRight: 8 }} />Loading expenses…</td></tr>
+                <tr><td colSpan={8} style={{ textAlign: 'center', padding: 32, color: 'rgba(255,255,255,0.7)' }}><Loader2 size={24} className="animate-spin" style={{ display: 'inline-block', marginRight: 8 }} />Loading expenses…</td></tr>
               ) : pageData.length === 0 ? (
-                <tr><td colSpan={9} style={{ textAlign: 'center', padding: 32, color: 'rgba(255,255,255,0.5)' }}>No expenses found.</td></tr>
+                <tr><td colSpan={8} style={{ textAlign: 'center', padding: 32, color: 'rgba(255,255,255,0.5)' }}>No expenses found.</td></tr>
               ) : pageData.map((e) => (
                 <tr key={e.id}>
                   <td style={{ fontWeight: 600 }}>{e.id}</td>
@@ -173,7 +207,6 @@ export function ExpensesModule() {
                   <td style={{ fontWeight: 600 }}>{e.amount}</td>
                   <td>{e.paymentMethod}</td>
                   <td>{e.receipt}</td>
-                  <td><AccountingBadge status={e.status} /></td>
                   <td>
                     <div className="admin-table-actions">
                       <button type="button" className="admin-icon-btn admin-btn-view" title="View" onClick={() => setViewItem(e)}><FileSearch size={18} /></button>
@@ -212,10 +245,40 @@ export function ExpensesModule() {
                   <option>Yes</option><option>No</option>
                 </select></div>
               </div>
+              {/* Receipt image upload */}
+              <div className="admin-modal-field">
+                <label>Receipt Photo (optional)</label>
+                <input ref={newFileRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={async (e) => {
+                  const file = e.target.files?.[0]
+                  if (!file) return
+                  setUploadingNew(true)
+                  try {
+                    const url = await uploadReceiptImage(file)
+                    setNewExpense((prev) => ({ ...prev, receiptUrl: url, receipt: 'Yes' }))
+                  } catch (err) {
+                    setToastIsError(true); setToast('Receipt upload failed: ' + (err.message || 'Unknown error')); setTimeout(() => setToast(null), 4000)
+                  } finally { setUploadingNew(false); e.target.value = '' }
+                }} />
+                {newExpense.receiptUrl ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <img src={newExpense.receiptUrl} alt="Receipt" style={{ maxWidth: '100%', maxHeight: 180, borderRadius: 6, border: '1px solid rgba(255,255,255,0.15)', objectFit: 'contain' }} />
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <button type="button" className="admin-btn admin-btn-secondary" style={{ fontSize: '0.8rem' }} onClick={() => newFileRef.current?.click()} disabled={uploadingNew}>
+                        {uploadingNew ? <><Loader2 size={14} className="animate-spin" /> Uploading…</> : <><Upload size={14} /> Replace</>}
+                      </button>
+                      <button type="button" className="admin-btn admin-btn-secondary" style={{ fontSize: '0.8rem' }} onClick={() => setNewExpense((p) => ({ ...p, receiptUrl: null, receipt: 'No' }))}>Remove</button>
+                    </div>
+                  </div>
+                ) : (
+                  <button type="button" className="admin-btn admin-btn-secondary" onClick={() => newFileRef.current?.click()} disabled={uploadingNew} style={{ gap: 8, width: '100%', justifyContent: 'center' }}>
+                    {uploadingNew ? <><Loader2 size={16} className="animate-spin" /> Uploading…</> : <><ImageIcon size={16} /> Upload Receipt Image</>}
+                  </button>
+                )}
+              </div>
             </div>
             <div className="admin-modal-actions">
               <button type="button" className="admin-btn admin-btn-secondary" onClick={() => setAddModal(false)}>Cancel</button>
-              <button type="button" className="admin-btn admin-btn-primary" onClick={() => setAddModal(false)}><Save size={16} /> Save Expense</button>
+              <button type="button" className="admin-btn admin-btn-primary" onClick={handleSaveNew} disabled={saving || uploadingNew}><Save size={16} /> {saving ? 'Saving…' : 'Save Expense'}</button>
             </div>
           </div>
         </div>
@@ -233,6 +296,13 @@ export function ExpensesModule() {
               <div className="admin-modal-field-row"><div className="admin-modal-field"><label>Category</label><div className="admin-modal-field-value">{viewItem.category}</div></div><div className="admin-modal-field"><label>Amount</label><div className="admin-modal-field-value" style={{ fontWeight: 700 }}>{viewItem.amount}</div></div></div>
               <div className="admin-modal-field"><label>Description</label><div className="admin-modal-field-value">{viewItem.description}</div></div>
               <div className="admin-modal-field-row"><div className="admin-modal-field"><label>Payment Method</label><div className="admin-modal-field-value">{viewItem.paymentMethod}</div></div><div className="admin-modal-field"><label>Status</label><div className="admin-modal-field-value"><AccountingBadge status={viewItem.status} /></div></div></div>
+              {viewItem.receiptUrl && (
+                <div className="admin-modal-field">
+                  <label>Receipt</label>
+                  <img src={viewItem.receiptUrl} alt="Receipt" style={{ maxWidth: '100%', maxHeight: 260, borderRadius: 8, border: '1px solid rgba(255,255,255,0.15)', objectFit: 'contain', marginTop: 4 }} />
+                  <a href={viewItem.receiptUrl} target="_blank" rel="noopener noreferrer" style={{ display: 'block', marginTop: 6, fontSize: '0.8rem', color: 'rgba(99,179,237,0.9)' }}>Open full image ↗</a>
+                </div>
+              )}
             </div>
             <div className="admin-modal-actions">
               <button type="button" className="admin-btn admin-btn-secondary" onClick={() => setViewItem(null)}>Close</button>
@@ -274,6 +344,36 @@ export function ExpensesModule() {
                   </select>
                 </div>
               </div>
+              {/* Receipt image upload for edit */}
+              <div className="admin-modal-field">
+                <label>Receipt Photo</label>
+                <input ref={editFileRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={async (e) => {
+                  const file = e.target.files?.[0]
+                  if (!file) return
+                  setUploadingEdit(true)
+                  try {
+                    const url = await uploadReceiptImage(file)
+                    setEditItem((prev) => ({ ...prev, receiptUrl: url, receipt: 'Yes' }))
+                  } catch (err) {
+                    setToastIsError(true); setToast('Receipt upload failed: ' + (err.message || 'Unknown error')); setTimeout(() => setToast(null), 4000)
+                  } finally { setUploadingEdit(false); e.target.value = '' }
+                }} />
+                {editItem.receiptUrl ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <img src={editItem.receiptUrl} alt="Receipt" style={{ maxWidth: '100%', maxHeight: 180, borderRadius: 6, border: '1px solid rgba(255,255,255,0.15)', objectFit: 'contain' }} />
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <button type="button" className="admin-btn admin-btn-secondary" style={{ fontSize: '0.8rem' }} onClick={() => editFileRef.current?.click()} disabled={uploadingEdit}>
+                        {uploadingEdit ? <><Loader2 size={14} className="animate-spin" /> Uploading…</> : <><Upload size={14} /> Replace</>}
+                      </button>
+                      <button type="button" className="admin-btn admin-btn-secondary" style={{ fontSize: '0.8rem' }} onClick={() => setEditItem((p) => ({ ...p, receiptUrl: null, receipt: 'No' }))}>Remove</button>
+                    </div>
+                  </div>
+                ) : (
+                  <button type="button" className="admin-btn admin-btn-secondary" onClick={() => editFileRef.current?.click()} disabled={uploadingEdit} style={{ gap: 8, width: '100%', justifyContent: 'center' }}>
+                    {uploadingEdit ? <><Loader2 size={16} className="animate-spin" /> Uploading…</> : <><ImageIcon size={16} /> Upload Receipt Image</>}
+                  </button>
+                )}
+              </div>
               <div className="admin-modal-field"><label>Status</label>
                 <select className="admin-input" value={editItem.status} onChange={(e) => setEditItem({ ...editItem, status: e.target.value })}>
                   <option>Paid</option><option>Unpaid</option>
@@ -282,7 +382,7 @@ export function ExpensesModule() {
             </div>
             <div className="admin-modal-actions">
               <button type="button" className="admin-btn admin-btn-secondary" onClick={() => setEditItem(null)}>Cancel</button>
-              <button type="button" className="admin-btn admin-btn-primary" onClick={handleSaveEdit} disabled={saving}><Save size={16} /> {saving ? 'Saving…' : 'Save Expense'}</button>
+              <button type="button" className="admin-btn admin-btn-primary" onClick={handleSaveEdit} disabled={saving || uploadingEdit}><Save size={16} /> {saving ? 'Saving…' : 'Save Expense'}</button>
             </div>
           </div>
         </div>

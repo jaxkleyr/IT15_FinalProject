@@ -5,9 +5,10 @@
             average order value, best-selling products.
    ============================================================ */
 
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useCallback } from 'react'
 import { Loader2, Receipt, DollarSign, ShoppingCart } from 'lucide-react'
 import { Card, SectionHeader } from '../../admin/AdminComponents'
+import { DateRangePicker } from '../../admin/DateRangePicker'
 import { EChartsBar } from '../../../components/charts'
 import { managerApi } from '../../../services/managerApi'
 import { useManagerToast } from '../../../contexts/ManagerToastContext'
@@ -16,18 +17,34 @@ import '../../admin/admin-ui.css'
 export function SalesTrendModule() {
   const { showError } = useManagerToast()
   const [period, setPeriod] = useState('weekly')
+
+  const getDefaultRange = () => {
+    const now = new Date()
+    return { start: new Date(now.getFullYear(), now.getMonth(), 1), end: now }
+  }
+  const [dateRange, setDateRange] = useState(() => getDefaultRange())
+  const [appliedFrom, setAppliedFrom] = useState('')
+  const [appliedTo, setAppliedTo] = useState('')
+
   const [trend, setTrend] = useState(null)
   const [loading, setLoading] = useState(true)
 
-  useEffect(() => {
+  const fetchTrend = useCallback(() => {
     setLoading(true)
-    managerApi.getSalesTrend(period)
+    managerApi.getSalesTrend(period, appliedFrom || null, appliedTo || null)
       .then(setTrend)
       .catch((err) => {
         showError(err && err.message ? err.message : 'Failed to load sales trend data.')
       })
       .finally(() => setLoading(false))
-  }, [period, showError])
+  }, [period, appliedFrom, appliedTo, showError])
+
+  useEffect(() => { fetchTrend() }, [fetchTrend])
+
+  useEffect(() => {
+    const t = setInterval(fetchTrend, 30000)
+    return () => clearInterval(t)
+  }, [fetchTrend])
 
   const totalRevenue = trend?.totalRevenue ?? 0
   const transactionCount = trend?.transactionCount ?? 0
@@ -48,6 +65,14 @@ export function SalesTrendModule() {
           <option value="weekly">Weekly (by day of week)</option>
           <option value="monthly">Monthly</option>
         </select>
+        <DateRangePicker
+          value={dateRange}
+          onChange={(range) => {
+            setDateRange(range)
+            setAppliedFrom(range.start ? range.start.toISOString().slice(0, 10) : '')
+            setAppliedTo(range.end ? range.end.toISOString().slice(0, 10) : '')
+          }}
+        />
         <div className="manager-toolbar-actions" style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
           <Card style={{ padding: '8px 16px', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
             <Receipt size={16} style={{ color: 'rgba(255,255,255,0.5)' }} />

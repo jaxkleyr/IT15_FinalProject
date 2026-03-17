@@ -1,20 +1,25 @@
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using IT15_Backend.Data;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace IT15_Backend.Controllers;
 
 /// <summary>
-/// Sandbox integration with PayMongo for POS e-wallet payments (GCash, PayMaya).
+/// Sandbox integration with PayMongo for POS e-wallet payments (GCash, PayMaya)
+/// and for Subscription & Billing (same flow as cashier).
 /// Follows the sequence:
 /// 1) Create Payment Intent
 /// 2) Create Payment Method (gcash / paymaya)
-/// 3) Attach and return redirect URL for the cashier UI.
+/// 3) Attach and return redirect URL for the UI.
 /// </summary>
+[Authorize]
 [ApiController]
 [Route("api/paymongo")]
-public class PayMongoController : ControllerBase
+public class PayMongoController(AppDbContext _db) : ControllerBase
 {
     // NOTE: For a real system, move these to configuration (User Secrets / appsettings)
     // and do NOT hardcode keys. Here we use the provided TEST keys for sandbox only.
@@ -44,6 +49,24 @@ public class PayMongoController : ControllerBase
     {
         public string PaymentIntentId { get; set; } = string.Empty;
         public string? RedirectUrl { get; set; }
+    }
+
+    /// <summary>Request for subscription checkout (same PayMongo flow as POS).</summary>
+    public class SubscriptionCheckoutRequest
+    {
+        public int PlanId { get; set; }
+        public int? CompanyId { get; set; }
+        public string Method { get; set; } = "gcash";
+        public string? Phone { get; set; }
+    }
+
+    /// <summary>Response for subscription checkout.</summary>
+    public class SubscriptionCheckoutResponse
+    {
+        public string PaymentIntentId { get; set; } = string.Empty;
+        public string? RedirectUrl { get; set; }
+        public int PlanId { get; set; }
+        public decimal Amount { get; set; }
     }
 
     /// <summary>
@@ -184,6 +207,137 @@ public class PayMongoController : ControllerBase
         {
             PaymentIntentId = paymentIntentId,
             RedirectUrl = redirectUrl,
+        });
+    }
+
+    /// <summary>
+    /// Start PayMongo checkout for subscription upgrade (GCash/PayMaya). Same flow as POS:
+    /// create payment intent, payment method, attach; return redirect URL for owner billing.
+    /// </summary>
+    [HttpPost("subscription-checkout")]
+    public async Task<ActionResult<SubscriptionCheckoutResponse>> StartSubscriptionCheckout(
+        [FromBody] SubscriptionCheckoutRequest request,
+        [FromHeader(Name = "X-Company-Id")] int? companyIdHeader,
+        CancellationToken cancellationToken = default)
+    {
+        var companyId = request.CompanyId ?? companyIdHeader;
+        if (!companyId.HasValue || companyId.Value <= 0)
+            return BadRequest(new { message = "Company context is required (X-Company-Id or body.companyId)." });
+
+        var plan = await _db.SubscriptionPlans.AsNoTracking()
+            .FirstOrDefaultAsync(p => p.PlanId == request.PlanId, cancellationToken)
+            .ConfigureAwait(false);
+        if (plan == null)
+            return NotFound(new { message = "Plan not found." });
+
+        var method = (request.Method ?? "gcash").Trim().ToLowerInvariant();
+        if (method != "gcash" && method != "paymaya")
+            return BadRequest(new { message = "Invalid method. Use 'gcash' or 'paymaya'." });
+
+        var amount = plan.Price;
+        if (amount <= 0)
+            return BadRequest(new { message = "Plan has no price." });
+
+        var amountInCentavos = (int)Math.Round(amount * 100m, MidpointRounding.AwayFromZero);
+        var description = "Subscription: " + (plan.PlanName ?? "Plan");
+        var returnUrl = $"{FrontendBaseUrl}/owner/billing/current-plan";
+
+        var authHeader = GetAuthHeader();
+
+        // 1) Create Payment Intent
+        var intentPayload = new
+        {
+            data = new
+            {
+                attributes = new
+                {
+                    amount = amountInCentavos,
+                    payment_method_allowed = new[] { "gcash", "paymaya" },
+                    currency = "PHP",
+                    description,
+                }
+            }
+        };
+        var intentJson = JsonSerializer.Serialize(intentPayload);
+        using var intentMessage = new HttpRequestMessage(HttpMethod.Post, $"{PayMongoBaseUrl}/payment_intents");
+        intentMessage.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        intentMessage.Headers.Authorization = new AuthenticationHeaderValue("Basic", authHeader);
+        intentMessage.Content = new StringContent(intentJson, Encoding.UTF8, "application/json");
+        using var intentResponse = await Http.SendAsync(intentMessage, cancellationToken).ConfigureAwait(false);
+        var intentBody = await intentResponse.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        if (!intentResponse.IsSuccessStatusCode)
+            return StatusCode((int)intentResponse.StatusCode, new { message = "PayMongo payment_intents error", details = intentBody });
+        using var intentDoc = JsonDocument.Parse(intentBody);
+        var paymentIntentId = intentDoc.RootElement.GetProperty("data").GetProperty("id").GetString() ?? string.Empty;
+
+        // 2) Create Payment Method
+        var pmPayload = new
+        {
+            data = new
+            {
+                attributes = new
+                {
+                    type = method,
+                    billing = new
+                    {
+                        name = "Subscription Customer",
+                        email = "billing@example.com",
+                        phone = string.IsNullOrWhiteSpace(request.Phone) ? "09000000000" : request.Phone,
+                    }
+                }
+            }
+        };
+        var pmJson = JsonSerializer.Serialize(pmPayload);
+        using var pmMessage = new HttpRequestMessage(HttpMethod.Post, $"{PayMongoBaseUrl}/payment_methods");
+        pmMessage.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        pmMessage.Headers.Authorization = new AuthenticationHeaderValue("Basic", authHeader);
+        pmMessage.Content = new StringContent(pmJson, Encoding.UTF8, "application/json");
+        using var pmResponse = await Http.SendAsync(pmMessage, cancellationToken).ConfigureAwait(false);
+        var pmBody = await pmResponse.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        if (!pmResponse.IsSuccessStatusCode)
+            return StatusCode((int)pmResponse.StatusCode, new { message = "PayMongo payment_methods error", details = pmBody });
+        using var pmDoc = JsonDocument.Parse(pmBody);
+        var paymentMethodId = pmDoc.RootElement.GetProperty("data").GetProperty("id").GetString();
+        if (string.IsNullOrWhiteSpace(paymentMethodId))
+            return StatusCode(500, new { message = "Failed to read payment method id from PayMongo response." });
+
+        // 3) Attach
+        var attachPayload = new
+        {
+            data = new
+            {
+                attributes = new
+                {
+                    payment_method = paymentMethodId,
+                    return_url = returnUrl,
+                }
+            }
+        };
+        var attachJson = JsonSerializer.Serialize(attachPayload);
+        using var attachMessage = new HttpRequestMessage(HttpMethod.Post, $"{PayMongoBaseUrl}/payment_intents/{paymentIntentId}/attach");
+        attachMessage.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        attachMessage.Headers.Authorization = new AuthenticationHeaderValue("Basic", authHeader);
+        attachMessage.Content = new StringContent(attachJson, Encoding.UTF8, "application/json");
+        using var attachResponse = await Http.SendAsync(attachMessage, cancellationToken).ConfigureAwait(false);
+        var attachBody = await attachResponse.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        if (!attachResponse.IsSuccessStatusCode)
+            return StatusCode((int)attachResponse.StatusCode, new { message = "PayMongo attach error", details = attachBody });
+        using var attachDoc = JsonDocument.Parse(attachBody);
+        var nextAction = attachDoc.RootElement.GetProperty("data").GetProperty("attributes").GetProperty("next_action");
+        string? redirectUrl = null;
+        if (nextAction.ValueKind == JsonValueKind.Object &&
+            nextAction.TryGetProperty("redirect", out var redirectNode) &&
+            redirectNode.ValueKind == JsonValueKind.Object &&
+            redirectNode.TryGetProperty("url", out var urlNode) &&
+            urlNode.ValueKind == JsonValueKind.String)
+            redirectUrl = urlNode.GetString();
+
+        return Ok(new SubscriptionCheckoutResponse
+        {
+            PaymentIntentId = paymentIntentId,
+            RedirectUrl = redirectUrl,
+            PlanId = request.PlanId,
+            Amount = amount,
         });
     }
 

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace IT15_Backend.Models;
@@ -18,6 +18,8 @@ public partial class PurchaseOrder
     public string Status { get; set; } = null!;
 
     public DateTime CreatedAt { get; set; }
+
+    public DateTime? ReceivedAt { get; set; }
 
     public virtual Company Company { get; set; } = null!;
 

@@ -37,7 +37,7 @@ function mapPermissionToRow(p, type) {
   const base = { id, requestedBy: p.userName, role: '—', status, date, reason: p.notes || p.reason || '—' }
   if (type === 'price-change') return { ...base, product: p.requestType || '—', currentPrice: p.currentPrice != null ? `₱${Number(p.currentPrice).toLocaleString()}` : '—', requestedPrice: p.requestedPrice != null ? `₱${Number(p.requestedPrice).toLocaleString()}` : '—' }
   if (type === 'stock-adjustment') return { ...base, product: p.requestType || '—', currentQty: 0, adjustedQty: 0 }
-  if (type === 'supplier-requests') return { ...base, product: p.supplier_name || '—', contact_info: p.contact_info || '', address: p.address || '' }
+  if (type === 'supplier-requests') return { ...base, requestedBy: p.submitted_by || p.userName || '—', product: p.supplier_name || '—', contact_info: p.contact_info || '', address: p.address || '', reason: p.reason || p.notes || '—' }
   return { ...base, product: p.requestType || '—' }
 }
 
@@ -83,6 +83,7 @@ export function PermissionApproval() {
   // Modal and toast (same rule as Super Admin: View = detail modal with Close only; Approve/Reject = direct action, then refetch)
   const [viewingItem, setViewingItem] = useState(null)
   const [toastMessage, setToastMessage] = useState('')
+  const [toastIsError, setToastIsError] = useState(false)
   const [toastExiting, setToastExiting] = useState(false)
 
   const fetchData = useCallback(() => {
@@ -129,15 +130,21 @@ export function PermissionApproval() {
   const handleApprove = async (item) => {
     const resolved = item.status && String(item.status).toLowerCase() !== 'pending'
     if (resolved) return
+    if (!window.confirm(`Approve this ${typeLabel} request?`)) return
     setActionLoadingId(item.id)
     setToastMessage('')
     try {
       const res = await ownerApiService.setPermissionRequestStatus(item.id, 'approved')
       if (res.ok) {
+        setToastIsError(false)
         setToastMessage(`${typeLabel} request approved.`)
-      } else setToastMessage(res.message || 'Failed to approve.')
+      } else {
+        setToastIsError(true)
+        setToastMessage(res.message || 'Failed to approve.')
+      }
       fetchData()
     } catch (_) {
+      setToastIsError(true)
       setToastMessage('Failed to approve.')
       fetchData()
     } finally {
@@ -148,15 +155,21 @@ export function PermissionApproval() {
   const handleReject = async (item) => {
     const resolved = item.status && String(item.status).toLowerCase() !== 'pending'
     if (resolved) return
+    if (!window.confirm(`Reject this ${typeLabel} request?`)) return
     setActionLoadingId(item.id)
     setToastMessage('')
     try {
       const res = await ownerApiService.setPermissionRequestStatus(item.id, 'rejected')
       if (res.ok) {
+        setToastIsError(false)
         setToastMessage(`${typeLabel} request rejected.`)
-      } else setToastMessage(res.message || 'Failed to reject.')
+      } else {
+        setToastIsError(true)
+        setToastMessage(res.message || 'Failed to reject.')
+      }
       fetchData()
     } catch (_) {
+      setToastIsError(true)
       setToastMessage('Failed to reject.')
       fetchData()
     } finally {
@@ -196,7 +209,14 @@ export function PermissionApproval() {
 
   return (
     <div className="admin-module admin-module--full admin-animate-fade-in admin-module-with-overlay">
-      {toastMessage && (<div className={`admin-toast ${toastExiting ? 'admin-toast--exiting' : ''}`}><span>{toastMessage}</span></div>)}
+      {toastMessage && (
+        <div className={`admin-toast ${toastIsError ? 'admin-toast--error' : 'admin-toast--success'} ${toastExiting ? 'admin-toast--exiting' : ''}`} role="status">
+          <div className="admin-toast__content">
+            {toastIsError ? <XCircle size={18} /> : <CheckCircle2 size={18} />}
+            <span>{toastMessage}</span>
+          </div>
+        </div>
+      )}
       <div className={showBlur ? 'admin-module-content admin-module-content--blurred' : 'admin-module-content'}>
         <SectionHeader
           title={`${typeLabel} Requests`}
@@ -298,24 +318,51 @@ export function PermissionApproval() {
               <button type="button" className="admin-modal-close" onClick={() => setViewingItem(null)} aria-label="Close"><X size={20} /></button>
             </div>
             <div className="admin-modal-body">
-              <div className="admin-modal-field"><label>Request</label><div className="admin-modal-select admin-modal-select--readonly">{viewingItem.product ?? '—'}</div></div>
-              <div className="admin-modal-field"><label>User</label><div className="admin-modal-select admin-modal-select--readonly">{viewingItem.requestedBy ?? '—'}</div></div>
+              <div className="admin-modal-field"><label>Request Type</label><div className="admin-modal-select admin-modal-select--readonly">{viewingItem.product ?? '—'}</div></div>
+              <div className="admin-modal-field"><label>Requested By</label><div className="admin-modal-select admin-modal-select--readonly">{viewingItem.requestedBy ?? '—'}</div></div>
               <div className="admin-modal-field"><label>Status</label><div className="admin-modal-select admin-modal-select--readonly">{viewingItem.status ?? '—'}</div></div>
-              <div className="admin-modal-field"><label>Date</label><div className="admin-modal-select admin-modal-select--readonly">{viewingItem.date ?? '—'}</div></div>
+              <div className="admin-modal-field"><label>Date Submitted</label><div className="admin-modal-select admin-modal-select--readonly">{viewingItem.date ?? '—'}</div></div>
+              {/* Before / After comparison table for price-change and discount-request */}
               {(isPriceChange || isDiscountRequest) && (viewingItem.currentPrice != null || viewingItem.requestedPrice != null) && (
-                <>
-                  <div className="admin-modal-field"><label>Current Price</label><div className="admin-modal-select admin-modal-select--readonly">{viewingItem.currentPrice ?? '—'}</div></div>
-                  <div className="admin-modal-field"><label>Requested Price</label><div className="admin-modal-select admin-modal-select--readonly">{viewingItem.requestedPrice ?? '—'}</div></div>
-                </>
+                <div className="admin-modal-field" style={{ gridColumn: '1 / -1' }}>
+                  <label>Changes (Before → After)</label>
+                  <div style={{ overflowX: 'auto', marginTop: 4 }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
+                      <thead>
+                        <tr>
+                          <th style={{ textAlign: 'left', padding: '6px 10px', borderBottom: '1px solid rgba(255,255,255,0.12)', color: 'rgba(255,255,255,0.5)', fontWeight: 500 }}>Field</th>
+                          <th style={{ textAlign: 'left', padding: '6px 10px', borderBottom: '1px solid rgba(255,255,255,0.12)', color: 'rgba(239,68,68,0.85)', fontWeight: 500 }}>Before</th>
+                          <th style={{ textAlign: 'left', padding: '6px 10px', borderBottom: '1px solid rgba(255,255,255,0.12)', color: 'rgba(34,197,94,0.9)', fontWeight: 500 }}>Requested</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr style={{ background: 'rgba(99,102,241,0.07)' }}>
+                          <td style={{ padding: '5px 10px', borderBottom: '1px solid rgba(255,255,255,0.06)', fontWeight: 500 }}>Price</td>
+                          <td style={{ padding: '5px 10px', borderBottom: '1px solid rgba(255,255,255,0.06)', color: 'rgba(239,68,68,0.85)' }}>{viewingItem.currentPrice ?? '—'}</td>
+                          <td style={{ padding: '5px 10px', borderBottom: '1px solid rgba(255,255,255,0.06)', color: 'rgba(34,197,94,0.9)', fontWeight: 600 }}>{viewingItem.requestedPrice ?? '—'}</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
               )}
-              {isSupplierRequests && (
-                <>
-                  {viewingItem.contact_info && <div className="admin-modal-field"><label>Contact</label><div className="admin-modal-select admin-modal-select--readonly">{viewingItem.contact_info}</div></div>}
-                  {viewingItem.address && <div className="admin-modal-field"><label>Address</label><div className="admin-modal-select admin-modal-select--readonly">{viewingItem.address}</div></div>}
-                </>
-              )}
+              {/* Supplier request details */}
+              {isSupplierRequests && (() => {
+                const parts = (viewingItem.contact_info || '').split('||')
+                const cp = parts[0] || null
+                const em = parts[1] || null
+                const cn = parts[2] || null
+                return (
+                  <>
+                    {cp && <div className="admin-modal-field"><label>Contact Person</label><div className="admin-modal-select admin-modal-select--readonly">{cp}</div></div>}
+                    {em && <div className="admin-modal-field"><label>Email</label><div className="admin-modal-select admin-modal-select--readonly">{em}</div></div>}
+                    {cn && <div className="admin-modal-field"><label>Contact Number</label><div className="admin-modal-select admin-modal-select--readonly">{cn}</div></div>}
+                    {viewingItem.address && <div className="admin-modal-field"><label>Address</label><div className="admin-modal-select admin-modal-select--readonly">{viewingItem.address}</div></div>}
+                  </>
+                )
+              })()}
               {(viewingItem.reason || viewingItem.notes) && (
-                <div className="admin-modal-field"><label>Notes</label><div className="admin-modal-select admin-modal-select--readonly">{viewingItem.reason ?? viewingItem.notes ?? '—'}</div></div>
+                <div className="admin-modal-field"><label>Reason / Notes</label><div className="admin-modal-select admin-modal-select--readonly">{viewingItem.reason ?? viewingItem.notes ?? '—'}</div></div>
               )}
             </div>
             <div className="admin-modal-actions">

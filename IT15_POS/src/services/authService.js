@@ -13,23 +13,12 @@ import { poseraApiService } from './poseraApiService'
 
 const AUTH_KEY = 'it15pos_auth_v1'
 const TOKEN_KEY = 'it15pos_tokens_v1'
-const DEFAULT_ADMIN_PASSWORD = 'Posera@2026!'
 const DEFAULT_PW_FLAG_KEY = 'it15pos_default_pw_superadmin'
 
-// --- Hardcoded test accounts (simulates backend user database) ---
-// NOTE: Role names are canonicalized so that:
-// - Previous "admin" role is now "superadmin"
-// - Previous "owner" role is now "admin"
-// Admin interface: admin@posera.com (Store Admin/Owner). Manager interface: justin@posera.com. Same tenant so categories/brands/suppliers are shared.
-const TEST_ACCOUNTS = [
-  { email: 'superadmin@posera.com', password: 'SuperAdmin@POSERA2024!', name: 'Super Admin', role: 'superadmin', userId: 'usr_super_001', tenantId: null },
-  { email: 'admin@posera.com', password: 'Posera@2026!', name: 'Admin Posera', role: 'admin', userId: 'usr_admin_001', tenantId: 'tenant_1' },
-  { email: 'justin@posera.com', password: 'Manager@POSERA2024!', name: 'Justin Manager', role: 'manager', userId: 'usr_mgr_001', tenantId: 'tenant_1' },
-  { email: 'owner@posera.com', password: 'Owner@POSERA2024!', name: 'Store Owner', role: 'admin', userId: 'usr_owner_001', tenantId: 'tenant_1' },
-  { email: 'manager@posera.com', password: 'Manager@POSERA2024!', name: 'Store Manager', role: 'manager', userId: 'usr_mgr_002', tenantId: 'tenant_1' },
-  { email: 'cashier@posera.com', password: 'Cashier@POSERA2024!', name: 'Jane Cooper', role: 'cashier', userId: 'usr_cash_001', tenantId: 'tenant_1' },
-  { email: 'accounting@posera.com', password: 'Accounting@POSERA2024!', name: 'Accountant', role: 'accounting', userId: 'usr_acct_001', tenantId: 'tenant_1' },
-]
+// --- Hardcoded test account: only Super Admin (development fallback only; disabled in production) ---
+const TEST_ACCOUNTS = import.meta.env.DEV
+  ? [{ email: 'superadmin@posera.com', password: 'SuperAdmin@POSERA2024!', name: 'Super Admin', role: 'superadmin', userId: 'usr_super_001', tenantId: null }]
+  : []
 
 // --- Utility functions ---
 function isValidEmail(value) {
@@ -201,7 +190,7 @@ export const authService = {
         // ignore storage errors
       }
 
-      const accessToken = jwtService.generateAccessToken(userPayload)
+      const accessToken = d.accessToken ?? d.AccessToken ?? jwtService.generateAccessToken(userPayload)
       const refreshToken = jwtService.generateRefreshToken(userPayload)
 
       writeAuth({
@@ -241,9 +230,9 @@ export const authService = {
    * reusing the standard login flow so tokens and permissions are identical.
    */
   async loginWithGoogle({ rememberMe = true } = {}) {
-    // Demo Google account mapped to a real backend user
-    const demoEmail = 'cashier@posera.com'
-    const demoPassword = 'Cashier@POSERA2024!'
+    // Demo: uses Super Admin account on backend
+    const demoEmail = 'superadmin@posera.com'
+    const demoPassword = 'SuperAdmin@POSERA2024!'
     return this.login({ email: demoEmail, password: demoPassword, rememberMe })
   },
 
@@ -331,17 +320,16 @@ export const authService = {
     const auth = readAuth()
     if (!auth?.user) return false
 
-    // Validate access token
+    // Validate access token expiry (client-side check).
+    // The backend JWT uses iss="PoseraBackend" which jwtService will flag as
+    // INVALID_ISSUER — that is fine and falls through to return true below.
+    // The only case we must catch here is TOKEN_EXPIRED: when the backend JWT
+    // has expired the client should not treat the user as still authenticated,
+    // because there is no real server-side refresh endpoint.
     const tokens = readTokens()
     if (tokens?.accessToken) {
       const validation = jwtService.validateToken(tokens.accessToken)
       if (!validation.valid && validation.error === 'TOKEN_EXPIRED') {
-        // Try refresh
-        // Note: This is sync check — actual refresh happens in apiService
-        if (tokens.refreshToken) {
-          const refreshValidation = jwtService.validateToken(tokens.refreshToken)
-          return refreshValidation.valid
-        }
         return false
       }
     }
@@ -377,12 +365,14 @@ export const authService = {
 
   /**
    * Get the current user ID (numeric) from login response. Used so backend can show correct "Requested By" (e.g. Justin Manager) in admin approval module.
+   * NOTE: userId may be stored as a string (e.g. "3") due to String() serialization at login — coerce to number here.
    */
   getUserId() {
     const auth = readAuth()
     const id = auth?.user?.userId
-    if (id != null && Number.isFinite(id)) return id
-    return null
+    if (id == null || id === '') return null
+    const num = Number(id)
+    return Number.isFinite(num) ? num : null
   },
 
   /**

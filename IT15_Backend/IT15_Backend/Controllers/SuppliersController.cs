@@ -2,18 +2,17 @@ using System;
 using IT15_Backend.Data;
 using IT15_Backend.DTOs;
 using IT15_Backend.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace IT15_Backend.Controllers;
 
+[Authorize]
 [ApiController]
 [Route("api/suppliers")]
 public class SuppliersController : ControllerBase
 {
-    private const string ContactDelimiter = "||";
-    private const int ContactInfoMaxLen = 80;
-
     private readonly AppDbContext _db;
 
     public SuppliersController(AppDbContext db)
@@ -21,30 +20,17 @@ public class SuppliersController : ControllerBase
         _db = db;
     }
 
-    private static void ParseContactInfo(string? contactInfo, out string? contactPerson, out string? email, out string? phone)
+    private static SupplierListItemDto ToDto(Supplier s) => new()
     {
-        contactPerson = null;
-        email = null;
-        phone = null;
-        if (string.IsNullOrEmpty(contactInfo))
-            return;
-        var parts = contactInfo.Split(new[] { ContactDelimiter }, StringSplitOptions.None);
-        if (parts.Length > 0) contactPerson = string.IsNullOrWhiteSpace(parts[0]) ? null : parts[0].Trim();
-        if (parts.Length > 1) email = string.IsNullOrWhiteSpace(parts[1]) ? null : parts[1].Trim();
-        if (parts.Length > 2) phone = string.IsNullOrWhiteSpace(parts[2]) ? null : parts[2].Trim();
-    }
-
-    private static (string? cp, string? em, string? ph) ParseContactInfoTuple(string? contactInfo)
-    {
-        ParseContactInfo(contactInfo, out var cp, out var em, out var ph);
-        return (cp, em, ph);
-    }
-
-    private static string BuildContactInfo(string? contactPerson, string? email, string? phone)
-    {
-        var s = $"{contactPerson ?? ""}{ContactDelimiter}{email ?? ""}{ContactDelimiter}{phone ?? ""}";
-        return s.Length > ContactInfoMaxLen ? s.Substring(0, ContactInfoMaxLen) : s;
-    }
+        SupplierId = s.SupplierId,
+        SupplierName = s.SupplierName,
+        ContactPerson = s.ContactPerson,
+        Email = s.Email,
+        ContactNumber = s.ContactNumber,
+        Address = s.Address,
+        Status = s.Status,
+        CreatedAt = s.CreatedAt,
+    };
 
     [HttpGet]
     [ProducesResponseType(typeof(List<SupplierListItemDto>), StatusCodes.Status200OK)]
@@ -60,22 +46,7 @@ public class SuppliersController : ControllerBase
             query = query.Where(s => s.Status == status.Trim());
 
         var list = await query.OrderBy(s => s.SupplierName).ToListAsync(cancellationToken).ConfigureAwait(false);
-        var dtos = list.Select(s =>
-        {
-            ParseContactInfo(s.ContactInfo, out var cp, out var em, out var ph);
-            return new SupplierListItemDto
-            {
-                SupplierId = s.SupplierId,
-                SupplierName = s.SupplierName,
-                ContactPerson = cp,
-                Email = em,
-                Phone = ph,
-                Address = s.Address,
-                Status = s.Status,
-                CreatedAt = null,
-            };
-        }).ToList();
-        return Ok(dtos);
+        return Ok(list.Select(ToDto).ToList());
     }
 
     [HttpGet("{id:int}")]
@@ -86,18 +57,7 @@ public class SuppliersController : ControllerBase
         var s = await _db.Suppliers.FindAsync([id], cancellationToken).ConfigureAwait(false);
         if (s == null)
             return NotFound();
-        ParseContactInfo(s.ContactInfo, out var cp, out var em, out var ph);
-        return Ok(new SupplierListItemDto
-        {
-            SupplierId = s.SupplierId,
-            SupplierName = s.SupplierName,
-            ContactPerson = cp,
-            Email = em,
-            Phone = ph,
-            Address = s.Address,
-            Status = s.Status,
-            CreatedAt = null,
-        });
+        return Ok(ToDto(s));
     }
 
     [HttpPost]
@@ -114,24 +74,15 @@ public class SuppliersController : ControllerBase
         {
             CompanyId = request.CompanyId,
             SupplierName = request.SupplierName.Trim(),
-            ContactInfo = BuildContactInfo(request.ContactPerson, request.Email, request.Phone),
+            ContactPerson = request.ContactPerson?.Trim(),
+            Email = request.Email?.Trim(),
+            ContactNumber = request.ContactNumber?.Trim(),
             Address = (request.Address ?? "").Trim(),
             Status = (request.Status ?? "active").Trim().ToLowerInvariant(),
         };
         _db.Suppliers.Add(supplier);
         await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-
-        return StatusCode(StatusCodes.Status201Created, new SupplierListItemDto
-        {
-            SupplierId = supplier.SupplierId,
-            SupplierName = supplier.SupplierName,
-            ContactPerson = request.ContactPerson,
-            Email = request.Email,
-            Phone = request.Phone,
-            Address = supplier.Address,
-            Status = supplier.Status,
-            CreatedAt = null,
-        });
+        return StatusCode(StatusCodes.Status201Created, ToDto(supplier));
     }
 
     [HttpPut("{id:int}")]
@@ -145,33 +96,19 @@ public class SuppliersController : ControllerBase
 
         if (request.SupplierName != null)
             supplier.SupplierName = request.SupplierName.Trim();
-        if (request.ContactPerson != null || request.Email != null || request.Phone != null)
-        {
-            var (curCp, curEm, curPh) = ParseContactInfoTuple(supplier.ContactInfo);
-            supplier.ContactInfo = BuildContactInfo(
-                request.ContactPerson ?? curCp,
-                request.Email ?? curEm,
-                request.Phone ?? curPh);
-        }
+        if (request.ContactPerson != null)
+            supplier.ContactPerson = request.ContactPerson.Trim();
+        if (request.Email != null)
+            supplier.Email = request.Email.Trim();
+        if (request.ContactNumber != null)
+            supplier.ContactNumber = request.ContactNumber.Trim();
         if (request.Address != null)
             supplier.Address = request.Address.Trim();
         if (request.Status != null)
             supplier.Status = request.Status.Trim().ToLowerInvariant();
 
         await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-
-        var (cpo, emo, pho) = ParseContactInfoTuple(supplier.ContactInfo);
-        return Ok(new SupplierListItemDto
-        {
-            SupplierId = supplier.SupplierId,
-            SupplierName = supplier.SupplierName,
-            ContactPerson = request.ContactPerson ?? cpo,
-            Email = request.Email ?? emo,
-            Phone = request.Phone ?? pho,
-            Address = supplier.Address,
-            Status = supplier.Status,
-            CreatedAt = null,
-        });
+        return Ok(ToDto(supplier));
     }
 
     [HttpPatch("{id:int}/status")]

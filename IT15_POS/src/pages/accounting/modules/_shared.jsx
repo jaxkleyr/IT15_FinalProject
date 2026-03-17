@@ -197,9 +197,10 @@ function useTableToolbar(statusOptions = ['All'], periodOpts = null, defaultPeri
   }, [filterOpen])
 
   // Called when user clicks "Apply" in DateRangePicker â€” locks in the date range for filtering
-  const applyFilter = () => {
-    if (dateRange.start && dateRange.end) {
-      setAppliedDateRange({ start: dateToStr(dateRange.start), end: dateToStr(dateRange.end) })
+  const applyFilter = (range) => {
+    const r = range || dateRange
+    if (r.start && r.end) {
+      setAppliedDateRange({ start: dateToStr(r.start), end: dateToStr(r.end) })
     }
     setPage(1)
   }

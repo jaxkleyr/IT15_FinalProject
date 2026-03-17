@@ -82,6 +82,7 @@ This document aligns the database schema with the application’s features (all 
 | category_id - PK | INT - AI | 9    | Unique category ID                   |
 | company_id - FK | INT      | 9      | Company this category belongs to     |
 | category_name  | VARCHAR   | 40     | Name of category                     |
+| created_at     | DATETIME  | -      | Timestamp when category was created (UTC, nullable) |
 | status         | VARCHAR   | 20     | Category status: active, inactive    |
 
 ---
@@ -93,6 +94,7 @@ This document aligns the database schema with the application’s features (all 
 | brand_id - PK | INT - AI | 9     | Unique brand ID                      |
 | company_id - FK | INT    | 9      | Company this brand belongs to       |
 | brand_name   | VARCHAR   | 40     | Name of brand                        |
+| created_at   | DATETIME  | -      | Timestamp when brand was created (UTC, nullable) |
 | status       | VARCHAR   | 20     | Brand status: active, inactive      |
 
 ---
@@ -153,6 +155,7 @@ This document aligns the database schema with the application’s features (all 
 | created_by - FK    | INT       | 9      | User who created the PO              |
 | total_amount       | DECIMAL   | (10,2) | Total order amount                   |
 | status             | VARCHAR   | 20     | pending, approved, received, cancelled |
+| received_at        | DATETIME  | -      | Date/time when order was fully received (nullable) |
 | created_at         | DATETIME  | -      | Date order was created               |
 
 ---
@@ -399,11 +402,13 @@ This document aligns the database schema with the application’s features (all 
 - **Cash_Sessions** — opened_at, closed_at, expected_closing, status (open/closed). closing_cash nullable when open.
 - **Products** — current_stock, min_level for stock and low-stock alerts.
 - **Purchase_Orders** — created_by (FK to Users).
+- **Purchase_Orders.received_at** — Nullable timestamp when a purchase order is marked as received.
 - **Inventory_Movements** — reference_id (VARCHAR 50) for SALE, PO, ADJUSTMENT references.
 - **Company_Settings** — receipt_footer length set to 500; tax_rate (5,2).
 - **Subscription_Plans** — enabled_modules length 255.
 - **Permission_Requests** — notes (TEXT).
 - **Audit_Logs** — details (TEXT).
+ - **Categories / Brands.created_at** — Nullable UTC timestamps when category/brand records are created.
 
 ### Deleted / Replaced
 
@@ -412,6 +417,6 @@ This document aligns the database schema with the application’s features (all 
 
 ### Unchanged in structure (only clarifications)
 
-- Companies, Users, Subscriptions, Categories, Brands, Sales, Sale_Items, Accounting_Transactions — No structural changes; diagram matches usage.
+- Companies, Users, Subscriptions, Sales, Sale_Items, Accounting_Transactions — No structural changes; diagram matches usage.
 
 This is the **final data diagram** to use for CRUD and for what each user role should see or edit in the tables above.

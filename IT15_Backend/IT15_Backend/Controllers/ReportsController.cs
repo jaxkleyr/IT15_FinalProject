@@ -1,10 +1,12 @@
 using IT15_Backend.Data;
 using IT15_Backend.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace IT15_Backend.Controllers;
 
+[Authorize]
 [ApiController]
 [Route("api/reports")]
 public class ReportsController : ControllerBase
@@ -38,7 +40,7 @@ public class ReportsController : ControllerBase
             .ThenInclude(po => po!.Supplier)
             .Include(i => i.Product)
             .Where(i => i.PurchaseOrder!.CompanyId == cid && i.PurchaseOrder.Status != null &&
-                (i.PurchaseOrder.Status.Equals("completed", StringComparison.OrdinalIgnoreCase) || i.PurchaseOrder.Status.Equals("received", StringComparison.OrdinalIgnoreCase)) &&
+                (i.PurchaseOrder.Status == "completed" || i.PurchaseOrder.Status == "received") &&
                 i.PurchaseOrder.CreatedAt >= start && i.PurchaseOrder.CreatedAt < end)
             .OrderByDescending(i => i.PurchaseOrder!.CreatedAt)
             .Select(i => new
@@ -246,6 +248,15 @@ public class ReportsController : ControllerBase
         var revenue = await _db.Sales
             .Where(s => s.CompanyId == cid && s.Status == "completed" && s.SaleDate >= start && s.SaleDate < end)
             .SumAsync(s => s.TotalAmount, cancellationToken).ConfigureAwait(false);
+
+        // COGS: sum of (quantity sold × product cost price) for completed sales in the period
+        var cogs = await _db.SaleItems
+            .AsNoTracking()
+            .Include(si => si.Sale)
+            .Include(si => si.Product)
+            .Where(si => si.Sale.CompanyId == cid && si.Sale.Status == "completed" && si.Sale.SaleDate >= start && si.Sale.SaleDate < end)
+            .SumAsync(si => (decimal)si.Quantity * si.Product.CostPrice, cancellationToken).ConfigureAwait(false);
+
         var expenses = await _db.Expenses
             .Where(e => e.CompanyId == cid && e.ExpenseDate >= DateOnly.FromDateTime(start) && e.ExpenseDate <= DateOnly.FromDateTime(end) && e.Status != "cancelled")
             .SumAsync(e => e.Amount, cancellationToken).ConfigureAwait(false);
@@ -253,14 +264,17 @@ public class ReportsController : ControllerBase
             .Include(r => r.Sale)
             .Where(r => r.Sale.CompanyId == cid && r.CreatedAt >= start && r.CreatedAt < end)
             .SumAsync(r => r.Amount, cancellationToken).ConfigureAwait(false);
-        var netProfit = revenue - refunds - expenses;
+
+        var grossProfit = revenue - cogs;
+        var netProfit = grossProfit - refunds - expenses;
 
         var list = new List<object>
         {
             new { category = "Revenue", subcategory = "Product Sales", amount = revenue },
-            new { category = "Cost of Goods", subcategory = "Inventory Purchases", amount = 0m },
+            new { category = "Cost of Goods Sold", subcategory = "Inventory Cost", amount = cogs },
+            new { category = "Gross Profit", subcategory = "", amount = grossProfit },
             new { category = "Operating Expenses", subcategory = "Total", amount = expenses },
-            new { category = "Refunds", subcategory = "", amount = refunds },
+            new { category = "Refunds & Voids", subcategory = "", amount = refunds },
             new { category = "Net Profit", subcategory = "", amount = netProfit },
         };
         return Ok(list);
@@ -411,6 +425,7 @@ public class ReportsController : ControllerBase
         [FromQuery] DateTime? from,
         [FromQuery] DateTime? to,
         [FromQuery] string? status,
+        [FromQuery] int? cashierId,
         CancellationToken cancellationToken = default)
     {
         if (!HasCompany(companyId)) return BadRequest(new { message = "Company is required." });
@@ -428,6 +443,8 @@ public class ReportsController : ControllerBase
                 .Where(s => s.CompanyId == cid && s.SaleDate >= start && s.SaleDate < end);
             if (!string.IsNullOrWhiteSpace(status) && !status.Equals("All", StringComparison.OrdinalIgnoreCase))
                 query = query.Where(s => s.Status == status.Trim());
+            if (cashierId.HasValue && cashierId.Value > 0)
+                query = query.Where(s => s.CashierId == cashierId.Value);
 
             var list = await query
                 .OrderByDescending(s => s.SaleDate)
@@ -551,6 +568,7 @@ public class ReportsController : ControllerBase
         return Ok(result);
     }
 
+    /// <summary>Platform-wide financial report. Tax (12% VAT) is automatically deducted from gross revenue to produce net revenue.</summary>
     [HttpGet("financial")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<ActionResult<object>> GetFinancial(
@@ -561,17 +579,52 @@ public class ReportsController : ControllerBase
         var end = to ?? DateTime.UtcNow;
         var start = from ?? end.AddMonths(-1);
 
-        var grossRevenue = await _db.Sales
+        // Use DateOnly for Subscription date comparisons so EF Core can translate to SQL.
+        var startDate = DateOnly.FromDateTime(start);
+        var endDate = DateOnly.FromDateTime(end);
+
+        // POS-era revenue is composed of:
+        // - Transactional revenue from completed sales (Sales table)
+        // - Subscription revenue from plans active during the selected period
+        var salesRevenue = await _db.Sales
             .Where(s => s.SaleDate >= start && s.SaleDate <= end && s.Status == "completed")
-            .SumAsync(s => s.TotalAmount, cancellationToken).ConfigureAwait(false);
+            .SumAsync(s => s.TotalAmount, cancellationToken)
+            .ConfigureAwait(false);
+
+        // A subscription is active during the period if it started on or before the end date
+        // and its end date is on or after the start date (i.e. it overlaps with the period).
+        var subscriptionRevenue = await _db.Subscriptions
+            .AsNoTracking()
+            .Where(s =>
+                s.Status == "active" &&
+                s.StartDate <= endDate &&
+                s.EndDate >= startDate)
+            .Join(
+                _db.SubscriptionPlans.AsNoTracking(),
+                s => s.PlanId,
+                p => p.PlanId,
+                (s, p) => p.Price)
+            .SumAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        var grossRevenue = salesRevenue + subscriptionRevenue;
+
+        // Tax automatically deducted: 12% VAT (tax-inclusive basis). Net = Gross - Tax.
+        const decimal vatRate = 12m;
+        var taxesCollected = grossRevenue * vatRate / (100 + vatRate);
+        var netRevenue = grossRevenue - taxesCollected;
+        var pendingPayouts = 0m;
 
         return Ok(new
         {
             grossRevenue,
-            netRevenue = grossRevenue,
-            taxesCollected = 0m,
-            pendingPayouts = 0m,
-            breakdown = new[] { grossRevenue, grossRevenue, 0m, 0m },
+            salesRevenue,
+            subscriptionRevenue,
+            netRevenue,
+            taxesCollected,
+            taxRatePercent = vatRate,
+            pendingPayouts,
+            breakdown = new[] { grossRevenue, netRevenue, taxesCollected, pendingPayouts },
         });
     }
 

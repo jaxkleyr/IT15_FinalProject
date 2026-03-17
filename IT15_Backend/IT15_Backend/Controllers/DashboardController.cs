@@ -1,10 +1,12 @@
 using IT15_Backend.Data;
 using IT15_Backend.DTOs;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace IT15_Backend.Controllers;
 
+[Authorize]
 [ApiController]
 [Route("api/dashboard")]
 public class DashboardController : ControllerBase
@@ -21,45 +23,153 @@ public class DashboardController : ControllerBase
     [ProducesResponseType(typeof(DashboardStatsDto), StatusCodes.Status200OK)]
     public async Task<ActionResult<DashboardStatsDto>> GetStats(
         [FromQuery] int? companyId,
+        [FromQuery] DateTime? from,
+        [FromQuery] DateTime? to,
         CancellationToken cancellationToken = default)
     {
         var now = DateTime.UtcNow;
-        var monthStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
-        decimal monthlyRevenue;
+        // When from/to are provided, scope revenue to that range; otherwise default to current month.
+        var rangeEnd = to.HasValue ? DateTime.SpecifyKind(to.Value.Date.AddDays(1), DateTimeKind.Utc) : now;
+        var monthStart = from.HasValue
+            ? DateTime.SpecifyKind(from.Value.Date, DateTimeKind.Utc)
+            : new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+        // Compute a "previous period" of the same duration for deltas
+        var rangeDuration = rangeEnd - monthStart;
+        var lastMonthStart = monthStart - rangeDuration;
+        // Use DateOnly comparisons for Subscription.StartDate/EndDate — EF Core translates DateOnly
+        // directly to SQL `date` column comparisons, avoiding any translation issues.
+        var monthStartDate = DateOnly.FromDateTime(monthStart);
+        var lastMonthStartDate = DateOnly.FromDateTime(lastMonthStart);
 
         if (companyId.HasValue && companyId.Value > 0)
         {
-            // Store-scoped: one store, its subscription, and its revenue only
             var cid = companyId.Value;
-            monthlyRevenue = await _db.Sales
-                .Where(s => s.CompanyId == cid && s.SaleDate >= monthStart && s.Status == "completed")
+
+            // This period's completed sales revenue
+            var salesRevenue = await _db.Sales
+                .Where(s => s.CompanyId == cid && s.SaleDate >= monthStart && s.SaleDate < rangeEnd && s.Status == "completed")
                 .SumAsync(s => s.TotalAmount, cancellationToken)
                 .ConfigureAwait(false);
+
+            // All active subscriptions contribute to monthly recurring revenue
+            var subscriptionRevenue = await _db.Subscriptions
+                .AsNoTracking()
+                .Where(s => s.CompanyId == cid && s.Status == "active")
+                .Join(_db.SubscriptionPlans.AsNoTracking(), s => s.PlanId, p => p.PlanId, (s, p) => p.Price)
+                .SumAsync(cancellationToken)
+                .ConfigureAwait(false);
+
+            var monthlyRevenue = salesRevenue + subscriptionRevenue;
+
             var activeSubs = await _db.Subscriptions
                 .CountAsync(s => s.CompanyId == cid && s.Status == "active", cancellationToken)
                 .ConfigureAwait(false);
+
+            // Delta: new active subscriptions started this month
+            var newSubsThisMonth = await _db.Subscriptions
+                .CountAsync(s => s.CompanyId == cid && s.Status == "active" && s.StartDate >= monthStartDate, cancellationToken)
+                .ConfigureAwait(false);
+
+            // Last period revenue for delta
+            var lastMonthSales = await _db.Sales
+                .Where(s => s.CompanyId == cid && s.SaleDate >= lastMonthStart && s.SaleDate < monthStart && s.Status == "completed")
+                .SumAsync(s => s.TotalAmount, cancellationToken)
+                .ConfigureAwait(false);
+            var lastMonthSubRevenue = await _db.Subscriptions
+                .AsNoTracking()
+                .Where(s => s.CompanyId == cid && s.StartDate < monthStartDate && s.EndDate >= lastMonthStartDate)
+                .Join(_db.SubscriptionPlans.AsNoTracking(), s => s.PlanId, p => p.PlanId, (s, p) => p.Price)
+                .SumAsync(cancellationToken)
+                .ConfigureAwait(false);
+
+            // Low stock: active products at or below minimum level
+            var lowStockCount = await _db.Products
+                .CountAsync(p => p.CompanyId == cid && p.Status == "active" && p.CurrentStock <= p.MinLevel, cancellationToken)
+                .ConfigureAwait(false);
+
+            // Near expiry: active products expiring within the next 30 days
+            var today = DateOnly.FromDateTime(now);
+            var in30Days = today.AddDays(30);
+            var nearExpiryCount = await _db.Products
+                .CountAsync(p => p.CompanyId == cid && p.Status == "active" && p.ExpiryDate != null && p.ExpiryDate.Value >= today && p.ExpiryDate.Value <= in30Days, cancellationToken)
+                .ConfigureAwait(false);
+
+            // Pending permission/approval requests for this store
+            var pendingRequestsCount = await _db.PermissionRequests
+                .CountAsync(pr => pr.CompanyId == cid && pr.Status == "pending", cancellationToken)
+                .ConfigureAwait(false);
+
+            // Today's completed sales (UTC)
+            var todayStart = new DateTime(now.Year, now.Month, now.Day, 0, 0, 0, DateTimeKind.Utc);
+            var todaysSales = await _db.Sales
+                .Where(s => s.CompanyId == cid && s.SaleDate >= todayStart && s.Status == "completed")
+                .SumAsync(s => s.TotalAmount, cancellationToken)
+                .ConfigureAwait(false);
+
             return Ok(new DashboardStatsDto
             {
                 TotalStores = 1,
                 ActiveSubscriptions = activeSubs,
                 MonthlyRevenue = monthlyRevenue,
-                SystemAlertsCount = 0,
+                SystemAlertsCount = lowStockCount + nearExpiryCount,
+                TotalStoresDelta = 0,
+                ActiveSubscriptionsDelta = newSubsThisMonth,
+                MonthlyRevenueDelta = monthlyRevenue - (lastMonthSales + lastMonthSubRevenue),
+                LowStockCount = lowStockCount,
+                NearExpiryCount = nearExpiryCount,
+                PendingRequestsCount = pendingRequestsCount,
+                TodaysSalesAmount = todaysSales,
             });
         }
 
+        // ── Platform-wide (Super Admin) ──────────────────────────────────────────
         var totalStores = await _db.Companies.CountAsync(cancellationToken).ConfigureAwait(false);
         var activeSubscriptions = await _db.Subscriptions.CountAsync(s => s.Status == "active", cancellationToken).ConfigureAwait(false);
-        monthlyRevenue = await _db.Sales
-            .Where(s => s.SaleDate >= monthStart && s.Status == "completed")
+
+        var platformSalesRevenue = await _db.Sales
+            .Where(s => s.SaleDate >= monthStart && s.SaleDate < rangeEnd && s.Status == "completed")
             .SumAsync(s => s.TotalAmount, cancellationToken)
+            .ConfigureAwait(false);
+
+        // All active subscriptions' plan prices = monthly recurring revenue
+        var platformSubscriptionRevenue = await _db.Subscriptions
+            .AsNoTracking()
+            .Where(s => s.Status == "active")
+            .Join(_db.SubscriptionPlans.AsNoTracking(), s => s.PlanId, p => p.PlanId, (s, p) => p.Price)
+            .SumAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        var platformMonthlyRevenue = platformSalesRevenue + platformSubscriptionRevenue;
+
+        // Deltas vs last month
+        var newStoresThisMonth = await _db.Companies
+            .CountAsync(c => c.CreatedAt >= monthStart, cancellationToken)
+            .ConfigureAwait(false);
+
+        var newSubsThisMonthPlatform = await _db.Subscriptions
+            .CountAsync(s => s.Status == "active" && s.StartDate >= monthStartDate, cancellationToken)
+            .ConfigureAwait(false);
+
+        var lastMonthPlatformSales = await _db.Sales
+            .Where(s => s.SaleDate >= lastMonthStart && s.SaleDate < monthStart && s.Status == "completed")
+            .SumAsync(s => s.TotalAmount, cancellationToken)
+            .ConfigureAwait(false);
+        var lastMonthPlatformSubRevenue = await _db.Subscriptions
+            .AsNoTracking()
+            .Where(s => s.StartDate < monthStartDate && s.EndDate >= lastMonthStartDate)
+            .Join(_db.SubscriptionPlans.AsNoTracking(), s => s.PlanId, p => p.PlanId, (s, p) => p.Price)
+            .SumAsync(cancellationToken)
             .ConfigureAwait(false);
 
         return Ok(new DashboardStatsDto
         {
             TotalStores = totalStores,
             ActiveSubscriptions = activeSubscriptions,
-            MonthlyRevenue = monthlyRevenue,
+            MonthlyRevenue = platformMonthlyRevenue,
             SystemAlertsCount = 0,
+            TotalStoresDelta = newStoresThisMonth,
+            ActiveSubscriptionsDelta = newSubsThisMonthPlatform,
+            MonthlyRevenueDelta = platformMonthlyRevenue - (lastMonthPlatformSales + lastMonthPlatformSubRevenue),
         });
     }
 
@@ -88,11 +198,21 @@ public class DashboardController : ControllerBase
                 labels.Add(d.ToString("ddd"));
                 var dayStart = d;
                 var dayEnd = d.AddDays(1);
-                var revenueQuery = _db.Sales.Where(s => s.SaleDate >= dayStart && s.SaleDate < dayEnd && s.Status == "completed");
-                if (cid.HasValue) revenueQuery = revenueQuery.Where(s => s.CompanyId == cid.Value);
-                revenueSeries.Add(await revenueQuery.SumAsync(s => s.TotalAmount, cancellationToken).ConfigureAwait(false));
+                var dayStartDate = DateOnly.FromDateTime(dayStart);
+                var dayEndDate = DateOnly.FromDateTime(dayEnd);
+                var salesQuery = _db.Sales.Where(s => s.SaleDate >= dayStart && s.SaleDate < dayEnd && s.Status == "completed");
+                if (cid.HasValue) salesQuery = salesQuery.Where(s => s.CompanyId == cid.Value);
+                var salesRev = await salesQuery.SumAsync(s => s.TotalAmount, cancellationToken).ConfigureAwait(false);
+                var subQuery = _db.Subscriptions.AsNoTracking()
+                    .Where(s => s.Status == "active" && s.StartDate >= dayStartDate && s.StartDate < dayEndDate);
+                if (cid.HasValue) subQuery = subQuery.Where(s => s.CompanyId == cid.Value);
+                var subRev = await subQuery
+                    .Join(_db.SubscriptionPlans.AsNoTracking(), s => s.PlanId, p => p.PlanId, (s, p) => p.Price)
+                    .SumAsync(cancellationToken)
+                    .ConfigureAwait(false);
+                revenueSeries.Add(salesRev + subRev);
                 if (cid.HasValue)
-                    signupSeries.Add(0); // Store dashboard: no "new signups" per day for one store
+                    signupSeries.Add(0);
                 else
                     signupSeries.Add(await _db.Companies.CountAsync(c => c.CreatedAt >= dayStart && c.CreatedAt < dayEnd, cancellationToken).ConfigureAwait(false));
             }
@@ -103,9 +223,19 @@ public class DashboardController : ControllerBase
             {
                 labels.Add(m.ToString("MMM"));
                 var monthEnd = m.AddMonths(1);
-                var revenueQuery = _db.Sales.Where(s => s.SaleDate >= m && s.SaleDate < monthEnd && s.Status == "completed");
-                if (cid.HasValue) revenueQuery = revenueQuery.Where(s => s.CompanyId == cid.Value);
-                revenueSeries.Add(await revenueQuery.SumAsync(s => s.TotalAmount, cancellationToken).ConfigureAwait(false));
+                var mDate = DateOnly.FromDateTime(m);
+                var monthEndDate = DateOnly.FromDateTime(monthEnd);
+                var salesQuery = _db.Sales.Where(s => s.SaleDate >= m && s.SaleDate < monthEnd && s.Status == "completed");
+                if (cid.HasValue) salesQuery = salesQuery.Where(s => s.CompanyId == cid.Value);
+                var salesRev = await salesQuery.SumAsync(s => s.TotalAmount, cancellationToken).ConfigureAwait(false);
+                var subQuery = _db.Subscriptions.AsNoTracking()
+                    .Where(s => s.Status == "active" && s.StartDate >= mDate && s.StartDate < monthEndDate);
+                if (cid.HasValue) subQuery = subQuery.Where(s => s.CompanyId == cid.Value);
+                var subRev = await subQuery
+                    .Join(_db.SubscriptionPlans.AsNoTracking(), s => s.PlanId, p => p.PlanId, (s, p) => p.Price)
+                    .SumAsync(cancellationToken)
+                    .ConfigureAwait(false);
+                revenueSeries.Add(salesRev + subRev);
                 if (cid.HasValue)
                     signupSeries.Add(0);
                 else
@@ -153,6 +283,66 @@ public class DashboardController : ControllerBase
             trendSeries.Add(total > 0 ? Math.Round(100m * active / total, 1) : 0);
         }
 
+        // ── Store-scoped additional charts (Owner/Admin) ─────────────────────────
+        var catLabels = new List<string>();
+        var catData = new List<decimal>();
+        var empLabels = new List<string>();
+        var empData = new List<int>();
+        var invHealthLabels = new List<string>();
+        var invHealthData = new List<decimal>();
+
+        if (cid.HasValue)
+        {
+            // Sales by category: revenue per category within the selected date range
+            var salesByCat = await _db.SaleItems
+                .AsNoTracking()
+                .Where(si => si.Sale.CompanyId == cid.Value && si.Sale.Status == "completed"
+                          && si.Sale.SaleDate >= start && si.Sale.SaleDate <= end)
+                .GroupBy(si => si.Product.Category.CategoryName)
+                .Select(g => new { Name = g.Key, Total = g.Sum(si => si.Price * si.Quantity) })
+                .OrderByDescending(x => x.Total)
+                .Take(6)
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false);
+            catLabels = salesByCat.Select(x => x.Name).ToList();
+            catData = salesByCat.Select(x => x.Total).ToList();
+
+            // Employee activity: count of active employees per role in this store
+            var empCounts = await _db.Users
+                .AsNoTracking()
+                .Where(u => u.CompanyId == cid.Value && u.IsActive
+                         && (u.Role == "manager" || u.Role == "cashier" || u.Role == "accounting"))
+                .GroupBy(u => u.Role)
+                .Select(g => new { Role = g.Key, Count = g.Count() })
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false);
+            var roleOrder = new[] { "manager", "cashier", "accounting" };
+            foreach (var role in roleOrder)
+            {
+                var match = empCounts.FirstOrDefault(e => e.Role == role);
+                empLabels.Add(char.ToUpper(role[0]) + role[1..]);
+                empData.Add(match?.Count ?? 0);
+            }
+
+            // Inventory health: % of products at or above minimum stock level, grouped by category
+            var invByCat = await _db.Products
+                .AsNoTracking()
+                .Where(p => p.CompanyId == cid.Value && p.Status == "active")
+                .GroupBy(p => p.Category.CategoryName)
+                .Select(g => new
+                {
+                    Name = g.Key,
+                    Total = g.Count(),
+                    Healthy = g.Count(p => p.CurrentStock >= p.MinLevel)
+                })
+                .OrderByDescending(x => x.Total)
+                .Take(7)
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false);
+            invHealthLabels = invByCat.Select(x => x.Name).ToList();
+            invHealthData = invByCat.Select(x => x.Total > 0 ? Math.Round(100m * x.Healthy / x.Total, 1) : 0m).ToList();
+        }
+
         return Ok(new DashboardChartsDto
         {
             RevenueLabels = labels,
@@ -162,6 +352,12 @@ public class DashboardController : ControllerBase
             SubscriptionsByPlan = planCounts,
             TrendLabels = trendLabels,
             TrendSeries = trendSeries,
+            SalesByCategoryLabels = catLabels,
+            SalesByCategoryData = catData,
+            EmployeeActivityLabels = empLabels,
+            EmployeeActivityData = empData,
+            InventoryHealthLabels = invHealthLabels,
+            InventoryHealthData = invHealthData,
         });
     }
 }

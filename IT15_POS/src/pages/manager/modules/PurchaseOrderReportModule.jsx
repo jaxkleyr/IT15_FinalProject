@@ -4,9 +4,10 @@
             PO number, supplier, amount, status, date.
    ---------------------------------------------------------- */
 
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useCallback } from 'react'
 import { ManagerBadge, TableToolbar, useTableToolbar } from './_shared'
 import { Card, SectionHeader } from '../../admin/AdminComponents'
+import { usePagination, PaginationBar } from '../../admin/Pagination'
 import { exportTableToPdf } from '../../../utils/exportPdf'
 import { managerApi } from '../../../services/managerApi'
 import { useManagerToast } from '../../../contexts/ManagerToastContext'
@@ -19,7 +20,7 @@ export function PurchaseOrderReportModule() {
   const [loading, setLoading] = useState(true)
   const tb = useTableToolbar(['All', 'Pending', 'Approved', 'Received', 'Cancelled'])
 
-  useEffect(() => {
+  const fetchOrders = useCallback(() => {
     setLoading(true)
     managerApi.getPurchaseOrders()
       .then((list) => setOrders(Array.isArray(list) ? list : []))
@@ -30,6 +31,13 @@ export function PurchaseOrderReportModule() {
       .finally(() => setLoading(false))
   }, [showError])
 
+  useEffect(() => { fetchOrders() }, [fetchOrders])
+
+  useEffect(() => {
+    const t = setInterval(fetchOrders, 30000)
+    return () => clearInterval(t)
+  }, [fetchOrders])
+
   const filtered = (orders || []).filter(po => {
     if (tb.searchTerm && !(
       (po.purchase_order_id || '').toLowerCase().includes(tb.searchTerm.toLowerCase()) ||
@@ -39,6 +47,7 @@ export function PurchaseOrderReportModule() {
     if (po.created_at && !tb.inRange(po.created_at)) return false
     return true
   })
+  const pg = usePagination(filtered.length)
 
   return (
     <div className="admin-module admin-animate-fade-in">
@@ -76,7 +85,7 @@ export function PurchaseOrderReportModule() {
                 <tr><td colSpan={5} className="admin-table-cell" style={{ textAlign: 'center', padding: 32 }}><Loader2 size={24} className="admin-spin" /> Loading...</td></tr>
               ) : filtered.length === 0 ? (
                 <tr><td colSpan={5} className="admin-table-empty">No purchase orders found.</td></tr>
-              ) : filtered.map((po) => (
+              ) : pg.slice(filtered).map((po) => (
                 <tr key={po.purchase_order_id}>
                   <td className="admin-table-cell" style={{ fontFamily: 'monospace' }}>{po.purchase_order_id}</td>
                   <td className="admin-table-name">{po.supplier_name}</td>
@@ -88,6 +97,7 @@ export function PurchaseOrderReportModule() {
             </tbody>
           </table>
         </div>
+        <PaginationBar page={pg.page} totalPages={pg.totalPages} setPage={pg.setPage} onPrev={pg.goPrev} onNext={pg.goNext} />
       </Card>
     </div>
   )

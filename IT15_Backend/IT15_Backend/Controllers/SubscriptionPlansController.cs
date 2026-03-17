@@ -1,11 +1,13 @@
 using IT15_Backend.Data;
 using IT15_Backend.DTOs;
 using IT15_Backend.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace IT15_Backend.Controllers;
 
+[Authorize]
 [ApiController]
 [Route("api/subscriptionplans")]
 public class SubscriptionPlansController : ControllerBase
@@ -17,13 +19,36 @@ public class SubscriptionPlansController : ControllerBase
         _db = db;
     }
 
+    /// <summary>
+    /// Get all subscription plans. When companyId is provided, excludes the trial (FREE) plan
+    /// if that company has already used it (one-time trial per company).
+    /// </summary>
+    [AllowAnonymous]
     [HttpGet]
     [ProducesResponseType(typeof(List<SubscriptionPlanListItemDto>), StatusCodes.Status200OK)]
-    public async Task<ActionResult<List<SubscriptionPlanListItemDto>>> GetAll([FromQuery] bool? activeOnly, CancellationToken cancellationToken = default)
+    public async Task<ActionResult<List<SubscriptionPlanListItemDto>>> GetAll([FromQuery] bool? activeOnly, [FromQuery] int? companyId, CancellationToken cancellationToken = default)
     {
         var query = _db.SubscriptionPlans.AsNoTracking();
         if (activeOnly == true)
             query = query.Where(p => p.IsActive);
+
+        if (companyId.HasValue && companyId.Value > 0)
+        {
+            var trialPlanIds = await _db.SubscriptionPlans
+                .Where(p => p.Price == 0 || p.PlanName.Trim().ToLower() == "free")
+                .Select(p => p.PlanId)
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false);
+            if (trialPlanIds.Count > 0)
+            {
+                var companyHasUsedTrial = await _db.Subscriptions
+                    .AnyAsync(s => s.CompanyId == companyId.Value && trialPlanIds.Contains(s.PlanId), cancellationToken)
+                    .ConfigureAwait(false);
+                if (companyHasUsedTrial)
+                    query = query.Where(p => p.Price != 0 && p.PlanName.Trim().ToUpper() != "FREE");
+            }
+        }
+
         var list = await query
             .OrderBy(p => p.PlanId)
             .Select(p => new SubscriptionPlanListItemDto

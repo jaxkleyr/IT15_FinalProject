@@ -1,24 +1,32 @@
 {
   "Files": [
     {
-      "Id": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\wwwroot\\assets\\apiConfig-BAEp1LZ2.js",
-      "PackagePath": "staticwebassets\\assets\\apiConfig-BAEp1LZ2.js"
+      "Id": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\wwwroot\\assets\\apiConfig-B89j9cJ8.js",
+      "PackagePath": "staticwebassets\\assets\\apiConfig-B89j9cJ8.js"
     },
     {
-      "Id": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\wwwroot\\assets\\html2canvas-B-3rIsOv.js",
-      "PackagePath": "staticwebassets\\assets\\html2canvas-B-3rIsOv.js"
+      "Id": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\wwwroot\\assets\\html2canvas-BHr-rpDm.js",
+      "PackagePath": "staticwebassets\\assets\\html2canvas-BHr-rpDm.js"
     },
     {
-      "Id": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\wwwroot\\assets\\index-BaIRhwwe.css",
-      "PackagePath": "staticwebassets\\assets\\index-BaIRhwwe.css"
+      "Id": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\wwwroot\\assets\\index-Bv6Ow7Lj.js",
+      "PackagePath": "staticwebassets\\assets\\index-Bv6Ow7Lj.js"
     },
     {
-      "Id": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\wwwroot\\assets\\index-D0SlqTfg.js",
-      "PackagePath": "staticwebassets\\assets\\index-D0SlqTfg.js"
+      "Id": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\wwwroot\\assets\\index-L44z868w.css",
+      "PackagePath": "staticwebassets\\assets\\index-L44z868w.css"
     },
     {
-      "Id": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\wwwroot\\assets\\index.es-G-E_GhV1.js",
-      "PackagePath": "staticwebassets\\assets\\index.es-G-E_GhV1.js"
+      "Id": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\wwwroot\\assets\\index.es-KvJrTfR6.js",
+      "PackagePath": "staticwebassets\\assets\\index.es-KvJrTfR6.js"
+    },
+    {
+      "Id": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\wwwroot\\assets\\posera-dark-BJ1bKjJ6.png",
+      "PackagePath": "staticwebassets\\assets\\posera-dark-BJ1bKjJ6.png"
+    },
+    {
+      "Id": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\wwwroot\\assets\\posera-logo-dcOvSH5B.png",
+      "PackagePath": "staticwebassets\\assets\\posera-logo-dcOvSH5B.png"
     },
     {
       "Id": "C:\\IT15_FinalProject\\IT15_Backend\\IT15_Backend\\wwwroot\\assets\\purify.es-CqBSYjI4.js",

@@ -41,9 +41,9 @@ public class SubscriptionModuleAuthorizationMiddleware
         }
 
         var enabledModules = await GetCurrentPlanModulesAsync(db, companyId.Value, context.RequestAborted);
-        if (enabledModules == null)
+        if (enabledModules == null || enabledModules.Length == 0)
         {
-            // No subscription/plan found — treat as no module restrictions for now
+            // No subscription/plan found, or plan has no EnabledModules — treat as no module restrictions (allow all)
             await _next(context);
             return;
         }
@@ -81,6 +81,15 @@ public class SubscriptionModuleAuthorizationMiddleware
         {
             return false;
         }
+
+        // Accounting data store is not gated by subscription module
+        if (path.StartsWith("/api/accounting-data"))
+            return false;
+
+        // Own-profile endpoint (GET/PUT /api/users/{id}) must always be accessible
+        // regardless of subscription — every user must be able to view/update their profile.
+        if (System.Text.RegularExpressions.Regex.IsMatch(path, @"^/api/users/\d+"))
+            return false;
 
         // Gate store-facing modules that depend on subscription:
         if (path.StartsWith("/api/products") ||

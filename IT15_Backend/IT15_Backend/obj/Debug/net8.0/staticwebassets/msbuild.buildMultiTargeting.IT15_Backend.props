@@ -1,3 +1,0 @@
-﻿<Project>
-  <Import Project="..\build\IT15_Backend.props" />
-</Project>

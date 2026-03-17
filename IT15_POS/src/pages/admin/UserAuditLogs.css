@@ -226,3 +226,72 @@
   padding-top: 20px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
+
+/* ========== Responsive ========== */
+@media (max-width: 768px) {
+  .modal-overlay {
+    padding: 12px;
+    align-items: flex-end;
+  }
+
+  .modal-container {
+    max-height: 92vh;
+    border-radius: 16px 16px 0 0;
+  }
+
+  .modal-form {
+    padding: 16px 20px;
+    max-height: 72vh;
+    gap: 14px;
+  }
+
+  .modal-header {
+    padding: 16px 20px;
+  }
+
+  .two-col,
+  .three-col {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .modal-footer {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .modal-footer button {
+    justify-content: center;
+    min-height: 44px;
+  }
+
+  .form-field input,
+  .form-field select {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 480px) {
+  .modal-form {
+    padding: 12px 16px;
+    gap: 12px;
+  }
+
+  .modal-header {
+    padding: 14px 16px;
+  }
+
+  .modal-header h3 {
+    font-size: 1rem;
+  }
+
+  .image-upload-wrapper {
+    width: 80px;
+    height: 80px;
+  }
+
+  .form-group-row {
+    gap: 10px;
+  }
+}

@@ -13,6 +13,7 @@ import { exportTableToPdf } from '../../../utils/exportPdf'
 import { managerApi } from '../../../services/managerApi'
 import { useManagerToast } from '../../../contexts/ManagerToastContext'
 import '../../admin/admin-ui.css'
+import { usePagination, PaginationBar } from '../../admin/Pagination'
 
 export function PriceAdjustmentModule() {
   const { showError, showSuccess } = useManagerToast()
@@ -51,6 +52,8 @@ export function PriceAdjustmentModule() {
     if (r.submitted_at && !tb.inRange(r.submitted_at)) return false
     return true
   })
+  const pgSuggestions = usePagination(suggestions.length)
+  const pg = usePagination(filtered.length)
 
   const handleSubmitSuggestion = (suggestion) => {
     if (submittingSuggestion) return
@@ -180,7 +183,7 @@ export function PriceAdjustmentModule() {
                 <th>Reason</th>
                 <th>Source</th>
                 <th>Est. Loss</th>
-                <th>Actions</th>
+                <th>Action</th>
               </tr>
             </thead>
             <tbody>
@@ -191,7 +194,7 @@ export function PriceAdjustmentModule() {
                   </td>
                 </tr>
               ) : (
-                suggestions.map((s) => {
+                pgSuggestions.slice(suggestions).map((s) => {
                   const pc = priorityColor(s.priority)
                   const isIncrease = s.suggested_price > s.current_price
                   return (
@@ -231,6 +234,7 @@ export function PriceAdjustmentModule() {
             </tbody>
           </table>
         </div>
+        <PaginationBar page={pgSuggestions.page} totalPages={pgSuggestions.totalPages} setPage={pgSuggestions.setPage} onPrev={pgSuggestions.goPrev} onNext={pgSuggestions.goNext} />
       </Card>
       <Card className="admin-table-card admin-table-card--supplier-pricing">
         <div className="admin-table-card-header">
@@ -268,13 +272,13 @@ export function PriceAdjustmentModule() {
                 <th>Algorithm</th>
                 <th>Status</th>
                 <th>Submitted</th>
-                <th>Actions</th>
+                <th>Action</th>
               </tr>
             </thead>
             <tbody>
               {filtered.length === 0 ? (
                 <tr><td colSpan={10} style={{ textAlign: 'center', padding: 32, color: 'rgba(255,255,255,0.4)' }}>No requests found.</td></tr>
-              ) : filtered.map((r) => {
+              ) : pg.slice(filtered).map((r) => {
                 const isIncrease = r.requested_price > r.current_price
                 return (
                   <tr key={r.request_id}>
@@ -303,6 +307,7 @@ export function PriceAdjustmentModule() {
             </tbody>
           </table>
         </div>
+        <PaginationBar page={pg.page} totalPages={pg.totalPages} setPage={pg.setPage} onPrev={pg.goPrev} onNext={pg.goNext} />
       </Card>
       {submitConfirm && (
         <div className="admin-modal-backdrop" onClick={() => setSubmitConfirm(null)}>

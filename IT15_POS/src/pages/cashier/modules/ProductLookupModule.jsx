@@ -11,6 +11,7 @@ import { Card, SectionHeader } from '../../admin/AdminComponents'
 import { managerApi } from '../../../services/managerApi'
 import { authService } from '../../../services/authService'
 import '../../admin/admin-ui.css'
+import { usePagination, PaginationBar } from '../../admin/Pagination'
 
 function mapProduct(p) {
   return {
@@ -62,6 +63,7 @@ export function ProductLookupModule() {
           (p.category || '').toLowerCase().includes(term)
       )
     : products.slice(0, 50)
+  const pg = usePagination(filtered.length)
 
   return (
     <div className="admin-module admin-animate-fade-in">
@@ -125,7 +127,7 @@ export function ProductLookupModule() {
                   </td>
                 </tr>
               ) : (
-                filtered.map((p) => (
+                pg.slice(filtered).map((p) => (
                   <tr key={p.product_id}>
                     <td className="admin-table-cell" style={{ fontWeight: 600 }}>{p.product_name}</td>
                     <td className="admin-table-cell"><span className="admin-badge admin-badge--basic">{p.brand || '—'}</span></td>
@@ -142,6 +144,7 @@ export function ProductLookupModule() {
             </tbody>
           </table>
         </div>
+        <PaginationBar page={pg.page} totalPages={pg.totalPages} setPage={pg.setPage} onPrev={pg.goPrev} onNext={pg.goNext} />
       </Card>
     </div>
   )

@@ -3,16 +3,18 @@
    PURPOSE: Main manager dashboard - KPI stats, AI insights, charts, alerts.
    ============================================================ */
 
-import React, { useState, useEffect } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { DollarSign, AlertTriangle, Calendar, Tag, Box, Truck, Receipt, FileText, ArrowRight, ShieldCheck, UserCheck, Calculator } from 'lucide-react'
+import React, { useState, useEffect, useRef, useCallback } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { DollarSign, AlertTriangle, Calendar, Tag, RefreshCcw, Filter } from 'lucide-react'
 import { ManagerBadge } from './_shared'
 import { Card, SectionHeader } from '../../admin/AdminComponents'
+import { DateRangePicker } from '../../admin/DateRangePicker'
 import { ExportPdfButton } from '../../../components/ExportPdfButton'
 import { EChartsBar } from '../../../components/charts'
-import { exportTableToPdf } from '../../../utils/exportPdf'
+import { exportReportToPdf } from '../../../utils/exportPdf'
 import { managerApi } from '../../../services/managerApi'
 import { useManagerToast } from '../../../contexts/ManagerToastContext'
+import { useDashboardRefresh, POS_SALE_COMPLETED_EVENT } from '../../../hooks/useDashboardRefresh'
 import '../../admin/admin-ui.css'
 
 export function ManagerDashboardModule() {
@@ -20,17 +22,61 @@ export function ManagerDashboardModule() {
   const navigate = useNavigate()
   const [dashboard, setDashboard] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [pdfExportMode, setPdfExportMode] = useState(false)
+  const chartRefSales = useRef(null)
 
-  useEffect(() => {
+  const [sortFilter, setSortFilter] = useState('monthly')
+  const [sortOpen, setSortOpen] = useState(false)
+
+  const getDefaultRange = () => {
+    const now = new Date()
+    const start = new Date(now.getFullYear(), now.getMonth(), 1)
+    return { start, end: now }
+  }
+  const [dateRange, setDateRange] = useState(() => getDefaultRange())
+  const [appliedRange, setAppliedRange] = useState(() => {
+    const def = getDefaultRange()
+    return {
+      from: def.start.toISOString().slice(0, 10),
+      to: def.end.toISOString().slice(0, 10),
+    }
+  })
+
+  const fetchDashboard = useCallback(() => {
     setLoading(true)
-    managerApi.getDashboard()
+    managerApi.getDashboard(appliedRange.from, appliedRange.to, sortFilter)
       .then(setDashboard)
       .catch((err) => {
         showError(err && err.message ? err.message : 'Failed to load dashboard.')
         setDashboard(null)
       })
       .finally(() => setLoading(false))
-  }, [showError])
+  }, [showError, appliedRange.from, appliedRange.to, sortFilter])
+
+  useEffect(() => { fetchDashboard() }, [fetchDashboard])
+  useDashboardRefresh(fetchDashboard, { pollIntervalMs: 60000 })
+  useEffect(() => {
+    const onSaleCompleted = () => fetchDashboard()
+    window.addEventListener(POS_SALE_COMPLETED_EVENT, onSaleCompleted)
+    return () => window.removeEventListener(POS_SALE_COMPLETED_EVENT, onSaleCompleted)
+  }, [fetchDashboard])
+
+  const applyFilters = (range) => {
+    const r = range || dateRange
+    setAppliedRange({
+      from: r.start ? r.start.toISOString().slice(0, 10) : '',
+      to: r.end ? r.end.toISOString().slice(0, 10) : '',
+    })
+  }
+
+  const resetFilters = () => {
+    const def = getDefaultRange()
+    setDateRange(def)
+    setAppliedRange({
+      from: def.start.toISOString().slice(0, 10),
+      to: def.end.toISOString().slice(0, 10),
+    })
+  }
 
   const totalSalesToday = Number(dashboard?.totalSalesToday) || 0
   const lowStockCount = dashboard?.lowStockCount ?? 0
@@ -48,11 +94,11 @@ export function ManagerDashboardModule() {
 
   const hasSalesTrendData = salesChartCategories.length > 0 && (salesChartSeries.some((v) => Number(v) > 0))
   const salesTrendInterpretation = hasSalesTrendData
-    ? 'Factors: Each bar is total completed sales for that day from your transaction history. Peaks usually reflect payday, weekends, or active promos. What to do: Plan staffing and stock around high bars, and try targeted promos on low bars, then re‑check this chart to see the impact.'
-    : 'Factors: No completed sales have been recorded yet for this range, so the chart is flat. What to do: Once cashiers start posting transactions, revisit this chart to spot your busiest days and coordinate staffing, pricing, and restocking.'
+    ? 'Each bar shows total completed sales for that period. Peaks reflect busy days — plan staffing and restocking accordingly.'
+    : 'No completed sales recorded for this range yet. Bars will appear once cashiers post transactions.'
 
   const stats = [
-    { label: "Today's Sales", value: `₱${totalSalesToday.toLocaleString()}`, change: '+12% vs yesterday', icon: DollarSign, color: 'manager-stat-icon--emerald' },
+    { label: "Today's Sales", value: `₱${totalSalesToday.toLocaleString()}`, change: totalSalesToday > 0 ? 'Completed today' : 'No sales yet today', icon: DollarSign, color: 'manager-stat-icon--emerald' },
     { label: 'Low Stock Items', value: String(lowStockCount), change: 'Needs restocking', icon: AlertTriangle, color: 'manager-stat-icon--red' },
     { label: 'Expiring Soon', value: `${expiringSoon} Items`, change: 'Within 30 days', icon: Calendar, color: 'manager-stat-icon--amber' },
     { label: 'Dynamic Pricing', value: String(pendingPriceRequests), change: 'Requests pending', icon: Tag, color: 'manager-stat-icon--purple' },
@@ -67,15 +113,6 @@ export function ManagerDashboardModule() {
     { title: 'Restock Recommendation', desc: `${lowStockCount} products below minimum levels. Auto-generated reorder quantities available in Stock Overview.`, type: 'restock', color: 'rgba(251,191,36,0.9)' },
   ]
 
-  const quickLinks = [
-    { to: '/manager/inventory', label: 'Stock Overview', icon: Box },
-    { to: '/manager/products/price-adjustment', label: 'Dynamic Pricing', icon: Tag },
-    { to: '/manager/inventory/expiry', label: 'Expiry Monitoring', icon: Calendar },
-    { to: '/manager/suppliers/purchase-orders', label: 'Purchase Orders', icon: Truck },
-    { to: '/manager/oversight/refund-requests', label: 'Refund & Void Requests', icon: Receipt },
-    { to: '/manager/reports/transactions', label: 'Transaction Oversight', icon: FileText },
-  ]
-
   return (
     <div className="admin-module admin-animate-fade-in">
       <SectionHeader
@@ -84,73 +121,134 @@ export function ManagerDashboardModule() {
         actions={
           <ExportPdfButton
             onClick={async () => {
+              setPdfExportMode(true)
+              await new Promise((r) => setTimeout(r, 100))
+              await new Promise((r) => requestAnimationFrame(r))
+              await new Promise((r) => setTimeout(r, 700))
+              const getChartData = (ref) => {
+                try {
+                  const echartsRef = ref?.current
+                  const inst = typeof echartsRef?.getEchartsInstance === 'function' ? echartsRef.getEchartsInstance() : null
+                  return inst
+                    ? inst.getDataURL({
+                        type: 'png',
+                        pixelRatio: 2,
+                        backgroundColor: '#ffffff',
+                      })
+                    : null
+                } catch { return null }
+              }
+              const chartItems = [
+                { ref: chartRefSales, title: 'Weekly Sales Trend' },
+              ]
+              const chartsForPdf = chartItems
+                .map(({ ref, title }) => ({ dataUrl: getChartData(ref), title }))
+                .filter((c) => c.dataUrl)
               const columns = ['Metric', 'Value']
               const rows = stats.map((s) => [s.label, s.value])
-              if (recentPOs.length) {
-                rows.push(['—', '—'])
-                rows.push(['Recent POs', `${recentPOs.length} record(s)`])
-                recentPOs.slice(0, 20).forEach((po) => {
-                  rows.push([`PO ${po.purchase_order_id}`, `${po.supplier_name} • ₱${Number(po.total_amount).toLocaleString()} • ${po.status}`])
-                })
-              }
-              await exportTableToPdf({
+              rows.push(['—', '—'])
+              rows.push(['Restock Alerts', `${lowStockItems.length} item(s)`])
+              lowStockItems.slice(0, 30).forEach((item) => {
+                const minLevel = item.min_level ?? 10
+                const suggestedQty = item.status === 'Critical' ? minLevel * 3 : minLevel * 2
+                rows.push([item.product_name, `Min: ${minLevel} · Reorder: +${suggestedQty} · Current: ${item.current_stock} · ${item.status}`])
+              })
+              rows.push(['—', '—'])
+              rows.push(['Expiry & Waste-Risk', `${safeExpiryCount} critical`])
+              ;(expiryAlerts || []).slice(0, 30).forEach((item) => {
+                rows.push([item.product_name, `${item.stock_remaining} units · ${item.days_left <= 0 ? 'Expired' : `${item.days_left} days`} · ${item.suggested_action}`])
+              })
+              rows.push(['—', '—'])
+              rows.push(['Recent Stock Movements', `${inventoryMovements.length} recent`])
+              inventoryMovements.slice(0, 20).forEach((m) => {
+                rows.push([m.product_name, `${m.reference} · ${new Date(m.created_at).toLocaleDateString()} · ${m.quantity_change > 0 ? `+${m.quantity_change}` : m.quantity_change} · ${m.movement_type}`])
+              })
+              rows.push(['—', '—'])
+              rows.push(['Dynamic Pricing Requests', `${priceRequestsTable.length} request(s)`])
+              priceRequestsTable.slice(0, 20).forEach((r) => {
+                const id = r.request_id ?? r.requestId ?? '—'
+                const curr = Number(r.current_price ?? r.currentPrice ?? 0)
+                const req = Number(r.requested_price ?? r.requestedPrice ?? 0)
+                rows.push([`Request ${id}`, `${r.product_name ?? r.productName ?? '—'} · ₱${curr.toLocaleString()} → ₱${req.toLocaleString()} · ${r.status}`])
+              })
+              rows.push(['—', '—'])
+              rows.push(['Recent Purchase Orders', `${recentPOs.length} PO(s)`])
+              recentPOs.slice(0, 20).forEach((po) => {
+                rows.push([`PO ${po.purchase_order_id}`, `${po.supplier_name} · ₱${Number(po.total_amount).toLocaleString()} · ${po.status} · ${new Date(po.created_at).toLocaleDateString()}`])
+              })
+
+              await exportReportToPdf({
                 title: 'Manager Dashboard',
                 subtitle: `Exported ${new Date().toLocaleString()}`,
-                columns,
-                rows,
                 filename: 'manager-dashboard.pdf',
+                sections: [
+                  {
+                    charts: chartsForPdf,
+                    tables: [{ columns, rows }],
+                  },
+                ],
               })
+              setPdfExportMode(false)
             }}
           />
         }
       />
+      <div className="admin-dashboard-toolbar" style={{ marginBottom: 20 }}>
+        <div className="admin-dashboard-filter-group">
+          <label className="admin-dashboard-filter-label">Date range</label>
+          <div className="admin-dashboard-date-row">
+            <DateRangePicker
+              value={dateRange}
+              onChange={(range) => setDateRange(range)}
+              onApply={applyFilters}
+              placeholder="Select date range"
+            />
+            <button
+              type="button"
+              className="admin-btn admin-btn-secondary admin-toolbar-reset admin-toolbar-reset--icon"
+              onClick={resetFilters}
+              title="Reset date to present"
+              aria-label="Reset date"
+            >
+              <RefreshCcw size={18} />
+            </button>
+            <div className="admin-dashboard-sort-dropdown-wrap">
+              <button
+                type="button"
+                className="admin-btn admin-btn-apply-filter admin-btn-apply-filter--icon-only admin-dashboard-sort-btn"
+                onClick={() => setSortOpen((o) => !o)}
+                aria-label="Filter (Daily, Monthly, Annual)"
+                aria-expanded={sortOpen}
+              >
+                <Filter size={18} />
+              </button>
+              {sortOpen && (
+                <div className="admin-dashboard-sort-dropdown">
+                  {['daily', 'monthly', 'annual'].map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      className={sortFilter === mode ? 'active' : ''}
+                      onClick={() => {
+                        setSortFilter(mode)
+                        setSortOpen(false)
+                      }}
+                    >
+                      {mode.charAt(0).toUpperCase() + mode.slice(1)}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
       {loading && (
         <div style={{ marginBottom: 16, padding: 12, borderRadius: 8, background: 'rgba(255,255,255,0.04)', display: 'flex', alignItems: 'center', gap: 8 }}>
           <span className="admin-spin" style={{ display: 'inline-block', width: 20, height: 20, border: '2px solid rgba(167,139,250,0.3)', borderTopColor: 'rgba(167,139,250,0.9)', borderRadius: '50%' }} />
           Loading dashboard…
         </div>
       )}
-      <Card style={{ marginBottom: 20, padding: 20, border: '1px solid rgba(255,255,255,0.08)', background: 'rgba(255,255,255,0.02)' }}>
-        <h3 style={{ fontSize: '0.9rem', fontWeight: 700, color: 'rgba(255,255,255,0.9)', marginBottom: 14, display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span style={{ width: 4, height: 20, borderRadius: 2, background: 'rgba(167,139,250,0.8)' }} />
-          How you connect to other roles
-        </h3>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 16 }}>
-          <div style={{ padding: 14, borderRadius: 10, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-              <div style={{ width: 36, height: 36, borderRadius: 8, background: 'rgba(167,139,250,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><ShieldCheck size={18} style={{ color: 'rgba(167,139,250,0.95)' }} /></div>
-              <span style={{ fontWeight: 700, color: 'rgba(255,255,255,0.95)', fontSize: '0.9rem' }}>Admin / Owner</span>
-            </div>
-            <p style={{ fontSize: '0.8rem', color: 'rgba(255,255,255,0.65)', margin: 0, lineHeight: 1.45 }}>Approves your price change requests, discount requests, and new supplier requests. You submit here; they approve in their dashboard.</p>
-          </div>
-          <div style={{ padding: 14, borderRadius: 10, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-              <div style={{ width: 36, height: 36, borderRadius: 8, background: 'rgba(96,165,250,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><UserCheck size={18} style={{ color: 'rgba(96,165,250,0.95)' }} /></div>
-              <span style={{ fontWeight: 700, color: 'rgba(255,255,255,0.95)', fontSize: '0.9rem' }}>Cashier</span>
-            </div>
-            <p style={{ fontSize: '0.8rem', color: 'rgba(255,255,255,0.65)', margin: 0, lineHeight: 1.45 }}>Sends refund & void requests to you. You approve or reject; then approved requests go to Accounting for disbursement. Transaction and session reports show cashier activity.</p>
-          </div>
-          <div style={{ padding: 14, borderRadius: 10, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-              <div style={{ width: 36, height: 36, borderRadius: 8, background: 'rgba(34,197,94,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Calculator size={18} style={{ color: 'rgba(34,197,94,0.95)' }} /></div>
-              <span style={{ fontWeight: 700, color: 'rgba(255,255,255,0.95)', fontSize: '0.9rem' }}>Accounting</span>
-            </div>
-            <p style={{ fontSize: '0.8rem', color: 'rgba(255,255,255,0.65)', margin: 0, lineHeight: 1.45 }}>Receives your approved refund/void requests and purchase orders. They give the final green light (disbursement). Status updates to Paid/Refund Issued for you and the requester.</p>
-          </div>
-        </div>
-      </Card>
-      <div style={{ marginBottom: 20 }}>
-        <h3 style={{ fontSize: '0.9rem', fontWeight: 700, color: 'rgba(255,255,255,0.7)', marginBottom: 10 }}>Quick links</h3>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-          {quickLinks.map((link) => (
-            <Link key={link.to} to={link.to} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '10px 16px', borderRadius: 8, background: 'rgba(255,255,255,0.06)', color: 'rgba(255,255,255,0.9)', textDecoration: 'none', fontSize: '0.88rem', fontWeight: 600 }}>
-              <link.icon size={18} />
-              {link.label}
-              <ArrowRight size={14} style={{ opacity: 0.7 }} />
-            </Link>
-          ))}
-        </div>
-      </div>
       <div className="manager-stats-grid">
         {stats.map((stat, idx) => {
           const statRoutes = {
@@ -183,7 +281,7 @@ export function ManagerDashboardModule() {
       </div>
       <Card style={{ marginBottom: 20 }} hover onClick={() => navigate('/manager/analytics/sales-trend')}>
         <div
-          style={{ padding: '16px 20px', borderBottom: '1px solid rgba(255,255,255,0.08)', background: 'rgba(255,255,255,0.02)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
+          style={{ padding: '16px 20px', borderBottom: '1px solid rgba(255,255,255,0.08)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
         >
           <div>
             <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'rgba(255,255,255,0.95)', margin: 0 }}>Intelligent Insights</h3>
@@ -221,20 +319,50 @@ export function ManagerDashboardModule() {
             <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'rgba(34,197,94,0.95)', fontFamily: 'monospace' }}>₱{totalSalesToday.toLocaleString()}</span>
           </div>
           <EChartsBar
+            ref={chartRefSales}
             categories={salesChartCategories}
             series={salesChartSeries}
             height={220}
             valueFormatter="₱%s"
+            theme={pdfExportMode ? 'light' : null}
           />
           <div className="admin-chart-interpretation" style={{ marginTop: 8 }}>
             <strong>Manager insight:</strong> {salesTrendInterpretation}
           </div>
+          {(() => {
+            const nums = salesChartSeries.map(Number)
+            const periodTotal = nums.reduce((a, b) => a + b, 0)
+            const activeDays = nums.filter(v => v > 0).length
+            const avgSales = activeDays > 0 ? periodTotal / activeDays : 0
+            const maxIdx = nums.indexOf(Math.max(...nums))
+            const bestLabel = salesChartCategories[maxIdx] ?? '—'
+            const bestVal = nums[maxIdx] ?? 0
+            const rows = [
+              { label: 'Period Total', value: `₱${periodTotal.toLocaleString()}`, color: 'rgba(34,197,94,0.95)' },
+              { label: 'Best Period', value: `${bestLabel}  ₱${bestVal.toLocaleString()}`, color: 'rgba(96,165,250,0.95)' },
+              { label: 'Avg per Active Day', value: `₱${Math.round(avgSales).toLocaleString()}`, color: 'rgba(167,139,250,0.95)' },
+              { label: 'Active Days', value: `${activeDays} / ${nums.length}`, color: 'rgba(251,191,36,0.95)' },
+            ]
+            return (
+              <div style={{ marginTop: 16, borderTop: '1px solid rgba(255,255,255,0.07)', paddingTop: 14 }}>
+                <p style={{ fontSize: '0.72rem', fontWeight: 700, color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase', letterSpacing: '0.07em', margin: '0 0 10px' }}>Period Summary</p>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px 16px' }}>
+                  {rows.map(r => (
+                    <div key={r.label} style={{ background: 'rgba(255,255,255,0.04)', borderRadius: 8, padding: '8px 12px' }}>
+                      <p style={{ fontSize: '0.7rem', color: 'rgba(255,255,255,0.45)', margin: '0 0 3px' }}>{r.label}</p>
+                      <p style={{ fontSize: '0.88rem', fontWeight: 700, color: r.color, margin: 0, fontFamily: 'monospace' }}>{r.value}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )
+          })()}
         </Card>
         <Card
           hover
           onClick={() => navigate('/manager/inventory')}
         >
-          <div style={{ padding: '16px 20px', borderBottom: '1px solid rgba(255,255,255,0.08)', background: 'rgba(255,255,255,0.02)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div style={{ padding: '16px 20px', borderBottom: '1px solid rgba(255,255,255,0.08)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'rgba(255,255,255,0.95)', margin: 0 }}>Restock Alerts</h3>
             <span style={{ fontSize: '0.72rem', padding: '3px 8px', borderRadius: 5, background: 'rgba(239,68,68,0.12)', color: 'rgba(239,68,68,0.9)', fontWeight: 600 }}>{lowStockItems.length} items</span>
           </div>
@@ -267,7 +395,7 @@ export function ManagerDashboardModule() {
           hover
           onClick={() => navigate('/manager/inventory/expiry')}
         >
-          <div style={{ padding: '16px 20px', borderBottom: '1px solid rgba(255,255,255,0.08)', background: 'rgba(255,255,255,0.02)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div style={{ padding: '16px 20px', borderBottom: '1px solid rgba(255,255,255,0.08)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'rgba(255,255,255,0.95)', margin: 0 }}>Expiry & Waste-Risk Alerts</h3>
             <span style={{ fontSize: '0.72rem', padding: '3px 8px', borderRadius: 5, background: 'rgba(251,191,36,0.12)', color: 'rgba(251,191,36,0.9)', fontWeight: 600 }}>{safeExpiryCount} critical</span>
           </div>
@@ -300,7 +428,7 @@ export function ManagerDashboardModule() {
           hover
           onClick={() => navigate('/manager/reports/inventory-movement')}
         >
-          <div style={{ padding: '16px 20px', borderBottom: '1px solid rgba(255,255,255,0.08)', background: 'rgba(255,255,255,0.02)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div style={{ padding: '16px 20px', borderBottom: '1px solid rgba(255,255,255,0.08)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'rgba(255,255,255,0.95)', margin: 0 }}>Recent Stock Movements</h3>
             <span style={{ fontSize: '0.72rem', padding: '3px 8px', borderRadius: 5, background: 'rgba(96,165,250,0.12)', color: 'rgba(96,165,250,0.9)', fontWeight: 600 }}>{inventoryMovements.length} recent</span>
           </div>
@@ -323,7 +451,7 @@ export function ManagerDashboardModule() {
         </Card>
       </div>
       <Card className="admin-table-card" style={{ marginTop: 20 }} hover onClick={() => navigate('/manager/products/price-adjustment')}>
-        <div style={{ padding: '16px 20px', borderBottom: '1px solid rgba(255,255,255,0.08)', background: 'rgba(255,255,255,0.02)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div style={{ padding: '16px 20px', borderBottom: '1px solid rgba(255,255,255,0.08)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'rgba(255,255,255,0.95)', margin: 0 }}>Dynamic Pricing Requests</h3>
           <span style={{ fontSize: '0.72rem', padding: '3px 8px', borderRadius: 5, background: 'rgba(167,139,250,0.12)', color: 'rgba(167,139,250,0.9)', fontWeight: 600 }}>{pendingPriceRequests} pending</span>
         </div>
@@ -357,7 +485,7 @@ export function ManagerDashboardModule() {
         </div>
       </Card>
       <Card className="admin-table-card" style={{ marginTop: 20 }} hover onClick={() => navigate('/manager/suppliers/purchase-orders')}>
-        <div style={{ padding: '16px 20px', borderBottom: '1px solid rgba(255,255,255,0.08)', background: 'rgba(255,255,255,0.02)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div style={{ padding: '16px 20px', borderBottom: '1px solid rgba(255,255,255,0.08)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'rgba(255,255,255,0.95)', margin: 0 }}>Recent Purchase Orders</h3>
           <span style={{ fontSize: '0.72rem', padding: '3px 8px', borderRadius: 5, background: 'rgba(34,197,94,0.12)', color: 'rgba(34,197,94,0.9)', fontWeight: 600 }}>{pendingPOs} active</span>
         </div>

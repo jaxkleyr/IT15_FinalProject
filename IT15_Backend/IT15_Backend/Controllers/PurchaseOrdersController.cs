@@ -1,11 +1,13 @@
 using IT15_Backend.Data;
 using IT15_Backend.DTOs;
 using IT15_Backend.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace IT15_Backend.Controllers;
 
+[Authorize]
 [ApiController]
 [Route("api/purchaseorders")]
 public class PurchaseOrdersController : ControllerBase
@@ -27,6 +29,13 @@ public class PurchaseOrdersController : ControllerBase
         [FromQuery] DateTime? to,
         CancellationToken cancellationToken = default)
     {
+        // Fall back to X-Company-Id header if query param not provided.
+        if (!companyId.HasValue && Request.Headers.TryGetValue("X-Company-Id", out var cidH) && int.TryParse(cidH.ToString(), out var cidFromHeader))
+            companyId = cidFromHeader;
+        // Require a company scope — prevents cross-company data leakage (e.g. superadmin with no company context).
+        if (!companyId.HasValue)
+            return Ok(new List<PurchaseOrderListItemDto>());
+
         var query = _db.PurchaseOrders.AsNoTracking().AsQueryable();
 
         if (companyId.HasValue)
@@ -40,7 +49,6 @@ public class PurchaseOrdersController : ControllerBase
         if (to.HasValue)
             query = query.Where(po => po.CreatedAt <= to.Value);
 
-        // Projection-only: join to Supplier and count items in SQL; no Include so we never load Product.
         var list = await query
             .OrderByDescending(po => po.CreatedAt)
             .Select(po => new PurchaseOrderListItemDto
@@ -52,12 +60,51 @@ public class PurchaseOrdersController : ControllerBase
                 TotalAmount = po.TotalAmount,
                 Status = po.Status ?? "pending",
                 CreatedAt = po.CreatedAt,
-                ReceivedAt = null,
+                ReceivedAt = po.ReceivedAt,
+                // For now, omit computing PaymentDueDate here to avoid complex SQL translation issues.
+                // Accounting uses SupplierPayments directly; the manager UI does not currently require this field.
+                PaymentDueDate = null,
             })
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
         return Ok(list);
+    }
+
+    [HttpGet("{id:int}")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<object>> GetById(int id, [FromQuery] int? companyId, CancellationToken cancellationToken = default)
+    {
+        var cid = companyId ?? GetCompanyId();
+        if (!cid.HasValue) return BadRequest(new { message = "Company is required." });
+
+        var po = await _db.PurchaseOrders
+            .AsNoTracking()
+            .Include(p => p.Supplier)
+            .Include(p => p.PurchaseOrderItems)
+                .ThenInclude(i => i.Product)
+            .FirstOrDefaultAsync(p => p.PurchaseOrderId == id, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (po == null || po.CompanyId != cid.Value) return NotFound();
+
+        return Ok(new
+        {
+            purchaseOrderId = po.PurchaseOrderId,
+            supplierName = po.Supplier != null ? po.Supplier.SupplierName : "",
+            totalAmount = po.TotalAmount,
+            status = po.Status,
+            createdAt = po.CreatedAt,
+            receivedAt = po.ReceivedAt,
+            items = po.PurchaseOrderItems.Select(i => new
+            {
+                product = i.Product != null ? i.Product.ProductName : $"Product #{i.ProductId}",
+                quantity = i.Quantity,
+                unitCost = i.UnitCost,
+                lineTotal = i.LineTotal,
+            }).ToList(),
+        });
     }
 
     [HttpPost]
@@ -109,7 +156,19 @@ public class PurchaseOrdersController : ControllerBase
         if (poItems.Count == 0)
             return BadRequest(new { message = "No valid product/quantity in items." });
 
-        var userId = request.CreatedBy > 0 ? request.CreatedBy : 1;
+        // Attempt to resolve a valid user; fall back to any user in this company
+        int userId = request.CreatedBy;
+        if (userId <= 0)
+        {
+            var fallbackUser = await _db.Users
+                .Where(u => u.CompanyId == companyId)
+                .Select(u => u.UserId)
+                .FirstOrDefaultAsync(cancellationToken)
+                .ConfigureAwait(false);
+            if (fallbackUser == 0)
+                return BadRequest(new { message = "No users found for this company." });
+            userId = fallbackUser;
+        }
         var po = new PurchaseOrder
         {
             CompanyId = companyId,
@@ -176,6 +235,7 @@ public class PurchaseOrdersController : ControllerBase
         if (po == null || po.CompanyId != cid.Value) return NotFound();
 
         po.Status = "received";
+        po.ReceivedAt = DateTime.UtcNow;
         foreach (var item in po.PurchaseOrderItems)
         {
             var product = await _db.Products.FindAsync(new object[] { item.ProductId }, cancellationToken).ConfigureAwait(false);

@@ -23,6 +23,7 @@ import { DateRangePicker } from '../admin/DateRangePicker'
 import { usePagination, PaginationBar } from '../admin/Pagination'
 // Owner API (employees, permissions, etc.)
 import { ownerApiService } from '../../services/ownerApiService'
+import { activityLogger } from '../../services/activityLogger'
 import { exportTableToPdf } from '../../utils/exportPdf'
 // Base admin/owner styles
 import '../admin/admin-ui.css'
@@ -54,11 +55,14 @@ function mapPermissionToRow(p) {
     req: p.requestType,
     user: p.userName,
     fullName: p.userName,
+    userRole: p.userRole ?? '',
     role: '—',
     status: (p.status || 'pending').charAt(0).toUpperCase() + (p.status || '').slice(1).toLowerCase(),
     date,
     dateTime,
     description: p.notes || '—',
+    currentData: p.currentData ?? null,
+    requestedData: p.requestedData ?? null,
   }
 }
 
@@ -111,6 +115,7 @@ export function EmployeeManagement() {
   const [archiveTarget, setArchiveTarget] = useState(null)
   const [archiveLoading, setArchiveLoading] = useState(false)
   const [toastMessage, setToastMessage] = useState('')
+  const [toastIsError, setToastIsError] = useState(false)
   const [toastExiting, setToastExiting] = useState(false)
   const [viewingPermission, setViewingPermission] = useState(null)
   const [viewingEmployee, setViewingEmployee] = useState(null)
@@ -128,10 +133,14 @@ export function EmployeeManagement() {
     const doFetch = async () => {
       try {
         if (isPermissions) {
-          const res = await ownerApiService.getPermissionRequests()
+          const res = await ownerApiService.getPermissionRequests({ requestType: 'profile_update' })
           if (!cancelled) {
             if (res.ok && Array.isArray(res.data)) {
-              setPermissionsData(res.data.map(mapPermissionToRow))
+              // Only show employee requests (exclude owners/admins who submit to superadmin)
+              const rows = res.data
+                .map(mapPermissionToRow)
+                .filter((r) => r.userRole !== 'owner' && r.userRole !== 'admin')
+              setPermissionsData(rows)
             } else {
               setPermissionsData([])
               if (!res.ok) setListError(res.message || 'Failed to load permission requests.')
@@ -308,14 +317,17 @@ export function EmployeeManagement() {
     const fullName = [employeeForm.firstname, employeeForm.middlename, employeeForm.lastname].filter(Boolean).join(' ')
     const contactNumber = (employeeForm.contactNumber || '').trim().slice(0, 20)
     if (!fullName.trim()) {
+      setToastIsError(true)
       setToastMessage('Please enter at least first or last name.')
       return
     }
     if (!(employeeForm.email || '').trim()) {
+      setToastIsError(true)
       setToastMessage('Email is required.')
       return
     }
     if (!contactNumber) {
+      setToastIsError(true)
       setToastMessage('Contact number is required.')
       return
     }
@@ -330,11 +342,13 @@ export function EmployeeManagement() {
       })
       if (res.ok && res.data) {
         const newRow = mapUserToRow(res.data)
+        activityLogger.logCrud('create', 'Employee', res.data?.userId ?? res.data?.user_id ?? newRow?.id, employeeForm.email || fullName)
         if (isManagers) setManagersData((p) => [...p, newRow])
         else if (isCashiers) setCashiersData((p) => [...p, newRow])
         else if (isAccounting) setAccountingData((p) => [...p, newRow])
         else if (isAdmin) setAdminData((p) => [...p, newRow])
         setCreateOpen(false)
+        setToastIsError(false)
         setToastMessage(`${typeLabel} account created successfully.`)
         // Refetch list so table matches server (e.g. companyId filter)
         const refetch = await ownerApiService.getEmployees(apiRole)
@@ -346,6 +360,7 @@ export function EmployeeManagement() {
           else if (isAdmin) setAdminData(mapped)
         }
       } else {
+        setToastIsError(true)
         setToastMessage(res.message || 'Failed to create account.')
       }
     } finally { setIsSubmitting(false) }
@@ -373,8 +388,10 @@ export function EmployeeManagement() {
         else if (isAdmin) setAdminData(updater)
         setEditOpen(false)
         setEditingEmployee(null)
+        setToastIsError(false)
         setToastMessage(`${typeLabel} account updated successfully.`)
       } else {
+        setToastIsError(true)
         setToastMessage(res.message || 'Failed to update account.')
       }
     } finally { setIsSubmitting(false) }
@@ -395,8 +412,10 @@ export function EmployeeManagement() {
         else if (isAccounting) setAccountingData(updater)
         else if (isAdmin) setAdminData(updater)
         setArchiveTarget(null)
+        setToastIsError(false)
         setToastMessage(showArchived ? `${typeLabel} account restored.` : `${typeLabel} account archived.`)
       } else {
+        setToastIsError(true)
         setToastMessage(res.message || 'Failed to update status.')
       }
     } finally { setArchiveLoading(false) }
@@ -411,8 +430,10 @@ export function EmployeeManagement() {
       if (res.ok) {
         setPermissionsData((prev) => prev.map((p) => p.id === permissionToApprove.id ? { ...p, status: 'Approved' } : p))
         setPermissionToApprove(null)
+        setToastIsError(false)
         setToastMessage('Permission request approved.')
       } else {
+        setToastIsError(true)
         setToastMessage(res.message || 'Failed to approve.')
       }
     } finally { setApproveLoading(false) }
@@ -427,8 +448,10 @@ export function EmployeeManagement() {
       if (res.ok) {
         setPermissionsData((prev) => prev.map((p) => p.id === permissionToReject.id ? { ...p, status: 'Rejected' } : p))
         setPermissionToReject(null)
+        setToastIsError(false)
         setToastMessage('Permission request rejected.')
       } else {
+        setToastIsError(true)
         setToastMessage(res.message || 'Failed to reject.')
       }
     } finally { setRejectLoading(false) }
@@ -445,8 +468,11 @@ export function EmployeeManagement() {
     <div className={`admin-module admin-module--full admin-animate-fade-in admin-module-with-overlay`}>
       {/* Toast banner for create/update/archive/approval feedback */}
       {toastMessage && (
-        <div className={`admin-toast ${toastExiting ? 'admin-toast--exiting' : ''}`}>
-          <span>{toastMessage}</span>
+        <div className={`admin-toast ${toastIsError ? 'admin-toast--error' : 'admin-toast--success'} ${toastExiting ? 'admin-toast--exiting' : ''}`} role="status">
+          <div className="admin-toast__content">
+            {toastIsError ? <XCircle size={20} /> : <CheckCircle2 size={20} />}
+            <span>{toastMessage}</span>
+          </div>
         </div>
       )}
       <div className={showBlur ? 'admin-module-content admin-module-content--blurred' : 'admin-module-content'}>
@@ -767,7 +793,39 @@ export function EmployeeManagement() {
               <div className="admin-modal-field"><label>Requested By</label><p style={{ color: 'rgba(255,255,255,0.9)', margin: '4px 0 0' }}>{viewingPermission.fullName} ({viewingPermission.role})</p></div>
               <div className="admin-modal-field"><label>Date & Time</label><p style={{ color: 'rgba(255,255,255,0.9)', margin: '4px 0 0' }}>{viewingPermission.dateTime}</p></div>
               <div className="admin-modal-field"><label>Status</label><div style={{ marginTop: '4px' }}><Badge status={viewingPermission.status} /></div></div>
-              <div className="admin-modal-field"><label>Description</label><p style={{ color: 'rgba(255,255,255,0.7)', margin: '4px 0 0', lineHeight: 1.5 }}>{viewingPermission.description}</p></div>
+              {/* Before / After comparison table */}
+              {viewingPermission.currentData && viewingPermission.requestedData ? (
+                <div className="admin-modal-field" style={{ gridColumn: '1 / -1' }}>
+                  <label>Changes (Before → After)</label>
+                  <div style={{ overflowX: 'auto', marginTop: 4 }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
+                      <thead>
+                        <tr>
+                          <th style={{ textAlign: 'left', padding: '6px 10px', borderBottom: '1px solid rgba(255,255,255,0.12)', color: 'rgba(255,255,255,0.5)', fontWeight: 500 }}>Field</th>
+                          <th style={{ textAlign: 'left', padding: '6px 10px', borderBottom: '1px solid rgba(255,255,255,0.12)', color: 'rgba(239,68,68,0.85)', fontWeight: 500 }}>Before</th>
+                          <th style={{ textAlign: 'left', padding: '6px 10px', borderBottom: '1px solid rgba(255,255,255,0.12)', color: 'rgba(34,197,94,0.9)', fontWeight: 500 }}>Requested</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {Array.from(new Set([...Object.keys(viewingPermission.currentData), ...Object.keys(viewingPermission.requestedData)])).map((key) => {
+                          const before = viewingPermission.currentData[key] ?? '—'
+                          const after = viewingPermission.requestedData[key] ?? '—'
+                          const changed = before !== after
+                          return (
+                            <tr key={key} style={{ background: changed ? 'rgba(99,102,241,0.07)' : undefined }}>
+                              <td style={{ padding: '5px 10px', borderBottom: '1px solid rgba(255,255,255,0.06)', fontWeight: 500 }}>{key}</td>
+                              <td style={{ padding: '5px 10px', borderBottom: '1px solid rgba(255,255,255,0.06)', color: changed ? 'rgba(239,68,68,0.85)' : 'rgba(255,255,255,0.55)' }}>{before}</td>
+                              <td style={{ padding: '5px 10px', borderBottom: '1px solid rgba(255,255,255,0.06)', color: changed ? 'rgba(34,197,94,0.9)' : 'rgba(255,255,255,0.55)', fontWeight: changed ? 600 : undefined }}>{after}</td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              ) : (
+                <div className="admin-modal-field"><label>Description</label><p style={{ color: 'rgba(255,255,255,0.7)', margin: '4px 0 0', lineHeight: 1.5 }}>{viewingPermission.description}</p></div>
+              )}
             </div>
             <div className="admin-modal-actions">
               <button type="button" className="admin-btn admin-btn-secondary" onClick={() => setViewingPermission(null)}>Close</button>

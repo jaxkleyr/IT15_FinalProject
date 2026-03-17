@@ -91,6 +91,41 @@ h1 {
   min-height: 100vh;
 }
 
+/* ── Global touch & mobile baseline ────────────────────────── */
+img,
+video,
+svg {
+  max-width: 100%;
+  height: auto;
+}
+
+/* Prevent horizontal overflow at root level */
+html {
+  overflow-x: hidden;
+}
+
+/* Smooth scrolling */
+html {
+  scroll-behavior: smooth;
+}
+
+/* Tap highlight removal for interactive elements */
+button,
+a,
+[role="button"] {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+/* Ensure inputs don't zoom on iOS when font-size<16px (mobile only) */
+@media (max-width: 768px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
 ::selection {
   background: rgba(139, 92, 246, 0.18);
 }

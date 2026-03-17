@@ -7,7 +7,8 @@ import React, { useState, useEffect, useCallback } from 'react'
 import { TableToolbar, useTableToolbar } from './_shared'
 import { Card, SectionHeader } from '../../admin/AdminComponents'
 import { managerApi } from '../../../services/managerApi'
-import { Loader2, RefreshCcw } from 'lucide-react'
+import { exportTableToPdf } from '../../../utils/exportPdf'
+import { Loader2 } from 'lucide-react'
 import '../../admin/admin-ui.css'
 
 function toDateStr(d) {
@@ -60,7 +61,7 @@ export function TaxReportModule() {
       />
       {error && <div className="admin-alert admin-alert-danger" style={{ marginBottom: 16 }}>{error}</div>}
       <Card className="admin-table-card" style={{ marginBottom: 24 }}>
-        <TableToolbar searchTerm={toolbar.searchTerm} onSearchChange={toolbar.setSearchTerm} searchPlaceholder="Search tax data..." dateRange={toolbar.dateRange} onDateRangeChange={toolbar.setDateRange} filterOpen={toolbar.filterOpen} onFilterToggle={() => toolbar.setFilterOpen((o) => !o)} filterRef={toolbar.filterRef} filterOptions={toolbar.statusOptions} filterValue={toolbar.statusFilter} onFilterSelect={toolbar.setStatusFilter} onApplyFilter={toolbar.applyFilter} onResetAll={toolbar.resetAll} periodOptions={toolbar.periodOptions} periodValue={toolbar.period} onPeriodSelect={toolbar.setPeriod} />
+        <TableToolbar searchTerm={toolbar.searchTerm} onSearchChange={toolbar.setSearchTerm} searchPlaceholder="Search tax data..." dateRange={toolbar.dateRange} onDateRangeChange={toolbar.setDateRange} filterOpen={toolbar.filterOpen} onFilterToggle={() => toolbar.setFilterOpen((o) => !o)} filterRef={toolbar.filterRef} filterOptions={toolbar.statusOptions} filterValue={toolbar.statusFilter} onFilterSelect={toolbar.setStatusFilter} onApplyFilter={toolbar.applyFilter} onResetAll={toolbar.resetAll} periodOptions={toolbar.periodOptions} periodValue={toolbar.period} onPeriodSelect={toolbar.setPeriod} onExportPdf={async () => { const columns = ['Category', 'Amount', 'VAT/Tax']; const rows = [['Taxable Sales', taxableFormatted, outputVatFormatted], ['Input VAT (Credits)', inputVatFormatted, '—'], ['Net VAT Payable', netVatFormatted, `VAT ${taxRate}%`]]; await exportTableToPdf({ title: 'Tax Report', subtitle: `Exported ${new Date().toLocaleString()} • ${toolbar.period}`, columns, rows, filename: 'accounting-tax-report.pdf' }); }} />
       </Card>
       {loading ? (
         <Card className="admin-card"><div style={{ textAlign: 'center', padding: 48 }}><Loader2 size={32} className="animate-spin" /> Loading report…</div></Card>

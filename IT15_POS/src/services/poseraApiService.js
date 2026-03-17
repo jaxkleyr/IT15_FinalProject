@@ -73,6 +73,15 @@ async function request(method, path, { body, headers = {}, timeout = DEFAULT_TIM
         message = firstMsg || JSON.stringify(data.errors)
       }
       if (!message) message = `Request failed (${response.status})`
+
+      // 401 means our token is expired or invalid — clear auth state and force re-login
+      if (response.status === 401 && !options?.skipAuth) {
+        try { authService.logout() } catch { /* ignore */ }
+        if (typeof window !== 'undefined' && !window.location.pathname.includes('/login')) {
+          window.location.href = '/login'
+        }
+      }
+
       return { ok: false, status: response.status, data, message }
     }
 

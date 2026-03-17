@@ -23,5 +23,11 @@ public partial class CashSession
 
     public string Status { get; set; } = null!;
 
+    public string? VerifiedStatus { get; set; }
+
+    public string? VerifiedByName { get; set; }
+
+    public DateTime? VerifiedAt { get; set; }
+
     public virtual User User { get; set; } = null!;
 }

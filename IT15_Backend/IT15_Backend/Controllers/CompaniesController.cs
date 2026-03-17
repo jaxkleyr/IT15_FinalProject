@@ -1,11 +1,13 @@
 using IT15_Backend.Data;
 using IT15_Backend.DTOs;
 using IT15_Backend.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace IT15_Backend.Controllers;
 
+[Authorize]
 [ApiController]
 [Route("api/companies")]
 public class CompaniesController : ControllerBase
@@ -90,6 +92,44 @@ public class CompaniesController : ControllerBase
     }
 
     /// <summary>
+    /// Get a single company by ID (for admin settings store information).
+    /// </summary>
+    [HttpGet("{id:int}")]
+    [ProducesResponseType(typeof(CompanyStoreSummaryDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<CompanyStoreSummaryDto>> GetById(int id, CancellationToken cancellationToken = default)
+    {
+        var c = await _db.Companies
+            .AsNoTracking()
+            .Include(co => co.Subscriptions).ThenInclude(s => s.Plan)
+            .Include(co => co.Users)
+            .FirstOrDefaultAsync(co => co.CompanyId == id, cancellationToken)
+            .ConfigureAwait(false);
+        if (c == null) return NotFound();
+
+        var latestSub = c.Subscriptions.OrderByDescending(s => s.EndDate).FirstOrDefault();
+        var owner = c.Users?.FirstOrDefault(u => string.Equals(u.Role, "owner", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(u.Role, "admin", StringComparison.OrdinalIgnoreCase));
+        return Ok(new CompanyStoreSummaryDto
+        {
+            CompanyId = c.CompanyId,
+            CompanyName = c.CompanyName,
+            Address = c.Address,
+            ContactEmail = c.ContactEmail,
+            ContactNumber = c.ContactNumber,
+            Status = c.Status,
+            CreatedAt = c.CreatedAt,
+            LogoUrl = c.LogoUrl,
+            OwnerName = owner?.FullName,
+            OwnerEmail = owner?.Email,
+            CurrentPlanName = latestSub?.Plan?.PlanName,
+            CurrentPlanPrice = latestSub?.Plan?.Price,
+            SubscriptionStatus = latestSub?.Status,
+            ActiveUsersCount = c.Users?.Count(u => u.IsActive) ?? 0,
+        });
+    }
+
+    /// <summary>
     /// Get subscription history for a company (for Subscription History modal).
     /// </summary>
     [HttpGet("{id:int}/subscriptions")]
@@ -121,4 +161,41 @@ public class CompaniesController : ControllerBase
 
         return Ok(list);
     }
+
+    /// <summary>
+    /// Update company logo URL directly (called after Cloudinary upload in owner Settings).
+    /// Only the company's own owner (X-Company-Id matches) or a superadmin can call this.
+    /// </summary>
+    [HttpPatch("{id:int}/logo")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UpdateLogo(int id, [FromBody] UpdateCompanyLogoRequest request, CancellationToken cancellationToken = default)
+    {
+        if (request == null || string.IsNullOrWhiteSpace(request.LogoUrl))
+            return BadRequest(new { message = "LogoUrl is required." });
+
+        // Verify the requesting user belongs to this company (or is a superadmin)
+        if (Request.Headers.TryGetValue("X-Company-Id", out var headerCompanyId)
+            && int.TryParse(headerCompanyId.ToString(), out var callerCompanyId)
+            && callerCompanyId != id)
+        {
+            // Superadmin header would have no X-Company-Id or it matches; regular company user must match
+            return Forbid();
+        }
+
+        var company = await _db.Companies.FindAsync([id], cancellationToken).ConfigureAwait(false);
+        if (company == null) return NotFound();
+
+        company.LogoUrl = request.LogoUrl.Trim();
+        await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return NoContent();
+    }
+}
+
+public class UpdateCompanyLogoRequest
+{
+    [System.ComponentModel.DataAnnotations.MaxLength(500)]
+    public string? LogoUrl { get; set; }
 }

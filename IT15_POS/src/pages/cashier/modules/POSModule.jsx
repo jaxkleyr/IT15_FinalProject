@@ -3,7 +3,7 @@
    PURPOSE: Cashier-facing POS experience with product browsing,
             cart management, and payment processing.
    ============================================================ */
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useCallback } from 'react'
 import {
   Search,
   Plus,
@@ -18,12 +18,16 @@ import {
   ShoppingCart,
   Trash2,
   CreditCard,
+  Printer,
+  Receipt,
 } from 'lucide-react'
 import { Card } from '../../admin/AdminComponents'
 import { activityLogger } from '../../../services/activityLogger'
 import { authService } from '../../../services/authService'
 import { managerApi } from '../../../services/managerApi'
 import { paymongoService } from '../../../services/paymongoService'
+import { notifySaleCompleted } from '../../../hooks/useDashboardRefresh'
+import { useNavigate } from 'react-router-dom'
 import '../../admin/admin-ui.css'
 
 function mapApiProductToPos(r) {
@@ -33,18 +37,158 @@ function mapApiProductToPos(r) {
     product_name: r.product_name || '',
     selling_price: Number(r.selling_price) || 0,
     category,
-    type: category,
     brand: r.brand_name || '',
     stock: Number(r.current_stock) ?? 0,
   }
 }
 
-// Helper that returns the available sub-types for a given top-level category
-function getSubCategories(category) {
-  if (category === 'Cosmetics') return ['All', 'Lipstick', 'Powder', 'Foundation', 'Eye Makeup']
-  if (category === 'Skincare') return ['All', 'Moisturizer', 'Cleanser', 'Serum', 'Toner']
-  if (category === 'Fragrance') return ['All', 'Perfume', 'Cologne', 'Mist']
-  return ['All']
+// --- Receipt Modal: shown after every successful payment ---
+function ReceiptModal({ receipt, onClose }) {
+  if (!receipt) return null
+  const { items, subtotal, tax, total, method, amountReceived, change, cashierName, txnId, timestamp } = receipt
+
+  const handlePrint = () => {
+    const w = window.open('', '_blank', 'width=400,height=650')
+    if (!w) return
+    const rows = items.map((i) => `
+      <tr>
+        <td style="padding:3px 0">${i.product_name}</td>
+        <td style="text-align:right;padding:3px 0">${i.qty}</td>
+        <td style="text-align:right;padding:3px 0">₱${Number(i.price).toLocaleString(undefined,{minimumFractionDigits:2})}</td>
+        <td style="text-align:right;padding:3px 0">₱${(i.qty*i.price).toLocaleString(undefined,{minimumFractionDigits:2})}</td>
+      </tr>`).join('')
+    w.document.write(`<!DOCTYPE html><html><head><title>Receipt</title>
+      <style>body{font-family:'Courier New',monospace;font-size:13px;width:320px;margin:0 auto;padding:16px}
+      h2{text-align:center;margin:0 0 4px}p{margin:2px 0;text-align:center}
+      table{width:100%;border-collapse:collapse;margin:8px 0}
+      th{text-align:left;border-bottom:1px solid #000;padding:3px 0}
+      th:not(:first-child){text-align:right}
+      .total-row td{font-weight:bold;border-top:1px solid #000;padding-top:4px}
+      .section{border-top:1px dashed #000;padding-top:6px;margin-top:6px}
+      </style></head><body>
+      <h2>POSERA</h2>
+      <p>Official Receipt</p>
+      <p style="font-size:11px">${timestamp}</p>
+      <p style="font-size:11px">Ref: ${txnId}</p>
+      <p style="font-size:11px">Cashier: ${cashierName}</p>
+      <table>
+        <thead><tr><th>Item</th><th>Qty</th><th>Price</th><th>Total</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+      <div class="section">
+        <table><tbody>
+          <tr><td>Subtotal</td><td style="text-align:right">₱${Number(subtotal).toLocaleString(undefined,{minimumFractionDigits:2})}</td></tr>
+          <tr><td>VAT (12% incl.)</td><td style="text-align:right">₱${Number(tax).toLocaleString(undefined,{minimumFractionDigits:2})}</td></tr>
+          <tr class="total-row"><td>TOTAL</td><td style="text-align:right">₱${Number(total).toLocaleString(undefined,{minimumFractionDigits:2})}</td></tr>
+          <tr><td>Payment (${method})</td><td style="text-align:right">${method==='CASH'?'₱'+Number(amountReceived).toLocaleString(undefined,{minimumFractionDigits:2}):method}</td></tr>
+          ${method==='CASH'?`<tr><td>Change</td><td style="text-align:right">₱${Number(change).toLocaleString(undefined,{minimumFractionDigits:2})}</td></tr>`:''}
+        </tbody></table>
+      </div>
+      <p style="margin-top:12px;font-size:11px">Thank you for your purchase!</p>
+      </body></html>`)
+    w.document.close()
+    w.focus()
+    w.print()
+  }
+
+  return (
+    <div className="admin-modal-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="admin-modal-dialog admin-modal-dialog--admin-page" style={{ maxWidth: 420 }} onClick={(e) => e.stopPropagation()}>
+        <div className="admin-modal-header">
+          <h3 className="admin-modal-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Receipt size={18} /> Receipt
+          </h3>
+          <button type="button" className="admin-modal-close" onClick={onClose}><X size={22} /></button>
+        </div>
+        <div className="admin-modal-body" style={{ maxHeight: '70vh', overflowY: 'auto' }}>
+          {/* Header */}
+          <div style={{ textAlign: 'center', marginBottom: 16, paddingBottom: 12, borderBottom: '1px dashed rgba(255,255,255,0.15)' }}>
+            <div style={{ display: 'inline-flex', width: 48, height: 48, borderRadius: '50%', background: 'rgba(34,197,94,0.12)', border: '1px solid rgba(34,197,94,0.3)', alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
+              <CheckCircle2 size={26} style={{ color: 'rgba(34,197,94,0.95)' }} />
+            </div>
+            <p style={{ fontWeight: 700, fontSize: '1rem', color: 'rgba(34,197,94,0.9)', margin: '0 0 4px' }}>Payment Successful</p>
+            <p style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.4)', margin: 0 }}>{timestamp}</p>
+            <p style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.3)', margin: '2px 0 0', fontFamily: 'monospace' }}>Ref: {txnId}</p>
+            <p style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.4)', margin: '2px 0 0' }}>Cashier: {cashierName}</p>
+          </div>
+
+          {/* Items table */}
+          <div style={{ marginBottom: 12 }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
+              <thead>
+                <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
+                  <th style={{ textAlign: 'left', padding: '4px 0', color: 'rgba(255,255,255,0.45)', fontWeight: 600 }}>Item</th>
+                  <th style={{ textAlign: 'center', padding: '4px 4px', color: 'rgba(255,255,255,0.45)', fontWeight: 600 }}>Qty</th>
+                  <th style={{ textAlign: 'right', padding: '4px 0', color: 'rgba(255,255,255,0.45)', fontWeight: 600 }}>Price</th>
+                  <th style={{ textAlign: 'right', padding: '4px 0', color: 'rgba(255,255,255,0.45)', fontWeight: 600 }}>Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((item, idx) => (
+                  <tr key={idx} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+                    <td style={{ padding: '6px 0', color: 'rgba(255,255,255,0.85)' }}>
+                      {item.product_name}
+                      {item.override_price != null && item.override_price !== item.selling_price && (
+                        <span style={{ fontSize: '0.7rem', color: 'rgba(34,197,94,0.8)', marginLeft: 4 }}>(disc.)</span>
+                      )}
+                    </td>
+                    <td style={{ padding: '6px 4px', textAlign: 'center', color: 'rgba(255,255,255,0.7)' }}>{item.qty}</td>
+                    <td style={{ padding: '6px 0', textAlign: 'right', color: 'rgba(255,255,255,0.7)', fontFamily: 'monospace' }}>₱{Number(item.price).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
+                    <td style={{ padding: '6px 0', textAlign: 'right', color: 'rgba(167,139,250,0.9)', fontFamily: 'monospace', fontWeight: 600 }}>₱{(item.qty * item.price).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Totals */}
+          <div style={{ borderTop: '1px dashed rgba(255,255,255,0.15)', paddingTop: 10 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', color: 'rgba(255,255,255,0.55)', marginBottom: 4 }}>
+              <span>Subtotal</span><span style={{ fontFamily: 'monospace' }}>₱{Number(subtotal).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', color: 'rgba(255,255,255,0.55)', marginBottom: 8 }}>
+              <span>VAT (12% incl.)</span><span style={{ fontFamily: 'monospace' }}>₱{Number(tax).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '1.1rem', fontWeight: 800, color: 'rgba(255,255,255,0.95)', borderTop: '1px solid rgba(255,255,255,0.15)', paddingTop: 8, marginBottom: 10 }}>
+              <span>Total</span><span style={{ fontFamily: 'monospace' }}>₱{Number(total).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+            </div>
+            <div style={{ padding: '10px 14px', background: 'rgba(255,255,255,0.04)', borderRadius: 8, border: '1px solid rgba(255,255,255,0.08)', fontSize: '0.82rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: method === 'CASH' ? 4 : 0 }}>
+                <span style={{ color: 'rgba(255,255,255,0.5)' }}>Payment Method</span>
+                <span style={{ color: 'rgba(255,255,255,0.9)', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 4 }}>
+                  {method === 'CASH' && <Banknote size={14} />}
+                  {method === 'GCASH' && <Globe size={14} />}
+                  {method === 'CARD' && <CreditCard size={14} />}
+                  {method}
+                </span>
+              </div>
+              {method === 'CASH' && (
+                <>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                    <span style={{ color: 'rgba(255,255,255,0.5)' }}>Amount Received</span>
+                    <span style={{ fontFamily: 'monospace', color: 'rgba(255,255,255,0.85)' }}>₱{Number(amountReceived).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: 'rgba(255,255,255,0.5)' }}>Change</span>
+                    <span style={{ fontFamily: 'monospace', fontWeight: 700, color: 'rgba(34,197,94,0.9)' }}>₱{Number(change).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+          <p style={{ textAlign: 'center', fontSize: '0.72rem', color: 'rgba(255,255,255,0.25)', marginTop: 12 }}>Thank you for your purchase!</p>
+        </div>
+        <div className="admin-modal-actions">
+          <button type="button" className="admin-btn admin-btn-secondary" onClick={handlePrint} style={{ gap: 6 }}>
+            <Printer size={16} /> Print Receipt
+          </button>
+          <button type="button" className="admin-btn admin-btn-primary" onClick={onClose}>
+            Done
+          </button>
+        </div>
+      </div>
+    </div>
+  )
 }
 
 // --- Payment Modal with Cash + PayMongo GCash + Card metadata ---
@@ -340,16 +484,27 @@ function PaymentModal({ isOpen, onClose, total, onConfirm, isSubmitting = false,
             payment processing via the shared PaymentModal.
    ---------------------------------------------------------- */
 export function POSModule() {
-  /* Cart and filter state:
-     - cart: current line items for the sale
-     - searchTerm: free text filter against product name
-     - category/subCategory: hierarchical product filters
-     - brand: brand selector
-     - isPaymentModalOpen: toggles the payment modal dialog */
+  const navigate = useNavigate()
+
+  // Session guard — POS must not be accessible without an open cash session
+  const [sessionChecked, setSessionChecked] = useState(false)
+  const [hasOpenSession, setHasOpenSession] = useState(false)
+
+  const checkSession = useCallback(() => {
+    const userId = authService.getUserId()
+    if (!userId) { setSessionChecked(true); setHasOpenSession(false); return }
+    managerApi.getCurrentCashSession(userId)
+      .then((s) => setHasOpenSession(s != null && (s.session_id != null || s.sessionId != null)))
+      .catch(() => setHasOpenSession(false))
+      .finally(() => setSessionChecked(true))
+  }, [])
+
+  useEffect(() => { checkSession() }, [checkSession])
+
+  /* Cart and filter state — ALL hooks must be declared unconditionally before any early returns */
   const [cart, setCart] = useState([])
   const [searchTerm, setSearchTerm] = useState('')
   const [category, setCategory] = useState('All')
-  const [subCategory, setSubCategory] = useState('All')
   const [brand, setBrand] = useState('All')
   const [isPaymentModalOpen, setPaymentModalOpen] = useState(false)
   const [paymentSubmitting, setPaymentSubmitting] = useState(false)
@@ -359,6 +514,13 @@ export function POSModule() {
   const [productsList, setProductsList] = useState([])
   const [productsLoading, setProductsLoading] = useState(true)
   const [productsError, setProductsError] = useState(null)
+
+  // Tracks whether the "Clear cart" confirmation modal is visible
+  const [clearCartConfirm, setClearCartConfirm] = useState(false)
+  // Short-lived success toast after each completed sale
+  const [saleSuccess, setSaleSuccess] = useState(null)
+  // Receipt data shown after successful payment
+  const [receiptData, setReceiptData] = useState(null)
 
   const fetchProducts = () => {
     const companyId = authService.getCompanyId()
@@ -379,7 +541,6 @@ export function POSModule() {
                 product_name: r.product_name,
                 selling_price: Number(r.selling_price) || 0,
                 category: r.category_name || '',
-                type: r.category_name || '',
                 brand: r.brand_name || '',
                 stock: Number(r.current_stock) ?? 0,
                 image_url: r.image_url || null,
@@ -396,6 +557,40 @@ export function POSModule() {
 
   useEffect(() => { fetchProducts() }, [])
 
+  // --- Early returns AFTER all hooks ---
+
+  if (!sessionChecked) {
+    return (
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '60vh' }}>
+        <Loader2 size={32} style={{ animation: 'spin 1s linear infinite', color: 'rgba(255,255,255,0.5)' }} />
+      </div>
+    )
+  }
+
+  if (!hasOpenSession) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '60vh', gap: 20, textAlign: 'center' }}>
+        <div style={{ width: 72, height: 72, borderRadius: '50%', background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <Lock size={32} style={{ color: 'rgba(239,68,68,0.85)' }} />
+        </div>
+        <div>
+          <h2 style={{ margin: '0 0 8px', fontSize: '1.25rem', fontWeight: 700, color: 'rgba(255,255,255,0.95)' }}>POS is Locked</h2>
+          <p style={{ margin: 0, fontSize: 14, color: 'rgba(255,255,255,0.5)', maxWidth: 340 }}>You must open a cash session before using the Point of Sale. Go to Cash Session to start your shift.</p>
+        </div>
+        <button
+          type="button"
+          className="admin-btn admin-btn-primary"
+          style={{ padding: '10px 28px', fontSize: 15 }}
+          onClick={() => navigate('/cashier/session')}
+        >
+          Open Cash Session
+        </button>
+      </div>
+    )
+  }
+
+  /* Cart and filter logic (hooks already declared above) */
+
   const categories = ['All', ...[...new Set(productsList.map((p) => p.category).filter(Boolean))].sort()]
   const brands = ['All', ...[...new Set(productsList.map((p) => p.brand).filter(Boolean))].sort()]
 
@@ -403,7 +598,6 @@ export function POSModule() {
   const filteredProducts = productsList.filter(
     (p) =>
       (category === 'All' || p.category === category) &&
-      (subCategory === 'All' || p.type === subCategory) &&
       (brand === 'All' || p.brand === brand) &&
       p.product_name.toLowerCase().includes(searchTerm.toLowerCase())
   )
@@ -450,26 +644,25 @@ export function POSModule() {
   // Effective price per line: override (discount/price change) or regular selling price
   const effectivePrice = (item) => (item.override_price != null && item.override_price !== '' ? Number(item.override_price) : item.selling_price)
 
-  // Basic totals derived from the cart items using effective price (subtotal + VAT + grand total)
-  const cartTotal = cart.reduce((sum, item) => sum + effectivePrice(item) * item.qty, 0)
-  const tax = cartTotal * 0.12
-  const grandTotal = cartTotal + tax
+  // Selling prices in Philippines retail are VAT-inclusive (12% VAT already embedded).
+  // grandTotal = sum of selling prices (what the customer pays — no extra tax added on top).
+  // For receipt breakdown, VAT is back-calculated: taxable = grandTotal / 1.12, vat = grandTotal - taxable.
+  const grandTotal = cart.reduce((sum, item) => sum + effectivePrice(item) * item.qty, 0)
+  const tax = grandTotal - grandTotal / 1.12          // implied VAT extracted from VAT-inclusive prices
+  const cartTotal = grandTotal / 1.12                  // VAT-exclusive subtotal shown on receipt breakdown
 
   // Clears all search and filter controls back to defaults
   const resetFilters = () => {
     setSearchTerm('')
     setBrand('All')
     setCategory('All')
-    setSubCategory('All')
   }
-
-  // Tracks whether the "Clear cart" confirmation modal is visible
-  const [clearCartConfirm, setClearCartConfirm] = useState(false)
-  // Short-lived success toast after each completed sale
-  const [saleSuccess, setSaleSuccess] = useState(null)
 
   return (
     <div className="cashier-pos-wrap admin-animate-fade-in">
+      {/* Receipt modal — appears immediately after every successful payment */}
+      <ReceiptModal receipt={receiptData} onClose={() => setReceiptData(null)} />
+
       {/* Sale success toast */}
       {saleSuccess && (
         <div className="admin-toast" style={{ position: 'fixed', right: 24, bottom: 24, zIndex: 40 }}>
@@ -496,6 +689,12 @@ export function POSModule() {
           setPaymentSubmitting(true)
           setPaymentError(null)
           try {
+            // Capture cart snapshot before clearing it for the receipt
+            const cartSnapshot = [...cart]
+            const subtotalSnapshot = cartTotal
+            const taxSnapshot = tax
+            const grandTotalSnapshot = grandTotal
+
             await managerApi.createSale({
               cashierId,
               paymentMethod: paymentResult.method,
@@ -511,10 +710,43 @@ export function POSModule() {
                 }
               }),
             })
+            // Notify dashboards to refresh (cashier dashboard, manager, etc.)
+            notifySaleCompleted()
             // Refresh products so stock levels update immediately in the grid
             fetchProducts()
             setCart([])
             setPaymentModalOpen(false)
+
+            // Build receipt data from snapshot and show receipt modal
+            const now = new Date()
+            const txnId = 'TXN-' + now.getFullYear()
+              + String(now.getMonth() + 1).padStart(2, '0')
+              + String(now.getDate()).padStart(2, '0')
+              + '-' + String(now.getHours()).padStart(2, '0')
+              + String(now.getMinutes()).padStart(2, '0')
+              + String(now.getSeconds()).padStart(2, '0')
+            const cashierUser = authService.getUserName?.() || authService.getUser?.()?.name || ('ID:' + cashierId)
+            setReceiptData({
+              items: cartSnapshot.map((i) => ({
+                product_name: i.product_name,
+                qty: i.qty,
+                price: effectivePrice(i),
+                selling_price: i.selling_price,
+                override_price: i.override_price,
+              })),
+              subtotal: subtotalSnapshot,
+              tax: taxSnapshot,
+              total: grandTotalSnapshot,
+              method: paymentResult.method,
+              amountReceived: paymentResult.method === 'CASH'
+                ? grandTotalSnapshot + Math.max(0, parseFloat(paymentResult.change ?? 0))
+                : grandTotalSnapshot,
+              change: paymentResult.method === 'CASH' ? Math.max(0, parseFloat(paymentResult.change ?? 0)) : 0,
+              cashierName: cashierUser,
+              txnId,
+              timestamp: now.toLocaleString('en-PH', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+            })
+
             // Show a brief success toast for the cashier
             setSaleSuccess({
               method: paymentResult.method,
@@ -592,18 +824,10 @@ export function POSModule() {
             </div>
             <div className="cashier-pos-filter-group">
               <span className="cashier-pos-filter-label">Category</span>
-              <select value={category} onChange={(e) => { setCategory(e.target.value); setSubCategory('All'); }} className="admin-select cashier-pos-select" aria-label="Filter by category">
+              <select value={category} onChange={(e) => { setCategory(e.target.value); }} className="admin-select cashier-pos-select" aria-label="Filter by category">
                 <option value="All">All Categories</option>
                 {categories.filter((c) => c !== 'All').map((c) => (
                   <option key={c} value={c}>{c}</option>
-                ))}
-              </select>
-            </div>
-            <div className="cashier-pos-filter-group">
-              <span className="cashier-pos-filter-label">Type</span>
-              <select value={subCategory} onChange={(e) => setSubCategory(e.target.value)} className="admin-select cashier-pos-select" aria-label="Filter by type">
-                {getSubCategories(category).map((sub) => (
-                  <option key={sub} value={sub}>{sub}</option>
                 ))}
               </select>
             </div>
@@ -707,7 +931,7 @@ export function POSModule() {
                       <span
                         style={{ fontSize: 10, color: 'rgba(255,255,255,0.5)' }}
                       >
-                        {product.type}
+                        {product.category}
                       </span>
                     </div>
                     <div
@@ -787,7 +1011,7 @@ export function POSModule() {
             <span>₱{cartTotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, color: 'rgba(255,255,255,0.6)', marginBottom: 8 }}>
-            <span>Tax (12%)</span>
+            <span>VAT (12% incl.)</span>
             <span>₱{tax.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '1.25rem', fontWeight: 700, color: 'rgba(255,255,255,0.95)', paddingTop: 12, marginTop: 8, borderTop: '1px solid rgba(255,255,255,0.1)' }}>

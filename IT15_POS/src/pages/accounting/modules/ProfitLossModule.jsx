@@ -8,7 +8,8 @@ import { TableToolbar, useTableToolbar, MONTHLY_LABELS } from './_shared'
 import { Card, SectionHeader } from '../../admin/AdminComponents'
 import { EChartsBar } from '../../../components/charts'
 import { managerApi } from '../../../services/managerApi'
-import { Loader2, RefreshCcw } from 'lucide-react'
+import { exportTableToPdf } from '../../../utils/exportPdf'
+import { Loader2 } from 'lucide-react'
 import '../../admin/admin-ui.css'
 
 function toDateStr(d) {
@@ -62,7 +63,7 @@ export function ProfitLossModule() {
       />
       {error && <div className="admin-alert admin-alert-danger" style={{ marginBottom: 16 }}>{error}</div>}
       <Card className="admin-table-card" style={{ marginBottom: 24 }}>
-        <TableToolbar searchTerm={toolbar.searchTerm} onSearchChange={toolbar.setSearchTerm} searchPlaceholder="Search P&L items..." dateRange={toolbar.dateRange} onDateRangeChange={toolbar.setDateRange} filterOpen={toolbar.filterOpen} onFilterToggle={() => toolbar.setFilterOpen((o) => !o)} filterRef={toolbar.filterRef} filterOptions={toolbar.statusOptions} filterValue={toolbar.statusFilter} onFilterSelect={toolbar.setStatusFilter} onApplyFilter={toolbar.applyFilter} onResetAll={toolbar.resetAll} periodOptions={toolbar.periodOptions} periodValue={toolbar.period} onPeriodSelect={toolbar.setPeriod} />
+        <TableToolbar searchTerm={toolbar.searchTerm} onSearchChange={toolbar.setSearchTerm} searchPlaceholder="Search P&L items..." dateRange={toolbar.dateRange} onDateRangeChange={toolbar.setDateRange} filterOpen={toolbar.filterOpen} onFilterToggle={() => toolbar.setFilterOpen((o) => !o)} filterRef={toolbar.filterRef} filterOptions={toolbar.statusOptions} filterValue={toolbar.statusFilter} onFilterSelect={toolbar.setStatusFilter} onApplyFilter={toolbar.applyFilter} onResetAll={toolbar.resetAll} periodOptions={toolbar.periodOptions} periodValue={toolbar.period} onPeriodSelect={toolbar.setPeriod} onExportPdf={async () => { const columns = ['Line Item', 'Amount']; const rows = [...revenue.map((r) => [r.label, `₱${Number(r.amount || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })}`]), ['Total Revenue', totalRevenueFormatted], ...expenses.map((e) => [e.label, `₱${Number(e.amount || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })}`]), ['Total Expenses', totalExpensesFormatted], ['Net Profit', netProfitFormatted]]; await exportTableToPdf({ title: 'Profit & Loss Statement', subtitle: `Exported ${new Date().toLocaleString()} • ${toolbar.period}`, columns, rows, filename: 'accounting-profit-loss.pdf' }); }} />
       </Card>
       {loading && !report.revenue?.length && !report.expenses?.length ? (
         <Card className="admin-card"><div style={{ textAlign: 'center', padding: 48 }}><Loader2 size={32} className="animate-spin" /> Loading report…</div></Card>
@@ -107,8 +108,7 @@ export function ProfitLossModule() {
           <div className="card-header"><h3>Key Metrics</h3></div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
             {[
-              { label: 'Gross Margin', value: totalRevenue ? `${grossMarginPct}%` : '—', positive: netProfit >= 0 },
-              { label: 'Net Profit Margin', value: totalRevenue ? `${netMarginPct}%` : '—', positive: netProfit >= 0 },
+              { label: 'Net Profit Margin', value: totalRevenue ? `${netMarginPct}%` : '\u2014', positive: netProfit >= 0 },
               { label: 'Total Revenue', value: totalRevenueFormatted, positive: true },
               { label: 'Total Expenses', value: totalExpensesFormatted },
               { label: 'Net Profit', value: netProfitFormatted, positive: netProfit >= 0 },

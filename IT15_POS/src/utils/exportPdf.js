@@ -22,24 +22,31 @@ const PDF_THEME = {
   altRow: [241, 245, 249],       // slate-100
 }
 
-// Status text → PDF text color [R,G,B] to match UI badges (admin-ui.css)
-const STATUS_TEXT_COLORS = {
-  completed: [34, 197, 94], approved: [34, 197, 94], active: [34, 197, 94], paid: [34, 197, 94],
-  verified: [34, 197, 94], matched: [34, 197, 94], 'cash-in': [34, 197, 94], 'stock-in': [34, 197, 94],
-  open: [34, 197, 94], cash: [34, 197, 94],
-  pending: [249, 115, 22], unpaid: [249, 115, 22], warning: [249, 115, 22], voided: [249, 115, 22],
-  void: [249, 115, 22], expense: [249, 115, 22],
-  cancelled: [239, 68, 68], denied: [239, 68, 68], rejected: [239, 68, 68], inactive: [239, 68, 68],
-  failed: [239, 68, 68], 'cash-out': [239, 68, 68], 'stock-out': [239, 68, 68], error: [239, 68, 68],
-  overdue: [220, 38, 38], low: [220, 38, 38], critical: [220, 38, 38],
-  partial: [59, 130, 246], received: [59, 130, 246], normal: [59, 130, 246], paypal: [59, 130, 246],
-  replenished: [59, 130, 246], info: [59, 130, 246],
-  premium: [167, 139, 250], enterprise: [167, 139, 250], refund: [167, 139, 250], refunded: [167, 139, 250],
-  adjustment: [167, 139, 250],
-  trial: [251, 191, 36], expiring: [251, 191, 36], escalated: [251, 191, 36], expired: [251, 191, 36],
-  archived: [148, 163, 184], basic: [148, 163, 184], closed: [148, 163, 184],
-  discrepancy: [249, 115, 22],
+// RGB values matching admin-ui.css badge colors exactly (#22c55e, #f97316, #ef4444, etc.)
+const PDF_STATUS_GREEN = [34, 197, 94]      // #22c55e — completed, approved, active, paid, verified, matched, cash-in, stock-in, open, cash, finalized
+const PDF_STATUS_ORANGE = [249, 115, 22]    // #f97316 — pending, unpaid, warning, voided, void, expense
+const PDF_STATUS_RED = [239, 68, 68]        // #ef4444 — cancelled, denied, rejected, inactive, failed, cash-out, stock-out, error
+const PDF_STATUS_RED_BRIGHT = [220, 38, 38] // #dc2626 — overdue, low, critical
+const PDF_STATUS_BLUE = [59, 130, 246]      // #3b82f6 — partial, received, normal, paypal, replenished, info
+const PDF_STATUS_PURPLE = [167, 139, 250]   // #a78bfa — premium, enterprise, refund, refunded, adjustment
+const PDF_STATUS_AMBER = [251, 191, 36]     // #fbbf24 — trial, expiring, escalated, expired
+const PDF_STATUS_GRAY = [148, 163, 184]     // #94a3b8 — archived, basic, closed
+const PDF_STATUS_PINK = [236, 72, 153]      // #ec4899 — discrepancy
+
+// Status text → PDF text color [R,G,B]. Keys are lowercase; any cell whose trimmed lowercase value matches gets that color. Matches UI badges across all PDFs.
+const STATUS_TEXT_COLORS = {}
+function addStatusColors(keys, rgb) {
+  keys.forEach((k) => { STATUS_TEXT_COLORS[k] = rgb })
 }
+addStatusColors(['completed', 'approved', 'active', 'paid', 'verified', 'matched', 'cash in', 'cash-in', 'stock in', 'stock-in', 'open', 'cash', 'finalized'], PDF_STATUS_GREEN)
+addStatusColors(['pending', 'pending (manager)', 'pending disbursement', 'unpaid', 'warning', 'voided', 'void', 'expense'], PDF_STATUS_ORANGE)
+addStatusColors(['cancelled', 'denied', 'rejected', 'inactive', 'failed', 'cash out', 'cash-out', 'stock out', 'stock-out', 'error'], PDF_STATUS_RED)
+addStatusColors(['overdue', 'low', 'critical'], PDF_STATUS_RED_BRIGHT)
+addStatusColors(['partial', 'received', 'normal', 'paypal', 'replenished', 'info', 'in'], PDF_STATUS_BLUE)
+addStatusColors(['premium', 'enterprise', 'refund', 'refunded', 'adjustment'], PDF_STATUS_PURPLE)
+addStatusColors(['trial', 'expiring', 'escalated', 'expired'], PDF_STATUS_AMBER)
+addStatusColors(['archived', 'basic', 'closed'], PDF_STATUS_GRAY)
+addStatusColors(['discrepancy'], PDF_STATUS_PINK)
 
 /**
  * Build default header from current tenant (sync, text only).
@@ -138,13 +145,14 @@ export function loadPdfHeaderWithLogos() {
 /**
  * Parse data URL to { format: 'PNG'|'JPEG', base64: string } or null if invalid.
  * jsPDF can produce corrupt PDFs if given full data URL or wrong format.
+ * Strips newlines from base64 so addImage works reliably.
  */
 function parseDataUrl(dataUrl) {
   if (!dataUrl || typeof dataUrl !== 'string') return null
-  const match = dataUrl.match(/^data:image\/(png|jpeg|jpg);base64,(.+)$/i)
+  const match = dataUrl.match(/^data:image\/(png|jpeg|jpg);base64,([\s\S]+)$/i)
   if (!match) return null
   const format = match[1].toLowerCase() === 'png' ? 'PNG' : 'JPEG'
-  const base64 = match[2]
+  const base64 = (match[2] || '').replace(/\s/g, '')
   if (!base64 || base64.length < 100) return null
   return { format, base64 }
 }
@@ -241,39 +249,38 @@ function drawPdfHeader(doc, pageWidth, header, margin) {
 }
 
 /**
- * Export a table to PDF with automatic pagination, company header, optional charts, and status-colored cells.
- * Async so that company and system logos can be loaded; use await at call sites.
+ * Internal renderer that draws header, title/subtitle, optional charts,
+ * and one or more tables. Used by both exportTableToPdf and exportReportToPdf
+ * so layout stays consistent.
  *
- * @param {Object} opts
- * @param {string} opts.title - Report title (e.g. "Returns / Refunds")
- * @param {string} [opts.subtitle] - Optional subtitle or export date line
- * @param {string[]} opts.columns - Column headers (array of strings)
- * @param {string[][]} opts.rows - Row data (array of arrays; each inner array is one row, same length as columns)
- * @param {string} [opts.filename] - Download filename (default: export.pdf)
- * @param {Object} [opts.header] - Optional header override. If omitted, loads full header with logos via loadPdfHeaderWithLogos().
- * @param {Array<{ dataUrl: string, title?: string }>} [opts.charts] - Optional ECharts/images to include above the table (each dataUrl from chart.getDataURL()).
+ * @param {jsPDF} doc
+ * @param {Object} params
+ * @param {string} params.title
+ * @param {string} [params.subtitle]
+ * @param {Object} [params.header]
+ * @param {Array<{ title?: string, dataUrl: string }>} [params.charts]
+ * @param {Array<{ columns: string[], rows: any[][] }>} params.tables
  */
-export async function exportTableToPdf({ title, subtitle, columns, rows, filename = 'export.pdf', header: headerOverride, charts: chartsInput }) {
-  const header = headerOverride ?? await loadPdfHeaderWithLogos()
-  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
+async function renderPdfReport(doc, { title, subtitle, header, charts = [], tables }) {
+  const headerConfig = header ?? await loadPdfHeaderWithLogos()
   const pageWidth = doc.internal.pageSize.getWidth()
   const pageHeight = doc.internal.pageSize.getHeight()
   const margin = 14
   const chartWidth = pageWidth - margin * 2
-  const chartHeight = 50 // mm per chart
+  const chartHeight = 65
 
-  drawPdfHeader(doc, pageWidth, header, margin)
+  drawPdfHeader(doc, pageWidth, headerConfig, margin)
 
   let y = 14 + 32 + 10 // below header + accent line + gap
 
-  // Title (safe string for PDF)
+  // Title
   doc.setFontSize(16)
   doc.setFont(undefined, 'bold')
   doc.setTextColor(...PDF_THEME.text)
   doc.text(String(title || 'Report').substring(0, 200), margin, y)
   y += 10
 
-  // Subtitle (e.g. export date)
+  // Subtitle
   if (subtitle) {
     doc.setFontSize(9)
     doc.setFont(undefined, 'normal')
@@ -283,79 +290,153 @@ export async function exportTableToPdf({ title, subtitle, columns, rows, filenam
     y += 8
   }
 
-  // Optional charts (ECharts/images) — draw each above the table
-  const chartsList = Array.isArray(chartsInput) ? chartsInput : []
+  // Charts (if any) — above all tables
+  const chartsList = Array.isArray(charts) ? charts : []
   for (let i = 0; i < chartsList.length; i++) {
     const item = chartsList[i]
     const dataUrl = item?.dataUrl
     const img = dataUrl ? parseDataUrl(dataUrl) : null
     if (img) {
       try {
-        if (y + chartHeight > pageHeight - 20) {
+        if (y + 8 + chartHeight > pageHeight - 20) {
           doc.addPage([pageWidth, pageHeight], 'landscape')
           y = margin
         }
-        doc.addImage(img.base64, img.format, margin, y, chartWidth, chartHeight)
-        y += chartHeight + 2
         if (item.title) {
-          doc.setFontSize(9)
+          doc.setFontSize(10)
           doc.setFont(undefined, 'bold')
           doc.setTextColor(...PDF_THEME.text)
           doc.text(String(item.title).substring(0, 120), margin, y)
           doc.setTextColor(0, 0, 0)
           y += 6
         }
-      } catch (_) { /* skip broken chart */ }
+        doc.addImage(img.base64, img.format, margin, y, chartWidth, chartHeight)
+        y += chartHeight + 6
+      } catch {
+        // skip broken chart
+      }
     }
   }
   if (chartsList.length > 0) y += 4
 
-  // Normalize columns and rows so autoTable never gets invalid data (prevents corrupt PDF)
-  const colCount = Array.isArray(columns) ? columns.length : 0
-  const headRow = colCount
-    ? [columns.map((c) => String(c ?? '').substring(0, 100))]
-    : [['No columns']]
-  const bodyRows = Array.isArray(rows)
-    ? rows.map((row) => {
-        const arr = Array.isArray(row) ? row : [row]
-        return Array.from({ length: colCount || 1 }, (_, i) =>
-          String(arr[i] != null && arr[i] !== undefined ? arr[i] : '').substring(0, 150)
-        )
-      })
-    : []
+  const tableList = Array.isArray(tables) ? tables : []
 
-  // Table: autoTable adds new pages automatically; status cells get UI-matching text color
-  autoTable(doc, {
-    head: headRow,
-    body: bodyRows,
-    startY: y,
-    margin: { left: margin, right: margin },
-    tableWidth: pageWidth - margin * 2,
-    styles: { fontSize: 8, textColor: PDF_THEME.text },
-    headStyles: {
-      fillColor: PDF_THEME.tableHead,
-      textColor: [255, 255, 255],
-      fontStyle: 'bold',
-    },
-    alternateRowStyles: { fillColor: PDF_THEME.altRow },
-    didParseCell: (data) => {
-      if (data.section === 'body' && data.cell?.raw !== undefined) {
-        const raw = String(data.cell.raw).trim().toLowerCase()
-        const color = STATUS_TEXT_COLORS[raw]
-        if (color) data.cell.styles.textColor = color
-      }
-    },
-    didDrawPage: (data) => {
-      const pageCount = doc.internal.getNumberOfPages()
-      doc.setFontSize(8)
-      doc.setTextColor(...PDF_THEME.textMuted)
-      doc.text(
-        `Page ${data.pageNumber} of ${pageCount}`,
-        pageWidth - margin - 25,
-        doc.internal.pageSize.getHeight() - 8
+  for (let ti = 0; ti < tableList.length; ti++) {
+    const table = tableList[ti]
+    const columns = Array.isArray(table.columns) ? table.columns : []
+    const rows = Array.isArray(table.rows) ? table.rows : []
+
+    const colCount = columns.length
+    const headRow = colCount
+      ? [columns.map((c) => String(c ?? '').substring(0, 100))]
+      : [['No columns']]
+    const bodyRows = rows.map((row) => {
+      const arr = Array.isArray(row) ? row : [row]
+      return Array.from({ length: colCount || 1 }, (_, i) =>
+        String(arr[i] != null && arr[i] !== undefined ? arr[i] : '').substring(0, 150)
       )
-      doc.setTextColor(0, 0, 0)
-    },
+    })
+
+    autoTable(doc, {
+      head: headRow,
+      body: bodyRows,
+      startY: y,
+      margin: { left: margin, right: margin },
+      tableWidth: pageWidth - margin * 2,
+      styles: { fontSize: 8, textColor: PDF_THEME.text },
+      headStyles: {
+        fillColor: PDF_THEME.tableHead,
+        textColor: [255, 255, 255],
+        fontStyle: 'bold',
+      },
+      alternateRowStyles: { fillColor: PDF_THEME.altRow },
+      didParseCell: (data) => {
+        // Apply UI-matching status colors to any body cell whose value is a known status (all columns, all PDFs)
+        if (data.section === 'body' && data.cell?.raw !== undefined) {
+          const raw = String(data.cell.raw).trim().toLowerCase()
+          if (!raw) return
+          const color = STATUS_TEXT_COLORS[raw]
+          if (color) data.cell.styles.textColor = color
+        }
+      },
+      didDrawPage: (data) => {
+        const pageCount = doc.internal.getNumberOfPages()
+        doc.setFontSize(8)
+        doc.setTextColor(...PDF_THEME.textMuted)
+        doc.text(
+          `Page ${data.pageNumber} of ${pageCount}`,
+          pageWidth - margin - 25,
+          doc.internal.pageSize.getHeight() - 8
+        )
+        doc.setTextColor(0, 0, 0)
+      },
+    })
+
+    // Start next table a bit below the previous one on the same page (autoTable updates cursor).
+    // lastAutoTable is added by jspdf-autotable at runtime.
+    // eslint-disable-next-line no-underscore-dangle
+    const finalY = doc.lastAutoTable && doc.lastAutoTable.finalY
+    y = typeof finalY === 'number' ? finalY + 10 : y + 10
+  }
+}
+
+/**
+ * Export a table to PDF with automatic pagination, company header, optional charts, and status-colored cells.
+ * Backwards-compatible helper used by existing call sites.
+ */
+export async function exportTableToPdf({ title, subtitle, columns, rows, filename = 'export.pdf', header: headerOverride, charts: chartsInput }) {
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
+  await renderPdfReport(doc, {
+    title,
+    subtitle,
+    header: headerOverride,
+    charts: chartsInput,
+    tables: [{ columns, rows }],
+  })
+  doc.save(filename)
+}
+
+/**
+ * Export a richer report with optional charts and multiple tables/sections.
+ * Screens can build a report model (title, subtitle, sections[]) and pass
+ * it here so the PDF mirrors the on-screen layout.
+ *
+ * @param {Object} opts
+ * @param {string} opts.title
+ * @param {string} [opts.subtitle]
+ * @param {Array<{ charts?: Array<{ title?: string, dataUrl: string }>, tables: Array<{ columns: string[], rows: any[][] }> }>} opts.sections
+ * @param {string} [opts.filename]
+ * @param {Object} [opts.header]
+ */
+export async function exportReportToPdf({ title, subtitle, sections, filename = 'export.pdf', header: headerOverride }) {
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
+
+  const allCharts = []
+  const allTables = []
+
+  const list = Array.isArray(sections) ? sections : []
+  for (let i = 0; i < list.length; i++) {
+    const section = list[i]
+    if (Array.isArray(section.charts)) {
+      for (const c of section.charts) {
+        if (c && c.dataUrl) allCharts.push(c)
+      }
+    }
+    if (Array.isArray(section.tables)) {
+      for (const t of section.tables) {
+        if (t && Array.isArray(t.columns) && Array.isArray(t.rows)) {
+          allTables.push({ columns: t.columns, rows: t.rows })
+        }
+      }
+    }
+  }
+
+  await renderPdfReport(doc, {
+    title,
+    subtitle,
+    header: headerOverride,
+    charts: allCharts,
+    tables: allTables,
   })
 
   doc.save(filename)

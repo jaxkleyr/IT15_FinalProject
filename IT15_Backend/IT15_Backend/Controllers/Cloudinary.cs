@@ -1,9 +1,11 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using CloudinaryDotNet;
 using CloudinaryDotNet.Actions;
 
 namespace IT15_Backend.Controllers
 {
+    [Authorize]
     [ApiController] // Tells ASP.NET this is for Data/APIs, not HTML views
     [Route("api/[controller]")]
     public class CloudinaryController : ControllerBase
@@ -43,6 +45,7 @@ namespace IT15_Backend.Controllers
             }
         }
 
+        [AllowAnonymous]
         [HttpPost("upload")]
         public async Task<IActionResult> UploadImage(IFormFile file)
         {

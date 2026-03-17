@@ -51,3 +51,43 @@
   cursor: pointer;
 }
 
+/* ========== Responsive ========== */
+@media (max-width: 768px) {
+  .dash {
+    padding: 16px;
+  }
+
+  .dash-card {
+    padding: 18px;
+    border-radius: 14px;
+  }
+
+  .dash-title {
+    font-size: 1.3rem;
+  }
+
+  .dash-btn {
+    min-height: 44px;
+    padding: 0 18px;
+  }
+}
+
+@media (max-width: 480px) {
+  .dash {
+    padding: 12px;
+  }
+
+  .dash-card {
+    padding: 16px;
+    border-radius: 12px;
+  }
+
+  .dash-title {
+    font-size: 1.1rem;
+  }
+
+  .dash-btn {
+    width: 100%;
+  }
+}
+

@@ -4,6 +4,7 @@ import { FileSearch, X, CheckCircle2, XCircle, Check, RefreshCcw, Loader2 } from
 import { AccountingBadge, TableToolbar, useTableToolbar, Pagination } from './_shared'
 import { Card, SectionHeader } from '../../admin/AdminComponents'
 import { managerApi } from '../../../services/managerApi'
+import { exportTableToPdf } from '../../../utils/exportPdf'
 import '../../admin/admin-ui.css'
 
 function formatCurrency(num) {
@@ -12,12 +13,32 @@ function formatCurrency(num) {
   return Number.isFinite(n) ? `₱${n.toLocaleString('en-PH', { minimumFractionDigits: 2 })}` : '—'
 }
 
+function formatDate(value) {
+  if (value == null) return null
+  if (typeof value === 'string') return value.slice(0, 10)
+  const d = new Date(value)
+  return Number.isFinite(d.getTime()) ? d.toISOString().slice(0, 10) : null
+}
+
 function mapApiToRow(po) {
   const id = po.purchase_order_id ?? 'PO-' + (po.purchaseOrderId ?? '')
   const date = po.created_at ? (typeof po.created_at === 'string' ? po.created_at.slice(0, 10) : String(po.created_at).slice(0, 10)) : '—'
-  const itemsCount = Array.isArray(po.items) ? po.items.length : 0
+  const itemsCount = Math.max(0, po.items_count ?? (Array.isArray(po.items) ? po.items.length : 0))
   const rawStatus = (po.status ?? 'pending').toString().toLowerCase()
   const statusLabel = rawStatus === 'received' ? 'Approved' : rawStatus === 'cancelled' ? 'Rejected' : 'Pending'
+  const receivedQty = rawStatus === 'received'
+    ? `${itemsCount} of ${itemsCount}`
+    : itemsCount > 0
+      ? `0 of ${itemsCount}`
+      : '0 of 0'
+  const paymentDueRaw = po.payment_due_date ?? po.paymentDueDate
+  const paymentDue = paymentDueRaw != null
+    ? (formatDate(paymentDueRaw) || '—')
+    : (date && date !== '—' ? (() => {
+        const d = new Date(date)
+        d.setDate(d.getDate() + 7)
+        return d.toISOString().slice(0, 10)
+      })() : '—')
   return {
     id,
     poIdNum: parseInt(String(id).replace(/\D/g, ''), 10) || null,
@@ -25,8 +46,8 @@ function mapApiToRow(po) {
     date,
     items: itemsCount,
     total: formatCurrency(po.total_amount),
-    receivedQty: '—',
-    paymentDue: '—',
+    receivedQty,
+    paymentDue,
     status: statusLabel,
   }
 }
@@ -41,6 +62,7 @@ export function PurchaseOrderApprovalModule() {
   const [error, setError] = useState(null)
   const [actionSubmitting, setActionSubmitting] = useState(false)
   const [poToast, setPoToast] = useState(null)
+  const [poToastIsError, setPoToastIsError] = useState(false)
   const perPage = 10
 
   const fetchPOs = useCallback(async () => {
@@ -81,6 +103,7 @@ export function PurchaseOrderApprovalModule() {
     if (!actionModal) return
     const id = actionModal.item.poIdNum ?? actionModal.item.purchaseOrderId ?? parseInt(String(actionModal.item.id).replace(/\D/g, ''), 10)
     if (!id) {
+      setPoToastIsError(true)
       setPoToast('Invalid PO ID.')
       setTimeout(() => setPoToast(null), 3000)
       return
@@ -89,15 +112,18 @@ export function PurchaseOrderApprovalModule() {
     try {
       if (actionModal.action === 'approve') {
         await managerApi.receivePurchaseOrder(id)
+        setPoToastIsError(false)
         setPoToast(`PO ${actionModal.item.id} approved (marked received).`)
       } else {
         await managerApi.cancelPurchaseOrder(id)
+        setPoToastIsError(false)
         setPoToast(`PO ${actionModal.item.id} rejected (cancelled).`)
       }
       setActionModal(null)
       setActionNote('')
       await fetchPOs()
     } catch (err) {
+      setPoToastIsError(true)
       setPoToast(err instanceof Error ? err.message : 'Action failed.')
     } finally {
       setActionSubmitting(false)
@@ -113,7 +139,7 @@ export function PurchaseOrderApprovalModule() {
       />
       {error && <div className="admin-alert admin-alert-danger" style={{ marginBottom: 16 }}>{error}</div>}
       <Card className="admin-table-card">
-        <TableToolbar searchTerm={toolbar.searchTerm} onSearchChange={toolbar.setSearchTerm} searchPlaceholder="Search purchase orders..." dateRange={toolbar.dateRange} onDateRangeChange={toolbar.setDateRange} filterOpen={toolbar.filterOpen} onFilterToggle={() => toolbar.setFilterOpen((o) => !o)} filterRef={toolbar.filterRef} filterOptions={toolbar.statusOptions} filterValue={toolbar.statusFilter} onFilterSelect={toolbar.setStatusFilter} onApplyFilter={toolbar.applyFilter} onResetAll={toolbar.resetAll} />
+        <TableToolbar searchTerm={toolbar.searchTerm} onSearchChange={toolbar.setSearchTerm} searchPlaceholder="Search purchase orders..." dateRange={toolbar.dateRange} onDateRangeChange={toolbar.setDateRange} filterOpen={toolbar.filterOpen} onFilterToggle={() => toolbar.setFilterOpen((o) => !o)} filterRef={toolbar.filterRef} filterOptions={toolbar.statusOptions} filterValue={toolbar.statusFilter} onFilterSelect={toolbar.setStatusFilter} onApplyFilter={toolbar.applyFilter} onResetAll={toolbar.resetAll} onExportPdf={async () => { const columns = ['PO ID', 'Supplier', 'Date', 'Items', 'Received', 'Total', 'Payment Due', 'Status']; const rows = filtered.map((po) => [po.id, po.supplier, po.date, String(po.items), po.receivedQty, po.total, po.paymentDue, po.status]); await exportTableToPdf({ title: 'Purchase Order Approvals', subtitle: `Exported ${new Date().toLocaleString()} • ${filtered.length} PO(s)`, columns, rows, filename: 'accounting-po-approvals.pdf' }); }} />
         <div className="admin-table-wrap">
           <table className="admin-table">
             <thead>
@@ -147,12 +173,15 @@ export function PurchaseOrderApprovalModule() {
                   <td>
                     <div className="admin-table-actions">
                       <button type="button" className="admin-icon-btn admin-btn-view" title="View Details" onClick={() => setViewItem(po)}><FileSearch size={18} /></button>
-                      {po.status === 'Pending' && (
-                        <>
-                          <button type="button" className="admin-icon-btn admin-btn-approve" title="Approve disbursement (Financial Approval)" onClick={() => setActionModal({ item: po, action: 'approve' })}><CheckCircle2 size={18} /></button>
-                          <button type="button" className="admin-icon-btn admin-btn-reject" title="Reject disbursement" onClick={() => setActionModal({ item: po, action: 'reject' })}><XCircle size={18} /></button>
-                        </>
-                      )}
+                      {(() => {
+                        const canAct = po.status === 'Pending'
+                        return (
+                          <>
+                            <button type="button" className={`admin-icon-btn admin-btn-approve ${!canAct ? 'admin-btn-action-done' : ''}`} title={canAct ? 'Approve disbursement (Financial Approval)' : 'Already resolved'} onClick={() => canAct && setActionModal({ item: po, action: 'approve' })} disabled={!canAct}><CheckCircle2 size={18} /></button>
+                            <button type="button" className={`admin-icon-btn admin-btn-reject ${!canAct ? 'admin-btn-action-done' : ''}`} title={canAct ? 'Reject disbursement' : 'Already resolved'} onClick={() => canAct && setActionModal({ item: po, action: 'reject' })} disabled={!canAct}><XCircle size={18} /></button>
+                          </>
+                        )
+                      })()}
                     </div>
                   </td>
                 </tr>
@@ -209,8 +238,11 @@ export function PurchaseOrderApprovalModule() {
         </div>
       )}
       {poToast && (
-        <div className="admin-toast">
-          <div className="admin-toast__content"><CheckCircle2 size={18} /> {poToast}</div>
+        <div className={`admin-toast ${poToastIsError ? 'admin-toast--error' : 'admin-toast--success'}`}>
+          <div className="admin-toast__content">
+            {poToastIsError ? <XCircle size={18} /> : <CheckCircle2 size={18} />}
+            <span>{poToast}</span>
+          </div>
         </div>
       )}
     </div>

@@ -6,7 +6,7 @@ by editing this MSBuild file. In order to learn more about this please visit htt
 <Project>
   <PropertyGroup>
     <_PublishTargetUrl>C:\IT15_FinalProject\IT15_Backend\IT15_Backend\bin\Release\net8.0\publish</_PublishTargetUrl>
-    <History>True|2026-02-25T05:49:56.5794411Z||;</History>
+    <History>True|2026-03-10T08:13:45.7515046Z||;True|2026-03-10T16:10:55.5943589+08:00||;True|2026-02-25T13:49:56.5794411+08:00||;</History>
     <LastFailureDetails />
   </PropertyGroup>
 </Project>

@@ -277,7 +277,10 @@ export const ownerApiService = {
   },
 
   async getSubscriptionPlans() {
-    return poseraApiService.get('/api/subscriptionplans?activeOnly=true')
+    const companyId = getCompanyId()
+    const params = { activeOnly: true }
+    if (companyId != null) params.companyId = companyId
+    return poseraApiService.get(`/api/subscriptionplans${qs(params)}`)
   },
 
   async createSubscription(body) {
@@ -300,9 +303,13 @@ export const ownerApiService = {
   },
 
   // ----- Store-scoped dashboard (stats and charts for Owner's store only) -----
-  async getDashboardStats() {
+  async getDashboardStats(from, to) {
     const companyId = getCompanyId()
-    return poseraApiService.get(`/api/dashboard/stats${qs(companyId != null ? { companyId } : {})}`)
+    const params = {}
+    if (companyId != null) params.companyId = companyId
+    if (from) params.from = from
+    if (to) params.to = to
+    return poseraApiService.get(`/api/dashboard/stats${qs(params)}`)
   },
   async getDashboardCharts(from, to, period = 'monthly') {
     const companyId = getCompanyId()

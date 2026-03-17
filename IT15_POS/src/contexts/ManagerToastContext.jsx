@@ -54,7 +54,7 @@ export function ManagerToastProvider({ children }) {
       {children}
       {toast && (
         <div
-          className={`admin-toast ${toastExiting ? 'admin-toast--exiting' : ''} ${toast.type === 'error' ? 'admin-toast--error' : ''}`}
+          className={`admin-toast ${toastExiting ? 'admin-toast--exiting' : ''} ${toast.type === 'error' ? 'admin-toast--error' : 'admin-toast--success'}`}
           role="alert"
         >
           <div className="admin-toast__content">

@@ -9,6 +9,8 @@ import { FileSearch, X, CheckCircle2, XCircle, Check, RefreshCcw, Loader2 } from
 import { AccountingBadge, TableToolbar, useTableToolbar, Pagination } from './_shared'
 import { Card, SectionHeader } from '../../admin/AdminComponents'
 import { managerApi } from '../../../services/managerApi'
+import { activityLogger } from '../../../services/activityLogger'
+import { exportTableToPdf } from '../../../utils/exportPdf'
 import '../../admin/admin-ui.css'
 
 function formatCurrency(num) {
@@ -17,17 +19,23 @@ function formatCurrency(num) {
   return Number.isFinite(n) ? `₱${n.toLocaleString('en-PH', { minimumFractionDigits: 2 })}` : '—'
 }
 
+const ITEMS_PLACEHOLDER = 'Refund'
+
 function mapApiToRow(r) {
   const date = r.requested_at ? (typeof r.requested_at === 'string' ? r.requested_at.slice(0, 10) : r.requested_at) : '—'
   const raw = (r.status ?? 'pending').toString().toLowerCase()
   const statusDisplay = raw === 'paid' ? 'Paid' : raw === 'rejected' ? 'Rejected' : raw === 'approved' ? 'Pending Disbursement' : 'Pending (Manager)'
+  const itemsRaw = r.items ?? r.line_items ?? r.item_summary
+  const items = (typeof itemsRaw === 'string' && itemsRaw.trim()) ? itemsRaw.trim() : (Array.isArray(itemsRaw) && itemsRaw.length > 0)
+    ? itemsRaw.map((i) => (i.name || i.product_name || i.product) + (i.quantity != null ? ` x${i.quantity}` : '')).join(', ')
+    : ITEMS_PLACEHOLDER
   return {
     id: r.request_id ?? 'RV-' + (r.refund_id ?? ''),
     refund_id: r.refund_id,
     txnId: 'TXN-' + (r.sale_id ?? ''),
     date,
     cashier: r.cashier ?? '—',
-    items: '—',
+    items,
     amount: formatCurrency(r.amount),
     reason: r.reason ?? '—',
     status: statusDisplay,
@@ -52,6 +60,7 @@ export function ReturnsApprovalModule() {
   const [actionSubmitting, setActionSubmitting] = useState(false)
 
   const [returnToast, setReturnToast] = useState(null)
+  const [returnToastIsError, setReturnToastIsError] = useState(false)
   const perPage = 10
 
   const fetchReturns = useCallback(async () => {
@@ -70,6 +79,11 @@ export function ReturnsApprovalModule() {
 
   useEffect(() => {
     fetchReturns()
+  }, [fetchReturns])
+
+  useEffect(() => {
+    const t = setInterval(fetchReturns, 20000)
+    return () => clearInterval(t)
   }, [fetchReturns])
 
   const statusOrder = { 'Pending (Manager)': 0, 'Pending Disbursement': 1, Paid: 2, Rejected: 3 }
@@ -91,6 +105,7 @@ export function ReturnsApprovalModule() {
     if (!actionModal) return
     const id = actionModal.item.refund_id ?? parseInt(String(actionModal.item.id).replace(/\D/g, ''), 10)
     if (!id) {
+      setReturnToastIsError(true)
       setReturnToast('Invalid return ID.')
       setTimeout(() => setReturnToast(null), 3000)
       return
@@ -99,15 +114,20 @@ export function ReturnsApprovalModule() {
     try {
       if (actionModal.action === 'approve') {
         await managerApi.approveRefundDisbursement(id)
+        activityLogger.logApproval('APPROVE_DISBURSEMENT', 'Refund', id, `Disbursement approved for ${actionModal.item.id}`)
+        setReturnToastIsError(false)
         setReturnToast(`Disbursement approved for ${actionModal.item.id}. Requester will see "Refund Issued"; manager will see "Paid" in history.`)
       } else {
         await managerApi.rejectRefundVoid(id)
+        activityLogger.logApproval('REJECT', 'Refund', id, `Disbursement rejected for ${actionModal.item.id}`)
+        setReturnToastIsError(false)
         setReturnToast(`Disbursement rejected for ${actionModal.item.id}.`)
       }
       setActionModal(null)
       setActionNote('')
       await fetchReturns()
     } catch (err) {
+      setReturnToastIsError(true)
       setReturnToast(err instanceof Error ? err.message : 'Action failed.')
     } finally {
       setActionSubmitting(false)
@@ -137,6 +157,11 @@ export function ReturnsApprovalModule() {
         onFilterSelect={toolbar.setStatusFilter}
         onApplyFilter={toolbar.applyFilter}
         onResetAll={toolbar.resetAll}
+        onExportPdf={async () => {
+          const columns = ['Return ID', 'TXN ID', 'Date', 'Cashier', 'Items', 'Amount', 'Status']
+          const rows = filtered.map((r) => [r.id, r.txnId, r.date, r.cashier, r.items || 'Refund', r.amount, r.status])
+          await exportTableToPdf({ title: 'Return Approvals', subtitle: `Exported ${new Date().toLocaleString()} • ${filtered.length} return(s)`, columns, rows, filename: 'accounting-returns-approval.pdf' })
+        }}
       />
         {/* Table section listing individual return requests */}
         <div className="admin-table-wrap">
@@ -164,18 +189,21 @@ export function ReturnsApprovalModule() {
                   <td>{r.txnId}</td>
                   <td>{r.date}</td>
                   <td>{r.cashier}</td>
-                  <td>{r.items}</td>
+                  <td>{r.items || ITEMS_PLACEHOLDER}</td>
                   <td style={{ fontWeight: 600 }}>{r.amount}</td>
                   <td><AccountingBadge status={r.status} /></td>
                   <td>
                     <div className="admin-table-actions">
                       <button type="button" className="admin-icon-btn admin-btn-view" title="View Details" onClick={() => setViewItem(r)}><FileSearch size={18} /></button>
-                      {r.rawStatus === 'approved' && (
-                        <>
-                          <button type="button" className="admin-icon-btn admin-btn-approve" title="Approve" onClick={() => setActionModal({ item: r, action: 'approve' })}><CheckCircle2 size={18} /></button>
-                          <button type="button" className="admin-icon-btn admin-btn-reject" title="Reject" onClick={() => setActionModal({ item: r, action: 'reject' })}><XCircle size={18} /></button>
-                        </>
-                      )}
+                      {(() => {
+                        const canAct = r.rawStatus === 'approved'
+                        return (
+                          <>
+                            <button type="button" className={`admin-icon-btn admin-btn-approve ${!canAct ? 'admin-btn-action-done' : ''}`} title={canAct ? 'Approve' : 'Already resolved'} onClick={() => canAct && setActionModal({ item: r, action: 'approve' })} disabled={!canAct}><CheckCircle2 size={18} /></button>
+                            <button type="button" className={`admin-icon-btn admin-btn-reject ${!canAct ? 'admin-btn-action-done' : ''}`} title={canAct ? 'Reject' : 'Already resolved'} onClick={() => canAct && setActionModal({ item: r, action: 'reject' })} disabled={!canAct}><XCircle size={18} /></button>
+                          </>
+                        )
+                      })()}
                     </div>
                   </td>
                 </tr>
@@ -198,7 +226,7 @@ export function ReturnsApprovalModule() {
             <div className="admin-modal-body">
               <div className="admin-modal-field-row"><div className="admin-modal-field"><label>Return ID</label><div className="admin-modal-field-value">{viewItem.id}</div></div><div className="admin-modal-field"><label>Transaction ID</label><div className="admin-modal-field-value">{viewItem.txnId}</div></div></div>
               <div className="admin-modal-field-row"><div className="admin-modal-field"><label>Date</label><div className="admin-modal-field-value">{viewItem.date}</div></div><div className="admin-modal-field"><label>Cashier</label><div className="admin-modal-field-value">{viewItem.cashier}</div></div></div>
-              <div className="admin-modal-field"><label>Items</label><div className="admin-modal-field-value">{viewItem.items}</div></div>
+              <div className="admin-modal-field"><label>Items</label><div className="admin-modal-field-value">{viewItem.items || ITEMS_PLACEHOLDER}</div></div>
               <div className="admin-modal-field-row"><div className="admin-modal-field"><label>Amount</label><div className="admin-modal-field-value" style={{ fontWeight: 700, fontSize: '1.1rem' }}>{viewItem.amount}</div></div><div className="admin-modal-field"><label>Status</label><div className="admin-modal-field-value"><AccountingBadge status={viewItem.status} /></div></div></div>
               <div className="admin-modal-field"><label>Reason</label><div className="admin-modal-field-value">{viewItem.reason}</div></div>
             </div>
@@ -238,10 +266,12 @@ export function ReturnsApprovalModule() {
         </div>
       )}
 
-      {/* Toast notification for success feedback after actions */}
       {returnToast && (
-        <div className="admin-toast">
-          <div className="admin-toast__content"><CheckCircle2 size={18} /> {returnToast}</div>
+        <div className={`admin-toast ${returnToastIsError ? 'admin-toast--error' : 'admin-toast--success'}`}>
+          <div className="admin-toast__content">
+            {returnToastIsError ? <XCircle size={18} /> : <CheckCircle2 size={18} />}
+            <span>{returnToast}</span>
+          </div>
         </div>
       )}
     </div>

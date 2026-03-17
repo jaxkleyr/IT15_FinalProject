@@ -18,6 +18,7 @@ import { usePagination, PaginationBar } from '../Pagination'
 import { ExportPdfButton } from '../../../components/ExportPdfButton'
 import { exportTableToPdf } from '../../../utils/exportPdf'
 import { poseraApiService } from '../../../services/poseraApiService'
+import { activityLogger } from '../../../services/activityLogger'
 import '../admin-ui.css'
 
 // Pagination size for store list
@@ -73,7 +74,6 @@ export function StoreManagementModule() {
             ? `₱${Number(c.last30DaysRevenue).toLocaleString()}`
             : '—',
           users: typeof c.activeUsersCount === 'number' ? String(c.activeUsersCount) : '—',
-          businessType: c.businessType ?? '—',
           lastActivityDate: c.lastActivityAt ? formatDate(c.lastActivityAt) : '—',
           storeLogoUrl: c.logoUrl ?? null,
         }))
@@ -91,6 +91,7 @@ export function StoreManagementModule() {
   // When opening Subscription History modal, fetch history for selected store
   const openSubscriptionHistory = () => {
     if (!selectedStore) return
+    activityLogger.log({ action: 'VIEW_SUBSCRIPTION_HISTORY', entity: 'Store', details: `Opened subscription history for ${selectedStore.name}`, category: 'Admin', level: 'audit', metadata: { entityId: selectedStore.companyId ?? selectedStore.id } })
     setShowSubscriptionHistoryModal(true)
     setSubscriptionHistory([])
     setSubscriptionHistoryLoading(true)
@@ -151,13 +152,15 @@ export function StoreManagementModule() {
         actions={
           <ExportPdfButton
             onClick={async () => {
-              const columns = ['Store', 'Owner', 'Location', 'Status', 'Plan', 'Last Activity']
+              activityLogger.log({ action: 'EXPORT_PDF', entity: 'Store', details: `Exported store list (${filteredStores.length} stores)`, category: 'Admin', level: 'audit' })
+              const columns = ['Store', 'Owner', 'Location', 'Status', 'Plan', 'Date Registered', 'Last Activity']
               const rows = filteredStores.map((s) => [
                 String(s.name ?? '').slice(0, 50),
                 String(s.owner ?? '').slice(0, 40),
                 String(s.location ?? '').slice(0, 40),
                 String(s.status ?? ''),
                 String(s.plan ?? '—'),
+                String(s.dateRegistered ?? s.joined ?? '—'),
                 String(s.lastActivityDate ?? '—'),
               ])
               await exportTableToPdf({
@@ -238,8 +241,16 @@ export function StoreManagementModule() {
                 key={store.id}
                 role="button"
                 tabIndex={0}
-                onClick={() => setSelectedStore(store)}
-                onKeyDown={(e) => e.key === 'Enter' && setSelectedStore(store)}
+                onClick={() => {
+                  activityLogger.log({ action: 'VIEW_STORE', entity: 'Store', details: `Selected store: ${store.name}`, category: 'Admin', level: 'audit', metadata: { entityId: store.companyId ?? store.id } })
+                  setSelectedStore(store)
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    activityLogger.log({ action: 'VIEW_STORE', entity: 'Store', details: `Selected store: ${store.name}`, category: 'Admin', level: 'audit', metadata: { entityId: store.companyId ?? store.id } })
+                    setSelectedStore(store)
+                  }
+                }}
                 className={`admin-store-list-item ${selectedStore?.id === store.id ? 'active' : ''}`}
               >
                 <div className="admin-store-list-item-header">
@@ -312,10 +323,6 @@ export function StoreManagementModule() {
                   <div>
                     <label className="admin-field-label">Store Code / ID</label>
                     <p className="admin-field-value admin-store-id">{selectedStore.storeCode ?? `#${String(selectedStore.id).padStart(4, '0')}`}</p>
-                  </div>
-                  <div>
-                    <label className="admin-field-label">Business Type</label>
-                    <p className="admin-field-value">{selectedStore.businessType ?? '—'}</p>
                   </div>
                   <div>
                     <label className="admin-field-label">Subscription Status</label>

@@ -5,23 +5,24 @@
    ---------------------------------------------------------- */
 
 import React, { useState, useEffect, useCallback } from 'react'
-import { Plus, Save, FileSearch, X, CheckCircle2, RefreshCcw, Loader2 } from 'lucide-react'
+import { Plus, Save, FileSearch, X, CheckCircle2, XCircle, RefreshCcw, Loader2 } from 'lucide-react'
 import { AccountingBadge, TableToolbar, useTableToolbar, Pagination } from './_shared'
 import { Card, SectionHeader } from '../../admin/AdminComponents'
 import { managerApi } from '../../../services/managerApi'
+import { exportTableToPdf } from '../../../utils/exportPdf'
 import '../../admin/admin-ui.css'
 
 export function CashInOutAuditModule() {
-  const toolbar = useTableToolbar(['All', 'Cash In', 'Cash Out', 'Pending', 'Approved'])
+  const toolbar = useTableToolbar(['All', 'Cash In', 'Cash Out'])
   const [viewItem, setViewItem] = useState(null)
   const [addModal, setAddModal] = useState(false)
   const [cashData, setCashData] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [saving, setSaving] = useState(false)
-  const [approveConfirm, setApproveConfirm] = useState(null)
   const [cashToast, setCashToast] = useState(null)
-  const [newEntry, setNewEntry] = useState({ type: 'Cash In', amount: '', description: '', justification: '' })
+  const [cashToastIsError, setCashToastIsError] = useState(false)
+  const [newEntry, setNewEntry] = useState({ type: 'Cash In', amount: '', description: '', justification: '', authorizedBy: '' })
   const perPage = 10
 
   const fetchAudit = useCallback(async () => {
@@ -46,8 +47,6 @@ export function CashInOutAuditModule() {
     if (!toolbar.matchesDateRange(c.date)) return false
     if (toolbar.statusFilter === 'Cash In' && c.type !== 'Cash In') return false
     if (toolbar.statusFilter === 'Cash Out' && c.type !== 'Cash Out') return false
-    if (toolbar.statusFilter === 'Pending' && c.status !== 'Pending') return false
-    if (toolbar.statusFilter === 'Approved' && c.status !== 'Approved') return false
     if (toolbar.searchTerm) {
       const s = toolbar.searchTerm.toLowerCase()
       if (!c.id.toLowerCase().includes(s) && !(c.description || '').toLowerCase().includes(s) && !(c.authorizedBy || '').toLowerCase().includes(s)) return false
@@ -60,6 +59,7 @@ export function CashInOutAuditModule() {
   const handleSaveEntry = async () => {
     const amt = parseFloat(String(newEntry.amount).replace(/[^0-9.-]/g, ''))
     if (!Number.isFinite(amt) || amt <= 0) {
+      setCashToastIsError(true)
       setCashToast('Enter a valid positive amount.')
       setTimeout(() => setCashToast(null), 3000)
       return
@@ -71,12 +71,15 @@ export function CashInOutAuditModule() {
         amount: amt,
         description: newEntry.description,
         justification: newEntry.justification,
+        authorizedBy: newEntry.authorizedBy,
       })
       setAddModal(false)
-      setNewEntry({ type: 'Cash In', amount: '', description: '', justification: '' })
+      setNewEntry({ type: 'Cash In', amount: '', description: '', justification: '', authorizedBy: '' })
       await fetchAudit()
+      setCashToastIsError(false)
       setCashToast('Cash movement logged.')
     } catch (err) {
+      setCashToastIsError(true)
       setCashToast(err instanceof Error ? err.message : 'Failed to log entry.')
     } finally {
       setSaving(false)
@@ -94,9 +97,16 @@ export function CashInOutAuditModule() {
         }
       />
       {error && <div className="admin-alert admin-alert-danger" style={{ marginBottom: 16 }}>{error}</div>}
-      {cashToast && <div className="admin-toast"><div className="admin-toast__content"><CheckCircle2 size={18} /> {cashToast}</div></div>}
+      {cashToast && (
+        <div className={`admin-toast ${cashToastIsError ? 'admin-toast--error' : 'admin-toast--success'}`}>
+          <div className="admin-toast__content">
+            {cashToastIsError ? <XCircle size={18} /> : <CheckCircle2 size={18} />}
+            <span>{cashToast}</span>
+          </div>
+        </div>
+      )}
       <Card className="admin-table-card">
-        <TableToolbar searchTerm={toolbar.searchTerm} onSearchChange={toolbar.setSearchTerm} searchPlaceholder="Search cash movements..." dateRange={toolbar.dateRange} onDateRangeChange={toolbar.setDateRange} filterOpen={toolbar.filterOpen} onFilterToggle={() => toolbar.setFilterOpen((o) => !o)} filterRef={toolbar.filterRef} filterOptions={toolbar.statusOptions} filterValue={toolbar.statusFilter} onFilterSelect={toolbar.setStatusFilter} onApplyFilter={toolbar.applyFilter} onResetAll={toolbar.resetAll} />
+        <TableToolbar searchTerm={toolbar.searchTerm} onSearchChange={toolbar.setSearchTerm} searchPlaceholder="Search cash movements..." dateRange={toolbar.dateRange} onDateRangeChange={toolbar.setDateRange} filterOpen={toolbar.filterOpen} onFilterToggle={() => toolbar.setFilterOpen((o) => !o)} filterRef={toolbar.filterRef} filterOptions={toolbar.statusOptions} filterValue={toolbar.statusFilter} onFilterSelect={toolbar.setStatusFilter} onApplyFilter={toolbar.applyFilter} onResetAll={toolbar.resetAll} onExportPdf={async () => { const columns = ['ID', 'Date', 'Time', 'Type', 'Description', 'Amount', 'Authorized By', 'Status']; const rows = filtered.map((c) => [c.id, c.date, c.time, c.type, (c.description || '').slice(0, 40), c.amount, c.authorizedBy, c.status]); await exportTableToPdf({ title: 'Cash In/Out Audit', subtitle: `Exported ${new Date().toLocaleString()} • ${filtered.length} entry(ies)`, columns, rows, filename: 'accounting-cash-audit.pdf' }); }} />
         <div className="admin-table-wrap">
           <table className="admin-table">
             <thead>
@@ -108,15 +118,14 @@ export function CashInOutAuditModule() {
                 <th>Description</th>
                 <th>Amount</th>
                 <th>Authorized By</th>
-                <th>Status</th>
-                <th>Actions</th>
+                <th>Action</th>
               </tr>
             </thead>
             <tbody>
               {loading && cashData.length === 0 ? (
-                <tr><td colSpan={9} style={{ textAlign: 'center', padding: 32, color: 'rgba(255,255,255,0.7)' }}><Loader2 size={24} className="animate-spin" style={{ display: 'inline-block', marginRight: 8 }} />Loading…</td></tr>
+                <tr><td colSpan={8} style={{ textAlign: 'center', padding: 32, color: 'rgba(255,255,255,0.7)' }}><Loader2 size={24} className="animate-spin" style={{ display: 'inline-block', marginRight: 8 }} />Loading…</td></tr>
               ) : pageData.length === 0 ? (
-                <tr><td colSpan={9} style={{ textAlign: 'center', padding: 32, color: 'rgba(255,255,255,0.5)' }}>No cash movements found.</td></tr>
+                <tr><td colSpan={8} style={{ textAlign: 'center', padding: 32, color: 'rgba(255,255,255,0.5)' }}>No cash movements found.</td></tr>
               ) : pageData.map((c) => (
                 <tr key={c.id}>
                   <td style={{ fontWeight: 600 }}>{c.id}</td>
@@ -126,13 +135,9 @@ export function CashInOutAuditModule() {
                   <td>{c.description}</td>
                   <td style={{ fontWeight: 600 }}>{c.amount}</td>
                   <td>{c.authorizedBy}</td>
-                  <td><AccountingBadge status={c.status} /></td>
                   <td>
                     <div className="admin-table-actions">
                       <button type="button" className="admin-icon-btn admin-btn-view" title="View" onClick={() => setViewItem(c)}><FileSearch size={18} /></button>
-                      {c.status === 'Pending' && (
-                        <button type="button" className="admin-icon-btn admin-btn-approve" title="Approve" onClick={() => setApproveConfirm(c)}><CheckCircle2 size={18} /></button>
-                      )}
                     </div>
                   </td>
                 </tr>
@@ -142,32 +147,6 @@ export function CashInOutAuditModule() {
         </div>
         <Pagination currentPage={toolbar.page} totalPages={totalPages} onPageChange={toolbar.setPage} />
       </Card>
-
-      {approveConfirm && (
-        <div className="admin-modal-backdrop" onClick={() => setApproveConfirm(null)}>
-          <div className="admin-modal-dialog admin-confirm-dialog admin-modal-dialog--admin-page" onClick={(e) => e.stopPropagation()}>
-            <div className="admin-modal-header">
-              <h3 className="admin-modal-title">Approve Cash Entry</h3>
-              <button type="button" className="admin-modal-close" onClick={() => setApproveConfirm(null)}><X size={20} /></button>
-            </div>
-            <p>Are you sure you want to approve cash entry <strong>{approveConfirm.id}</strong> ({approveConfirm.type} — {approveConfirm.amount})?</p>
-            <div className="admin-confirm-actions">
-              <button type="button" className="admin-btn admin-btn-secondary" onClick={() => setApproveConfirm(null)}>Cancel</button>
-              <button type="button" className="admin-btn admin-btn-primary" onClick={async () => {
-                try {
-                  await managerApi.approveCashFlowAuditEntry(approveConfirm.id)
-                  setCashToast(`Cash entry ${approveConfirm.id} approved.`)
-                  setApproveConfirm(null)
-                  await fetchAudit()
-                } catch (e) {
-                  setCashToast(e instanceof Error ? e.message : 'Approval failed.')
-                }
-                setTimeout(() => setCashToast(null), 4000)
-              }}><CheckCircle2 size={16} /> Approve</button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {addModal && (
         <div className="admin-modal-backdrop" onClick={() => setAddModal(false)}>
@@ -183,6 +162,7 @@ export function CashInOutAuditModule() {
               </div>
               <div className="admin-modal-field"><label>Description</label><input className="admin-input" type="text" placeholder="Brief description..." value={newEntry.description} onChange={(e) => setNewEntry({ ...newEntry, description: e.target.value })} /></div>
               <div className="admin-modal-field"><label>Justification</label><textarea className="admin-input" rows={3} placeholder="Reason for this cash movement..." style={{ resize: 'vertical', minHeight: 80 }} value={newEntry.justification} onChange={(e) => setNewEntry({ ...newEntry, justification: e.target.value })} /></div>
+              <div className="admin-modal-field"><label>Authorized By</label><input className="admin-input" type="text" placeholder="Name of approving manager / officer..." value={newEntry.authorizedBy} onChange={(e) => setNewEntry({ ...newEntry, authorizedBy: e.target.value })} /></div>
             </div>
             <div className="admin-modal-actions">
               <button type="button" className="admin-btn admin-btn-secondary" onClick={() => setAddModal(false)}>Cancel</button>

@@ -113,3 +113,60 @@
   background: transparent;
   color: #22c55e;
 }
+
+/* ========== Responsive ========== */
+@media (max-width: 1024px) {
+  .profile-card,
+  .profile-details-card {
+    padding: 24px;
+  }
+}
+
+@media (max-width: 768px) {
+  .admin-page {
+    padding: 20px 16px;
+  }
+
+  .page-title {
+    font-size: 1.6rem;
+  }
+
+  .profile-card {
+    padding: 20px;
+  }
+
+  .detail-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .profile-details-card {
+    padding: 20px;
+  }
+}
+
+@media (max-width: 480px) {
+  .admin-page {
+    padding: 14px 12px;
+  }
+
+  .profile-card {
+    padding: 18px;
+    border-radius: 14px;
+  }
+
+  .profile-avatar-large {
+    width: 88px;
+    height: 88px;
+    font-size: 2.25rem;
+  }
+
+  .profile-card h2 {
+    font-size: 1.5rem;
+  }
+
+  .profile-details-card {
+    padding: 16px;
+    border-radius: 14px;
+  }
+}

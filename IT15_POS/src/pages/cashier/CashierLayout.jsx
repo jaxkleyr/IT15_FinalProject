@@ -10,6 +10,10 @@ import { useState, useEffect, useRef } from 'react'
 // Router helpers for navigation and route awareness
 import { NavLink, useNavigate, useLocation } from 'react-router-dom'
 
+// Branding assets
+import poseraLogo from '../../assets/posera-logo.png'
+import poseraDark from '../../assets/posera-dark.png'
+
 // Iconography for navigation and header actions
 import {
   LayoutGrid,
@@ -34,6 +38,7 @@ import {
 
 // Authentication + theming services
 import { authService } from '../../services/authService'
+import { poseraApiService } from '../../services/poseraApiService'
 import { themeService } from '../../services/themeService'
 import { notificationsService } from '../../services/notificationsService'
 import { useBackendHealth } from '../../hooks/useBackendHealth'
@@ -158,6 +163,9 @@ export function CashierLayout() {
   // Sidebar state (which group is expanded/collapsed)
   const [expandedGroup, setExpandedGroup] = useState(null)
   const [collapsed, setCollapsed] = useState(() => window.innerWidth <= 768)
+  const [theme, setTheme] = useState(() =>
+    document.documentElement.getAttribute('data-theme') || themeService.getTheme()
+  )
 
   // Logout confirmation dialog state
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false)
@@ -170,6 +178,13 @@ export function CashierLayout() {
   const [notificationsLoading, setNotificationsLoading] = useState(false)
 
   const { serverUnavailable, retryHealth } = useBackendHealth()
+
+  // Keep logo in sync when user toggles light/dark theme
+  useEffect(() => {
+    const handler = () => setTheme(themeService.getTheme())
+    window.addEventListener('posera-theme-changed', handler)
+    return () => window.removeEventListener('posera-theme-changed', handler)
+  }, [])
 
   // Prompt to change default password when flagged on login
   const [showDefaultPwPrompt, setShowDefaultPwPrompt] = useState(false)
@@ -202,12 +217,10 @@ export function CashierLayout() {
     return () => window.removeEventListener('popstate', handlePopState)
   }, [navigate])
 
-  useEffect(() => {
-    let isMounted = true
+  function loadNotifications() {
     setNotificationsLoading(true)
     notificationsService.fetchNotifications()
       .then((list) => {
-        if (!isMounted) return
         setNotifications(list.map((n) => ({
           id: n.id,
           title: n.title,
@@ -217,9 +230,14 @@ export function CashierLayout() {
           read: !!n.read,
         })))
       })
-      .catch(() => { if (isMounted) setNotifications([]) })
-      .finally(() => { if (isMounted) setNotificationsLoading(false) })
-    return () => { isMounted = false }
+      .catch(() => { setNotifications([]) })
+      .finally(() => { setNotificationsLoading(false) })
+  }
+
+  useEffect(() => {
+    loadNotifications()
+    window.addEventListener('posera_notification_prefs_updated', loadNotifications)
+    return () => window.removeEventListener('posera_notification_prefs_updated', loadNotifications)
   }, [])
 
   const path = getCashierPath(location.pathname)
@@ -240,7 +258,38 @@ export function CashierLayout() {
   const pageTitle = pageTitleMap[path] || 'Dashboard'
 
   const displayName = user?.name || user?.email || 'Cashier'
-  const initial = (displayName || 'C').charAt(0).toUpperCase()
+  const username = (user?.email || displayName).split('@')[0]
+  const initial = username.charAt(0).toUpperCase()
+
+  const [profileImageUrl, setProfileImageUrl] = useState(() => {
+    try {
+      const uid = authService.getUserId()
+      return uid ? window.localStorage.getItem(`posera_profile_image_${uid}`) || null : null
+    } catch { return null }
+  })
+  useEffect(() => {
+    const handler = () => {
+      try {
+        const uid = authService.getUserId()
+        setProfileImageUrl(uid ? window.localStorage.getItem(`posera_profile_image_${uid}`) || null : null)
+      } catch { /* ignore */ }
+    }
+    window.addEventListener('posera_profile_image_updated', handler)
+    return () => window.removeEventListener('posera_profile_image_updated', handler)
+  }, [])
+
+  // Fetch profile image from backend on mount so it shows on any device
+  useEffect(() => {
+    const uid = authService.getUserId()
+    if (!uid) return
+    poseraApiService.get(`/api/users/${uid}`).then((res) => {
+      if (res.ok && res.data?.profileImageUrl) {
+        const url = res.data.profileImageUrl
+        try { window.localStorage.setItem(`posera_profile_image_${uid}`, url) } catch { /* ignore */ }
+        setProfileImageUrl(url)
+      }
+    }).catch(() => {})
+  }, [])
 
   // When opening the notifications dropdown, mark all notifications as read
   function toggleNotifications() {
@@ -339,9 +388,11 @@ export function CashierLayout() {
       {/* Sidebar / navigation rail */}
       <aside className={`admin-sidebar ${collapsed ? 'collapsed' : ''}`}>
         <div className="admin-sidebar-brand">
-          <span className="admin-sidebar-logo">POSÉRA</span>
-          <span className="admin-sidebar-logo-mini">P</span>
-          <span className="admin-sidebar-role">Cashier</span>
+          <img
+            src={theme === 'dark' ? poseraDark : poseraLogo}
+            alt="POSÉRA logo"
+            className="admin-sidebar-logo-image"
+          />
         </div>
 
         {/* Main navigation list */}
@@ -396,6 +447,11 @@ export function CashierLayout() {
           )}
         </nav>
 
+        {/* Role indicator */}
+        <div className="sidebar-role-badge">
+          <div className="sidebar-role-dot" />
+          <span className="sidebar-role-label">Cashier</span>
+        </div>
       </aside>
 
       {/* Main body: navbar + cashier content */}
@@ -422,6 +478,9 @@ export function CashierLayout() {
                 onClick={toggleNotifications}
               >
                 <Bell size={20} />
+                {notifications.filter((n) => !n.read).length > 0 && (
+                  <span className="admin-navbar-notif-badge">{notifications.filter((n) => !n.read).length}</span>
+                )}
               </button>
               {notificationsOpen && (
                 <>
@@ -466,8 +525,10 @@ export function CashierLayout() {
                 aria-haspopup="true"
                 title="Account menu"
               >
-                <div className="admin-navbar-user-avatar">{initial}</div>
-                <span className="admin-navbar-user-email">{displayName}</span>
+                <div className="admin-navbar-user-avatar" style={profileImageUrl ? { padding: 0, overflow: 'hidden' } : {}}>
+                  {profileImageUrl ? <img src={profileImageUrl} alt="Profile" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }} /> : initial}
+                </div>
+                <span className="admin-navbar-user-email">{username}</span>
                 <ChevronDown size={16} className="admin-navbar-user-chevron" />
               </button>
               {profileMenuOpen && (

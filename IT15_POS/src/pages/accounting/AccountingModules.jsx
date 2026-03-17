@@ -87,7 +87,7 @@ import { poseraApiService } from '../../services/poseraApiService'
 import { uploadImageToCloudinary } from '../../services/cloudinaryService'
 
 // PDF export utility (full data, auto-pagination)
-import { exportTableToPdf } from '../../utils/exportPdf'
+import { exportTableToPdf, exportReportToPdf } from '../../utils/exportPdf'
 // Global admin styling for accounting pages
 import '../admin/admin-ui.css'
 
@@ -276,9 +276,10 @@ function useTableToolbar(statusOptions = ['All'], periodOpts = null, defaultPeri
   }, [filterOpen])
 
   // Called when user clicks "Apply" in DateRangePicker — locks in the date range for filtering
-  const applyFilter = () => {
-    if (dateRange.start && dateRange.end) {
-      setAppliedDateRange({ start: dateToStr(dateRange.start), end: dateToStr(dateRange.end) })
+  const applyFilter = (range) => {
+    const r = range || dateRange
+    if (r.start && r.end) {
+      setAppliedDateRange({ start: dateToStr(r.start), end: dateToStr(r.end) })
     }
     setPage(1)
   }
@@ -364,6 +365,8 @@ export function AccountingDashboardModule() {
   const [dateRange, setDateRange] = useState(() => getDefaultRange())
   const [sortFilter, setSortFilter] = useState('monthly')
   const [sortOpen, setSortOpen] = useState(false)
+  // When true, charts render in light theme so PDF export has visible labels/numbers (dark text on white)
+  const [pdfExportMode, setPdfExportMode] = useState(false)
   const sortRef = useRef(null)
   const chartRefRevenue = useRef(null)
 
@@ -547,16 +550,35 @@ export function AccountingDashboardModule() {
           type="button"
           className="admin-btn admin-btn-primary admin-dashboard-export-pdf"
           onClick={async () => {
+            // Render charts in light theme so labels/numbers are dark and visible in PDF
+            setPdfExportMode(true)
+            await new Promise((r) => setTimeout(r, 100))
+            await new Promise((r) => requestAnimationFrame(r))
+            await new Promise((r) => setTimeout(r, 700))
             const getChartData = (ref, title) => {
               try {
-                const inst = ref?.current?.getEchartsInstance?.()
-                return inst ? { dataUrl: inst.getDataURL({ type: 'png', pixelRatio: 2 }), title } : null
+                const echartsRef = ref?.current
+                const inst = typeof echartsRef?.getEchartsInstance === 'function' ? echartsRef.getEchartsInstance() : null
+                return inst
+                  ? { dataUrl: inst.getDataURL({ type: 'png', pixelRatio: 2, backgroundColor: '#ffffff' }), title }
+                  : null
               } catch { return null }
             }
             const chartItems = [getChartData(chartRefRevenue, 'Revenue Trend')].filter((c) => c?.dataUrl)
             const columns = ['Metric', 'Value']
             const rows = stats.map((s) => [s.label, s.value])
-            await exportTableToPdf({ title: 'Financial Overview (Accounting Dashboard)', subtitle: `Exported ${new Date().toLocaleString()}`, columns, rows, filename: 'accounting-dashboard.pdf', charts: chartItems })
+            await exportReportToPdf({
+              title: 'Financial Overview (Accounting Dashboard)',
+              subtitle: `Exported ${new Date().toLocaleString()}`,
+              filename: 'accounting-dashboard.pdf',
+              sections: [
+                {
+                  charts: chartItems,
+                  tables: [{ columns, rows }],
+                },
+              ],
+            })
+            setPdfExportMode(false)
           }}
         >
           <FileDown size={18} /> Export to PDF
@@ -613,7 +635,7 @@ export function AccountingDashboardModule() {
             <span className="card-change positive">+18%</span>
           </div>
           <div style={{ pointerEvents: 'none' }}>
-            <EChartsBar ref={chartRefRevenue} categories={revenueLabels} series={revenueBars} height={220} valueFormatter="₱%sk" />
+            <EChartsBar ref={chartRefRevenue} categories={revenueLabels} series={revenueBars} height={220} valueFormatter="₱%sk" theme={pdfExportMode ? 'light' : null} />
           </div>
           <div className="admin-chart-interpretation">
             <strong>Accounting insight:</strong> {revenueInterpretation}
@@ -732,15 +754,6 @@ export function AccountingDashboardModule() {
 // ====================================================================
 // 2. APPROVALS — Returns
 // ====================================================================
-const MOCK_RETURNS = [
-  { id: 'RET-0041', txnId: 'TXN-8412', date: '2026-02-08', cashier: 'Jane Cooper', items: 'Paracetamol 500mg x2', amount: '₱1,250.00', reason: 'Customer complaint — wrong item', status: 'Pending' },
-  { id: 'RET-0040', txnId: 'TXN-8398', date: '2026-02-08', cashier: 'Mark Reyes', items: 'Vitamin C 1000mg x1', amount: '₱480.00', reason: 'Defective packaging', status: 'Pending' },
-  { id: 'RET-0039', txnId: 'TXN-8385', date: '2026-02-07', cashier: 'Jane Cooper', items: 'Cough Syrup 120ml x1', amount: '₱320.00', reason: 'Expired product sold', status: 'Pending' },
-  { id: 'RET-0038', txnId: 'TXN-8370', date: '2026-02-07', cashier: 'Sarah Lim', items: 'Ibuprofen 200mg x3', amount: '₱750.00', reason: 'Overcharged customer', status: 'Approved' },
-  { id: 'RET-0037', txnId: 'TXN-8351', date: '2026-02-06', cashier: 'Mark Reyes', items: 'Bandage Roll x5', amount: '₱425.00', reason: 'Duplicate transaction', status: 'Approved' },
-  { id: 'RET-0036', txnId: 'TXN-8340', date: '2026-02-06', cashier: 'Jane Cooper', items: 'Face Mask Box x1', amount: '₱180.00', reason: 'Customer changed mind', status: 'Rejected' },
-  { id: 'RET-0035', txnId: 'TXN-8322', date: '2026-02-05', cashier: 'Sarah Lim', items: 'Thermometer Digital x1', amount: '₱1,850.00', reason: 'Defective item', status: 'Approved' },
-]
 
 /* ----------------------------------------------------------
    COMPONENT: ReturnsApprovalModule
@@ -759,8 +772,10 @@ export function ReturnsApprovalModule() {
   // Optional note the accountant can add when approving/rejecting
   const [actionNote, setActionNote] = useState('')
 
-  // Working dataset for returns (starts from mock data, then updated by actions)
-  const [returnsData, setReturnsData] = useState(MOCK_RETURNS)
+  // Working dataset for returns — fetched from the real API
+  const [returnsData, setReturnsData] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [fetchError, setFetchError] = useState(null)
 
   // Short-lived toast message after actions (approve/reject)
   const [returnToast, setReturnToast] = useState(null)
@@ -768,26 +783,60 @@ export function ReturnsApprovalModule() {
   // Number of rows to show per page in the returns table
   const perPage = 10
 
+  // Fetch refund/void requests from the backend
+  const fetchReturns = () => {
+    setLoading(true)
+    setFetchError(null)
+    accountingApi.getRefundVoidRequests()
+      .then((list) => {
+        const rows = (Array.isArray(list) ? list : []).map((r) => ({
+          id: r.request_id ?? `RV-${r.refund_id}`,
+          refund_id: r.refund_id,
+          txnId: r.sale_id != null ? `TXN-${r.sale_id}` : '—',
+          date: r.requested_at ? String(r.requested_at).slice(0, 10) : '—',
+          cashier: r.cashier ?? '—',
+          items: r.type ?? 'Refund',
+          amount: r.amount != null ? `₱${Number(r.amount).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '—',
+          reason: r.reason ?? '',
+          status: r.status ? r.status.charAt(0).toUpperCase() + r.status.slice(1) : 'Pending',
+        }))
+        setReturnsData(rows)
+      })
+      .catch((err) => setFetchError(err?.message || 'Failed to load return requests.'))
+      .finally(() => setLoading(false))
+  }
+  useEffect(() => { fetchReturns() }, [])
+
   // Apply date, status, and text filters to the returns list
   const filtered = returnsData.filter((r) => {
     if (!toolbar.matchesDateRange(r.date)) return false
     if (toolbar.statusFilter !== 'All' && r.status !== toolbar.statusFilter) return false
     if (toolbar.searchTerm) {
       const s = toolbar.searchTerm.toLowerCase()
-      if (!r.id.toLowerCase().includes(s) && !r.cashier.toLowerCase().includes(s) && !r.items.toLowerCase().includes(s) && !r.txnId.toLowerCase().includes(s)) return false
+      if (!r.id.toLowerCase().includes(s) && !r.cashier.toLowerCase().includes(s) && !(r.items || '').toLowerCase().includes(s) && !r.txnId.toLowerCase().includes(s)) return false
     }
     return true
   })
   const totalPages = Math.ceil(filtered.length / perPage)
   const pageData = filtered.slice((toolbar.page - 1) * perPage, toolbar.page * perPage)
 
-  // Commit the chosen approve/reject decision and update local state
+  // Commit the chosen approve/reject decision via real API then refresh
   function handleAction() {
     if (!actionModal) return
-    const newStatus = actionModal.action === 'approve' ? 'Approved' : 'Rejected'
-    setReturnsData(prev => prev.map(r => r.id === actionModal.item.id ? { ...r, status: newStatus } : r))
-    setReturnToast(`Return ${actionModal.item.id} ${actionModal.action === 'approve' ? 'approved' : 'rejected'}.`)
-    setTimeout(() => setReturnToast(null), 4000)
+    const { item, action } = actionModal
+    const apiCall = action === 'approve'
+      ? accountingApi.approveRefundVoid(item.refund_id)
+      : accountingApi.rejectRefundVoid(item.refund_id)
+    apiCall
+      .then(() => {
+        setReturnToast(`Return ${item.id} ${action === 'approve' ? 'approved' : 'rejected'}.`)
+        setTimeout(() => setReturnToast(null), 4000)
+        fetchReturns()
+      })
+      .catch((err) => {
+        setReturnToast(`Error: ${err?.message || 'Action failed.'}`)
+        setTimeout(() => setReturnToast(null), 5000)
+      })
     setActionModal(null)
     setActionNote('')
   }
@@ -812,7 +861,7 @@ export function ReturnsApprovalModule() {
         onApplyFilter={toolbar.applyFilter}
         onResetAll={toolbar.resetAll}
         onExportPdf={async () => {
-          const columns = ['Return ID', 'TXN ID', 'Date', 'Cashier', 'Items', 'Amount', 'Reason', 'Status']
+          const columns = ['Return ID', 'TXN ID', 'Date', 'Cashier', 'Type', 'Amount', 'Reason', 'Status']
           const rows = filtered.map((r) => [r.id, r.txnId, r.date, r.cashier, (r.items || '').slice(0, 40), r.amount, (r.reason || '').slice(0, 40), r.status])
           await exportTableToPdf({ title: 'Return Approvals', subtitle: `Exported ${new Date().toLocaleString()} • ${filtered.length} return(s)`, columns, rows, filename: 'accounting-returns-approval.pdf' })
         }}
@@ -826,14 +875,18 @@ export function ReturnsApprovalModule() {
                 <th>TXN ID</th>
                 <th>Date</th>
                 <th>Cashier</th>
-                <th>Items</th>
+                <th>Type</th>
                 <th>Amount</th>
                 <th>Status</th>
                 <th>Actions</th>
               </tr>
             </thead>
             <tbody>
-              {pageData.length === 0 ? (
+              {loading ? (
+                <tr><td colSpan={8} style={{ textAlign: 'center', padding: 32, color: 'rgba(255,255,255,0.5)' }}><Loader2 size={18} className="admin-btn-loading-spinner" style={{ display: 'inline-block', marginRight: 8 }} />Loading…</td></tr>
+              ) : fetchError ? (
+                <tr><td colSpan={8} style={{ textAlign: 'center', padding: 32, color: 'rgba(239,68,68,0.8)' }}>{fetchError}</td></tr>
+              ) : pageData.length === 0 ? (
                 <tr><td colSpan={8} style={{ textAlign: 'center', padding: 32, color: 'rgba(255,255,255,0.5)' }}>No return requests found.</td></tr>
               ) : pageData.map((r) => (
                 <tr key={r.id}>
@@ -841,7 +894,7 @@ export function ReturnsApprovalModule() {
                   <td>{r.txnId}</td>
                   <td>{r.date}</td>
                   <td>{r.cashier}</td>
-                  <td>{r.items}</td>
+                  <td>{r.items || 'Refund'}</td>
                   <td style={{ fontWeight: 600 }}>{r.amount}</td>
                   <td><AccountingBadge status={r.status} /></td>
                   <td>
@@ -875,7 +928,7 @@ export function ReturnsApprovalModule() {
             <div className="admin-modal-body">
               <div className="admin-modal-field-row"><div className="admin-modal-field"><label>Return ID</label><div className="admin-modal-field-value">{viewItem.id}</div></div><div className="admin-modal-field"><label>Transaction ID</label><div className="admin-modal-field-value">{viewItem.txnId}</div></div></div>
               <div className="admin-modal-field-row"><div className="admin-modal-field"><label>Date</label><div className="admin-modal-field-value">{viewItem.date}</div></div><div className="admin-modal-field"><label>Cashier</label><div className="admin-modal-field-value">{viewItem.cashier}</div></div></div>
-              <div className="admin-modal-field"><label>Items</label><div className="admin-modal-field-value">{viewItem.items}</div></div>
+              <div className="admin-modal-field"><label>Items</label><div className="admin-modal-field-value">{viewItem.items || 'Refund'}</div></div>
               <div className="admin-modal-field-row"><div className="admin-modal-field"><label>Amount</label><div className="admin-modal-field-value" style={{ fontWeight: 700, fontSize: '1.1rem' }}>{viewItem.amount}</div></div><div className="admin-modal-field"><label>Status</label><div className="admin-modal-field-value"><AccountingBadge status={viewItem.status} /></div></div></div>
               <div className="admin-modal-field"><label>Reason</label><div className="admin-modal-field-value">{viewItem.reason}</div></div>
             </div>
@@ -897,8 +950,8 @@ export function ReturnsApprovalModule() {
             <div className="admin-modal-body">
               <p style={{ color: 'rgba(255,255,255,0.8)', fontSize: '0.9rem', marginBottom: 16 }}>
                 {actionModal.action === 'approve'
-                  ? `Confirm approval of refund ${actionModal.item.amount} for ${actionModal.item.items}?`
-                  : `Reject refund ${actionModal.item.amount} for ${actionModal.item.items}? Please provide a reason.`}
+                  ? `Confirm approval of refund ${actionModal.item.amount} for ${actionModal.item.items || 'Refund'}?`
+                  : `Reject refund ${actionModal.item.amount} for ${actionModal.item.items || 'Refund'}? Please provide a reason.`}
               </p>
               <div className="admin-modal-field">
                 <label>Note {actionModal.action === 'reject' ? '(required)' : '(optional)'}</label>
@@ -929,14 +982,6 @@ export function ReturnsApprovalModule() {
 // ====================================================================
 // 2. APPROVALS — Purchase Orders
 // ====================================================================
-const MOCK_PO_APPROVALS = [
-  { id: 'PO-0128', supplier: 'PharmaCorp Inc.', date: '2026-02-08', items: 12, total: '₱24,500.00', receivedQty: '12 of 12', paymentDue: '2026-02-15', status: 'Pending' },
-  { id: 'PO-0127', supplier: 'MedSupply Co.', date: '2026-02-07', items: 8, total: '₱8,750.00', receivedQty: '8 of 8', paymentDue: '2026-02-14', status: 'Pending' },
-  { id: 'PO-0126', supplier: 'HealthFirst Ltd.', date: '2026-02-06', items: 15, total: '₱32,100.00', receivedQty: '14 of 15', paymentDue: '2026-02-13', status: 'Pending' },
-  { id: 'PO-0125', supplier: 'PharmaCorp Inc.', date: '2026-02-05', items: 20, total: '₱45,000.00', receivedQty: '20 of 20', paymentDue: '2026-02-12', status: 'Approved' },
-  { id: 'PO-0124', supplier: 'GenMed Distributors', date: '2026-02-04', items: 6, total: '₱12,300.00', receivedQty: '6 of 6', paymentDue: '2026-02-11', status: 'Approved' },
-  { id: 'PO-0123', supplier: 'MedSupply Co.', date: '2026-02-03', items: 10, total: '₱18,900.00', receivedQty: '9 of 10', paymentDue: '2026-02-10', status: 'Rejected' },
-]
 
 /* ----------------------------------------------------------
    COMPONENT: PurchaseOrderApprovalModule
@@ -944,7 +989,7 @@ const MOCK_PO_APPROVALS = [
    ---------------------------------------------------------- */
 export function PurchaseOrderApprovalModule() {
   // Shared toolbar state for PO approvals
-  const toolbar = useTableToolbar(['All', 'Pending', 'Approved', 'Rejected'])
+  const toolbar = useTableToolbar(['All', 'Pending', 'Received', 'Cancelled'])
 
   // Selected PO for read-only detail view
   const [viewItem, setViewItem] = useState(null)
@@ -953,14 +998,40 @@ export function PurchaseOrderApprovalModule() {
   const [actionModal, setActionModal] = useState(null)
   const [actionNote, setActionNote] = useState('')
 
-  // Local copy of PO data which can be updated by approval decisions
-  const [poData, setPoData] = useState(MOCK_PO_APPROVALS)
+  // PO data fetched from the real API
+  const [poData, setPoData] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [fetchError, setFetchError] = useState(null)
 
-  // Toast used to acknowledge PO approval/rejection
+  // Toast used to acknowledge PO receive/cancel
   const [poToast, setPoToast] = useState(null)
 
   // Rows per page for the PO table
   const perPage = 10
+
+  // Fetch POs from the backend
+  const fetchPOs = () => {
+    setLoading(true)
+    setFetchError(null)
+    accountingApi.getPurchaseOrders()
+      .then((list) => {
+        const rows = (Array.isArray(list) ? list : []).map((po) => ({
+          id: po.purchase_order_id,
+          _rawId: String(po.purchase_order_id).replace(/^PO-/, ''),
+          supplier: po.supplier_name ?? '—',
+          date: po.created_at ? String(po.created_at).slice(0, 10) : '—',
+          items: po.items_count ?? 0,
+          total: po.total_amount != null ? `₱${Number(po.total_amount).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '—',
+          receivedQty: po.received_at ? 'Received' : '—',
+          paymentDue: po.payment_due_date ? String(po.payment_due_date).slice(0, 10) : '—',
+          status: po.status ?? 'Pending',
+        }))
+        setPoData(rows)
+      })
+      .catch((err) => setFetchError(err?.message || 'Failed to load purchase orders.'))
+      .finally(() => setLoading(false))
+  }
+  useEffect(() => { fetchPOs() }, [])
 
   // Apply date, status, and search filters to the PO dataset
   const filtered = poData.filter((po) => {
@@ -999,7 +1070,11 @@ export function PurchaseOrderApprovalModule() {
               </tr>
             </thead>
             <tbody>
-              {pageData.length === 0 ? (
+              {loading ? (
+                <tr><td colSpan={9} style={{ textAlign: 'center', padding: 32, color: 'rgba(255,255,255,0.5)' }}><Loader2 size={18} className="admin-btn-loading-spinner" style={{ display: 'inline-block', marginRight: 8 }} />Loading…</td></tr>
+              ) : fetchError ? (
+                <tr><td colSpan={9} style={{ textAlign: 'center', padding: 32, color: 'rgba(239,68,68,0.8)' }}>{fetchError}</td></tr>
+              ) : pageData.length === 0 ? (
                 <tr><td colSpan={9} style={{ textAlign: 'center', padding: 32, color: 'rgba(255,255,255,0.5)' }}>No purchase orders found.</td></tr>
               ) : pageData.map((po) => (
                 <tr key={po.id}>
@@ -1016,8 +1091,8 @@ export function PurchaseOrderApprovalModule() {
                       <button type="button" className="admin-icon-btn admin-btn-view" title="View Details" onClick={() => setViewItem(po)}><FileSearch size={18} /></button>
                       {po.status === 'Pending' && (
                         <>
-                          <button type="button" className="admin-icon-btn admin-btn-approve" title="Approve" onClick={() => setActionModal({ item: po, action: 'approve' })}><CheckCircle2 size={18} /></button>
-                          <button type="button" className="admin-icon-btn admin-btn-reject" title="Reject" onClick={() => setActionModal({ item: po, action: 'reject' })}><XCircle size={18} /></button>
+                          <button type="button" className="admin-icon-btn admin-btn-approve" title="Receive / Approve" onClick={() => setActionModal({ item: po, action: 'approve' })}><CheckCircle2 size={18} /></button>
+                          <button type="button" className="admin-icon-btn admin-btn-reject" title="Cancel" onClick={() => setActionModal({ item: po, action: 'reject' })}><XCircle size={18} /></button>
                         </>
                       )}
                     </div>
@@ -1057,30 +1132,40 @@ export function PurchaseOrderApprovalModule() {
         <div className="admin-modal-backdrop" onClick={() => { setActionModal(null); setActionNote(''); }}>
           <div className="admin-modal-dialog" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 440 }}>
             <div className="admin-modal-header">
-              <h3>{actionModal.action === 'approve' ? 'Approve' : 'Reject'} PO — {actionModal.item.id}</h3>
+              <h3>{actionModal.action === 'approve' ? 'Receive / Approve' : 'Cancel'} PO — {actionModal.item.id}</h3>
               <button type="button" className="admin-modal-close" onClick={() => { setActionModal(null); setActionNote(''); }}><X size={20} /></button>
             </div>
             <div className="admin-modal-body">
               <p style={{ color: 'rgba(255,255,255,0.8)', fontSize: '0.9rem', marginBottom: 16 }}>
                 {actionModal.action === 'approve'
-                  ? `Confirm approval of PO ${actionModal.item.id} for ${actionModal.item.total} from ${actionModal.item.supplier}?`
-                  : `Reject PO ${actionModal.item.id}? Provide a reason below.`}
+                  ? `Confirm receipt of PO ${actionModal.item.id} for ${actionModal.item.total} from ${actionModal.item.supplier}?`
+                  : `Cancel PO ${actionModal.item.id}? Provide a reason below.`}
               </p>
               <div className="admin-modal-field">
                 <label>Note {actionModal.action === 'reject' ? '(required)' : '(optional)'}</label>
-                <textarea className="admin-input" rows={3} value={actionNote} onChange={(e) => setActionNote(e.target.value)} placeholder={actionModal.action === 'reject' ? 'Reason for rejection...' : 'Optional note...'} style={{ resize: 'vertical', minHeight: 80 }} />
+                <textarea className="admin-input" rows={3} value={actionNote} onChange={(e) => setActionNote(e.target.value)} placeholder={actionModal.action === 'reject' ? 'Reason for cancellation...' : 'Optional note...'} style={{ resize: 'vertical', minHeight: 80 }} />
               </div>
             </div>
             <div className="admin-modal-actions">
               <button type="button" className="admin-btn admin-btn-secondary" onClick={() => { setActionModal(null); setActionNote(''); }}>Cancel</button>
               <button type="button" className={`admin-btn ${actionModal.action === 'approve' ? 'admin-btn-primary' : 'admin-btn-danger'}`} onClick={() => {
-                const newStatus = actionModal.action === 'approve' ? 'Approved' : 'Rejected'
-                setPoData(prev => prev.map(po => po.id === actionModal.item.id ? { ...po, status: newStatus } : po))
-                setPoToast(`PO ${actionModal.item.id} ${actionModal.action === 'approve' ? 'approved' : 'rejected'}.`)
-                setTimeout(() => setPoToast(null), 4000)
+                const { item, action } = actionModal
+                const apiCall = action === 'approve'
+                  ? accountingApi.receivePurchaseOrder(item._rawId)
+                  : accountingApi.cancelPurchaseOrder(item._rawId)
+                apiCall
+                  .then(() => {
+                    setPoToast(`PO ${item.id} ${action === 'approve' ? 'received' : 'cancelled'}.`)
+                    setTimeout(() => setPoToast(null), 4000)
+                    fetchPOs()
+                  })
+                  .catch((err) => {
+                    setPoToast(`Error: ${err?.message || 'Action failed.'}`)
+                    setTimeout(() => setPoToast(null), 5000)
+                  })
                 setActionModal(null); setActionNote('');
               }} disabled={actionModal.action === 'reject' && !actionNote.trim()}>
-                {actionModal.action === 'approve' ? <><Check size={16} /> Approve</> : <><X size={16} /> Reject</>}
+                {actionModal.action === 'approve' ? <><Check size={16} /> Receive</> : <><X size={16} /> Cancel PO</>}
               </button>
             </div>
           </div>
@@ -1101,16 +1186,11 @@ export function PurchaseOrderApprovalModule() {
 // ====================================================================
 // 3. FINANCIAL TRACKING — Daily Sales Verification
 // ====================================================================
-const MOCK_DAILY_SALES = [
-  { date: '2026-02-08', posTotal: '₱42,680.00', cashCount: '₱42,680.00', variance: '₱0.00', status: 'Matched', verifiedBy: 'Accountant' },
-  { date: '2026-02-07', posTotal: '₱38,920.00', cashCount: '₱38,675.00', variance: '-₱245.00', status: 'Discrepancy', verifiedBy: '—' },
-  { date: '2026-02-06', posTotal: '₱41,250.00', cashCount: '₱41,250.00', variance: '₱0.00', status: 'Matched', verifiedBy: 'Accountant' },
-  { date: '2026-02-05', posTotal: '₱36,800.00', cashCount: '₱36,800.00', variance: '₱0.00', status: 'Matched', verifiedBy: 'Accountant' },
-  { date: '2026-02-04', posTotal: '₱44,120.00', cashCount: '₱43,990.00', variance: '-₱130.00', status: 'Discrepancy', verifiedBy: '—' },
-  { date: '2026-02-03', posTotal: '₱39,500.00', cashCount: '₱39,500.00', variance: '₱0.00', status: 'Matched', verifiedBy: 'Accountant' },
-  { date: '2026-02-02', posTotal: '₱35,700.00', cashCount: '₱35,700.00', variance: '₱0.00', status: 'Matched', verifiedBy: 'Accountant' },
-  { date: '2026-02-01', posTotal: '₱40,310.00', cashCount: '₱40,310.00', variance: '₱0.00', status: 'Matched', verifiedBy: 'Accountant' },
-]
+
+function fmtMoney(n) {
+  const v = Number(n) || 0
+  return `₱${Math.abs(v).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+}
 
 /* ----------------------------------------------------------
    COMPONENT: DailySalesVerificationModule
@@ -1118,13 +1198,15 @@ const MOCK_DAILY_SALES = [
    ---------------------------------------------------------- */
 export function DailySalesVerificationModule() {
   // Toolbar for date/status filtering and pagination
-  const toolbar = useTableToolbar(['All', 'Matched', 'Discrepancy'])
+  const toolbar = useTableToolbar(['All', 'Matched', 'Discrepancy', 'Pending', 'Verified'])
 
   // Currently opened record in the verification modal
   const [verifyModal, setVerifyModal] = useState(null)
 
-  // Mutable dataset for daily sales verification records
-  const [salesData, setSalesData] = useState(MOCK_DAILY_SALES)
+  // Dataset for daily sales verification records — fetched from real API
+  const [salesData, setSalesData] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [fetchError, setFetchError] = useState(null)
 
   // Second-step confirmation before marking a discrepancy as verified
   const [verifyConfirm, setVerifyConfirm] = useState(null)
@@ -1135,13 +1217,36 @@ export function DailySalesVerificationModule() {
   // Number of records shown per page in the verification table
   const perPage = 10
 
+  // Fetch daily sales verification data from the backend
+  const fetchData = () => {
+    setLoading(true)
+    setFetchError(null)
+    accountingApi.getDailySalesVerification()
+      .then((list) => {
+        const rows = (Array.isArray(list) ? list : []).map((s) => ({
+          date: s.date ? String(s.date).slice(0, 10) : '—',
+          posTotal: fmtMoney(s.pos_total ?? s.posTotal ?? 0),
+          cashCount: fmtMoney(s.cash_count ?? s.cashCount ?? 0),
+          variance: (Number(s.variance) || 0) < 0 ? `-₱${Math.abs(Number(s.variance)).toLocaleString('en-PH', { minimumFractionDigits: 2 })}` : fmtMoney(s.variance ?? 0),
+          _varianceNum: Number(s.variance) || 0,
+          status: s.status ?? 'Pending',
+          verifiedBy: s.verified_by ?? s.verifiedBy ?? '',
+          transactions: s.transactions ?? 0,
+        }))
+        setSalesData(rows)
+      })
+      .catch((err) => setFetchError(err?.message || 'Failed to load sales data.'))
+      .finally(() => setLoading(false))
+  }
+  useEffect(() => { fetchData() }, [])
+
   // Derived filtered + paginated data set based on toolbar state
   const filtered = salesData.filter((s) => {
     if (!toolbar.matchesDateRange(s.date)) return false
     if (toolbar.statusFilter !== 'All' && s.status !== toolbar.statusFilter) return false
     if (toolbar.searchTerm) {
       const t = toolbar.searchTerm.toLowerCase()
-      if (!s.date.includes(t) && !s.verifiedBy.toLowerCase().includes(t)) return false
+      if (!s.date.includes(t) && !(s.verifiedBy || '').toLowerCase().includes(t)) return false
     }
     return true
   })
@@ -1170,16 +1275,20 @@ export function DailySalesVerificationModule() {
               </tr>
             </thead>
             <tbody>
-              {pageData.length === 0 ? (
+              {loading ? (
+                <tr><td colSpan={7} style={{ textAlign: 'center', padding: 32, color: 'rgba(255,255,255,0.5)' }}><Loader2 size={18} className="admin-btn-loading-spinner" style={{ display: 'inline-block', marginRight: 8 }} />Loading…</td></tr>
+              ) : fetchError ? (
+                <tr><td colSpan={7} style={{ textAlign: 'center', padding: 32, color: 'rgba(239,68,68,0.8)' }}>{fetchError}</td></tr>
+              ) : pageData.length === 0 ? (
                 <tr><td colSpan={7} style={{ textAlign: 'center', padding: 32, color: 'rgba(255,255,255,0.5)' }}>No sales records found.</td></tr>
               ) : pageData.map((s) => (
                 <tr key={s.date}>
                   <td style={{ fontWeight: 600 }}>{s.date}</td>
                   <td>{s.posTotal}</td>
                   <td>{s.cashCount}</td>
-                  <td style={{ fontWeight: 600, color: s.variance === '₱0.00' ? 'rgba(34,197,94,0.95)' : 'rgba(239,68,68,0.95)' }}>{s.variance}</td>
+                  <td style={{ fontWeight: 600, color: s._varianceNum === 0 ? 'rgba(34,197,94,0.95)' : 'rgba(239,68,68,0.95)' }}>{s.variance}</td>
                   <td><AccountingBadge status={s.status} /></td>
-                  <td>{s.verifiedBy}</td>
+                  <td>{s.verifiedBy || 'Pending'}</td>
                   <td>
                     <div className="admin-table-actions">
                       <button type="button" className="admin-icon-btn admin-btn-view" title="View Details" onClick={() => setVerifyModal(s)}><FileSearch size={18} /></button>
@@ -1207,7 +1316,8 @@ export function DailySalesVerificationModule() {
             </div>
             <div className="admin-modal-body">
               <div className="admin-modal-field-row"><div className="admin-modal-field"><label>POS Total</label><div className="admin-modal-field-value">{verifyModal.posTotal}</div></div><div className="admin-modal-field"><label>Physical Cash Count</label><div className="admin-modal-field-value">{verifyModal.cashCount}</div></div></div>
-              <div className="admin-modal-field-row"><div className="admin-modal-field"><label>Variance</label><div className="admin-modal-field-value" style={{ color: verifyModal.variance === '₱0.00' ? 'rgba(34,197,94,0.95)' : 'rgba(239,68,68,0.95)', fontWeight: 700 }}>{verifyModal.variance}</div></div><div className="admin-modal-field"><label>Status</label><div className="admin-modal-field-value"><AccountingBadge status={verifyModal.status} /></div></div></div>
+              <div className="admin-modal-field-row"><div className="admin-modal-field"><label>Variance</label><div className="admin-modal-field-value" style={{ color: verifyModal._varianceNum === 0 ? 'rgba(34,197,94,0.95)' : 'rgba(239,68,68,0.95)', fontWeight: 700 }}>{verifyModal.variance}</div></div><div className="admin-modal-field"><label>Status</label><div className="admin-modal-field-value"><AccountingBadge status={verifyModal.status} /></div></div></div>
+              <div className="admin-modal-field-row"><div className="admin-modal-field"><label>Verified By</label><div className="admin-modal-field-value">{verifyModal.verifiedBy || 'Pending'}</div></div></div>
               {verifyModal.status === 'Discrepancy' && (
                 <div className="admin-modal-field">
                   <label>Resolution Note</label>
@@ -1237,11 +1347,18 @@ export function DailySalesVerificationModule() {
             <div className="admin-confirm-actions">
               <button type="button" className="admin-btn admin-btn-secondary" onClick={() => setVerifyConfirm(null)}>Cancel</button>
               <button type="button" className="admin-btn admin-btn-primary" onClick={() => {
-                setSalesData(prev => prev.map(s => s.date === verifyConfirm.date ? { ...s, status: 'Matched', verifiedBy: 'Accountant' } : s))
+                accountingApi.verifyDailySales(verifyConfirm.date)
+                  .then(() => {
+                    setVerifyToast('Sales record marked as verified.')
+                    setTimeout(() => setVerifyToast(null), 4000)
+                    fetchData()
+                  })
+                  .catch((err) => {
+                    setVerifyToast(`Error: ${err?.message || 'Verification failed.'}`)
+                    setTimeout(() => setVerifyToast(null), 5000)
+                  })
                 setVerifyConfirm(null)
                 setVerifyModal(null)
-                setVerifyToast('Sales record marked as verified.')
-                setTimeout(() => setVerifyToast(null), 4000)
               }}><CheckCircle2 size={16} /> Confirm</button>
             </div>
           </div>
@@ -1262,16 +1379,6 @@ export function DailySalesVerificationModule() {
 // ====================================================================
 // 3. FINANCIAL TRACKING — Expenses
 // ====================================================================
-const MOCK_EXPENSES = [
-  { id: 'EXP-0201', date: '2026-02-08', category: 'Utilities', description: 'Electric bill — January', amount: '₱8,400.00', paymentMethod: 'Bank Transfer', status: 'Paid', receipt: 'Yes' },
-  { id: 'EXP-0200', date: '2026-02-07', category: 'Supplies', description: 'Office supplies — bond paper, ink', amount: '₱2,150.00', paymentMethod: 'Petty Cash', status: 'Paid', receipt: 'Yes' },
-  { id: 'EXP-0199', date: '2026-02-06', category: 'Salaries', description: 'Employee salaries — 1st half Feb', amount: '₱52,000.00', paymentMethod: 'Bank Transfer', status: 'Paid', receipt: 'Yes' },
-  { id: 'EXP-0198', date: '2026-02-05', category: 'Logistics', description: 'Delivery service — weekly run', amount: '₱3,500.00', paymentMethod: 'Cash', status: 'Paid', receipt: 'Yes' },
-  { id: 'EXP-0197', date: '2026-02-04', category: 'Maintenance', description: 'AC repair — store unit', amount: '₱4,800.00', paymentMethod: 'Cash', status: 'Unpaid', receipt: 'No' },
-  { id: 'EXP-0196', date: '2026-02-03', category: 'Supplies', description: 'Cleaning supplies', amount: '₱1,250.00', paymentMethod: 'Petty Cash', status: 'Paid', receipt: 'Yes' },
-  { id: 'EXP-0195', date: '2026-02-02', category: 'Utilities', description: 'Water bill — January', amount: '₱3,200.00', paymentMethod: 'Bank Transfer', status: 'Paid', receipt: 'Yes' },
-  { id: 'EXP-0194', date: '2026-02-01', category: 'Rent', description: 'Store rent — February', amount: '₱35,000.00', paymentMethod: 'Bank Transfer', status: 'Paid', receipt: 'Yes' },
-]
 
 /* ----------------------------------------------------------
    COMPONENT: ExpensesModule
@@ -1290,14 +1397,39 @@ export function ExpensesModule() {
   // Expense being edited — opens edit modal with form
   const [editItem, setEditItem] = useState(null)
 
-  // Mutable list so edits can be saved (initialized from mock)
-  const [expenseData, setExpenseData] = useState(() => [...MOCK_EXPENSES])
+  // Expense data fetched from real API
+  const [expenseData, setExpenseData] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [fetchError, setFetchError] = useState(null)
 
   // Number of expense rows per page
   const perPage = 10
 
-  // Local state that holds form values for the add-expense modal (not persisted)
+  // Local state that holds form values for the add-expense modal
   const [newExpense, setNewExpense] = useState({ category: '', description: '', amount: '', paymentMethod: 'Cash', receipt: 'No' })
+
+  // Fetch expense records from backend
+  const fetchExpenses = () => {
+    setLoading(true); setFetchError(null)
+    accountingApi.getExpenses()
+      .then((list) => {
+        const rows = (Array.isArray(list) ? list : []).map((e) => ({
+          id: e.id,
+          date: e.date ? String(e.date).slice(0, 10) : '—',
+          category: e.category || '—',
+          description: e.description || '',
+          amount: `₱${Number(e.amount || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+          amountNum: Number(e.amount || 0),
+          paymentMethod: e.payment_method || e.paymentMethod || '—',
+          status: e.status || 'Unpaid',
+          receipt: e.receipt || 'No',
+        }))
+        setExpenseData(rows)
+      })
+      .catch((err) => setFetchError(err?.message || 'Failed to load expenses.'))
+      .finally(() => setLoading(false))
+  }
+  useEffect(() => { fetchExpenses() }, [])
 
   // Filter the expense list by date, status, and search term
   const filtered = expenseData.filter((e) => {
@@ -1339,7 +1471,11 @@ export function ExpensesModule() {
               </tr>
             </thead>
             <tbody>
-              {pageData.length === 0 ? (
+              {loading ? (
+                <tr><td colSpan={9} style={{ textAlign: 'center', padding: 32, color: 'rgba(255,255,255,0.5)' }}><Loader2 size={18} className="admin-btn-loading-spinner" style={{ display: 'inline-block', marginRight: 8 }} />Loading…</td></tr>
+              ) : fetchError ? (
+                <tr><td colSpan={9} style={{ textAlign: 'center', padding: 32, color: 'rgba(239,68,68,0.8)' }}>{fetchError}</td></tr>
+              ) : pageData.length === 0 ? (
                 <tr><td colSpan={9} style={{ textAlign: 'center', padding: 32, color: 'rgba(255,255,255,0.5)' }}>No expenses found.</td></tr>
               ) : pageData.map((e) => (
                 <tr key={e.id}>
@@ -1394,7 +1530,19 @@ export function ExpensesModule() {
             </div>
             <div className="admin-modal-actions">
               <button type="button" className="admin-btn admin-btn-secondary" onClick={() => setAddModal(false)}>Cancel</button>
-              <button type="button" className="admin-btn admin-btn-primary" onClick={() => setAddModal(false)}><Save size={16} /> Save Expense</button>
+              <button type="button" className="admin-btn admin-btn-primary" onClick={() => {
+                if (!newExpense.category || !newExpense.amount) return
+                accountingApi.createExpense({
+                  category: newExpense.category,
+                  description: newExpense.description,
+                  amount: parseFloat(String(newExpense.amount).replace(/[₱,\s]/g, '')) || 0,
+                  paymentMethod: newExpense.paymentMethod,
+                  receipt: newExpense.receipt,
+                  status: 'Unpaid',
+                })
+                  .then(() => { fetchExpenses(); setAddModal(false); setNewExpense({ category: '', description: '', amount: '', paymentMethod: 'Cash', receipt: 'No' }) })
+                  .catch((err) => alert(err?.message || 'Failed to save expense.'))
+              }}><Save size={16} /> Save Expense</button>
             </div>
           </div>
         </div>
@@ -1462,7 +1610,18 @@ export function ExpensesModule() {
             </div>
             <div className="admin-modal-actions">
               <button type="button" className="admin-btn admin-btn-secondary" onClick={() => setEditItem(null)}>Cancel</button>
-              <button type="button" className="admin-btn admin-btn-primary" onClick={() => { setExpenseData((prev) => prev.map((x) => x.id === editItem.id ? { ...editItem } : x)); setEditItem(null); }}><Save size={16} /> Save Expense</button>
+              <button type="button" className="admin-btn admin-btn-primary" onClick={() => {
+                accountingApi.updateExpense(editItem.id, {
+                  category: editItem.category,
+                  description: editItem.description,
+                  amount: (editItem.amountNum ?? parseFloat(String(editItem.amount || '0').replace(/[₱,\s]/g, ''))) || 0,
+                  paymentMethod: editItem.paymentMethod,
+                  receipt: editItem.receipt,
+                  status: editItem.status,
+                })
+                  .then(() => { fetchExpenses(); setEditItem(null) })
+                  .catch((err) => alert(err?.message || 'Failed to update expense.'))
+              }}><Save size={16} /> Save Expense</button>
             </div>
           </div>
         </div>
@@ -1475,14 +1634,7 @@ export function ExpensesModule() {
 // ====================================================================
 // 3. FINANCIAL TRACKING — Supplier Payments
 // ====================================================================
-const MOCK_SUPPLIER_PAYMENTS = [
-  { id: 'SP-0051', supplier: 'PharmaCorp Inc.', poRef: 'PO-0125', date: '2026-02-08', amount: '₱45,000.00', method: 'Bank Transfer', status: 'Paid', dueDate: '2026-02-12' },
-  { id: 'SP-0050', supplier: 'MedSupply Co.', poRef: 'PO-0123', date: '2026-02-07', amount: '₱18,900.00', method: 'Check', status: 'Unpaid', dueDate: '2026-02-10' },
-  { id: 'SP-0049', supplier: 'GenMed Distributors', poRef: 'PO-0124', date: '2026-02-06', amount: '₱12,300.00', method: 'Bank Transfer', status: 'Paid', dueDate: '2026-02-11' },
-  { id: 'SP-0048', supplier: 'HealthFirst Ltd.', poRef: 'PO-0120', date: '2026-02-05', amount: '₱28,750.00', method: 'Bank Transfer', status: 'Overdue', dueDate: '2026-02-03' },
-  { id: 'SP-0047', supplier: 'PharmaCorp Inc.', poRef: 'PO-0118', date: '2026-02-04', amount: '₱15,600.00', method: 'Check', status: 'Paid', dueDate: '2026-02-08' },
-  { id: 'SP-0046', supplier: 'MedSupply Co.', poRef: 'PO-0115', date: '2026-02-03', amount: '₱9,400.00', method: 'Bank Transfer', status: 'Paid', dueDate: '2026-02-07' },
-]
+
 
 /* ----------------------------------------------------------
    COMPONENT: SupplierPaymentsModule
@@ -1501,25 +1653,40 @@ export function SupplierPaymentsModule() {
   // Secondary confirmation dialog shown before committing a "mark as paid" change
   const [payConfirm, setPayConfirm] = useState(null)
 
-  // Local, mutable list of supplier payments
-  const [paymentData, setPaymentData] = useState(MOCK_SUPPLIER_PAYMENTS)
+  // Supplier payment data fetched from real API
+  const [paymentData, setPaymentData] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [fetchError, setFetchError] = useState(null)
 
   // Toast feedback after successfully marking a payment as paid
   const [payToast, setPayToast] = useState(null)
 
+  // Fetch supplier payments from backend
+  const fetchPayments = () => {
+    setLoading(true); setFetchError(null)
+    accountingApi.getSupplierPayments()
+      .then((list) => setPaymentData(Array.isArray(list) ? list : []))
+      .catch((err) => setFetchError(err?.message || 'Failed to load payments.'))
+      .finally(() => setLoading(false))
+  }
+  useEffect(() => { fetchPayments() }, [])
+
   // Number of payment rows shown per page
   const perPage = 10
 
-  // Apply toolbar-driven filters (date, status, search) to the payment dataset
-  const filtered = paymentData.filter((sp) => {
-    if (!toolbar.matchesDateRange(sp.date)) return false
-    if (toolbar.statusFilter !== 'All' && sp.status !== toolbar.statusFilter) return false
-    if (toolbar.searchTerm) {
-      const s = toolbar.searchTerm.toLowerCase()
-      if (!sp.id.toLowerCase().includes(s) && !sp.supplier.toLowerCase().includes(s) && !sp.poRef.toLowerCase().includes(s)) return false
-    }
-    return true
-  })
+  // Apply toolbar-driven filters (date, status, search); sort so Unpaid/Overdue are on top, Paid below
+  const statusOrder = { Overdue: 0, Unpaid: 1, Paid: 2 }
+  const filtered = paymentData
+    .filter((sp) => {
+      if (!toolbar.matchesDateRange(sp.date)) return false
+      if (toolbar.statusFilter !== 'All' && sp.status !== toolbar.statusFilter) return false
+      if (toolbar.searchTerm) {
+        const s = toolbar.searchTerm.toLowerCase()
+        if (!(sp.id || '').toLowerCase().includes(s) && !(sp.supplier || '').toLowerCase().includes(s) && !(sp.poRef || '').toLowerCase().includes(s)) return false
+      }
+      return true
+    })
+    .sort((a, b) => (statusOrder[a.status] ?? 2) - (statusOrder[b.status] ?? 2))
   const totalPages = Math.ceil(filtered.length / perPage)
   const pageData = filtered.slice((toolbar.page - 1) * perPage, toolbar.page * perPage)
 
@@ -1547,7 +1714,11 @@ export function SupplierPaymentsModule() {
               </tr>
             </thead>
             <tbody>
-              {pageData.length === 0 ? (
+              {loading ? (
+                <tr><td colSpan={9} style={{ textAlign: 'center', padding: 32, color: 'rgba(255,255,255,0.5)' }}><Loader2 size={18} className="admin-btn-loading-spinner" style={{ display: 'inline-block', marginRight: 8 }} />Loading…</td></tr>
+              ) : fetchError ? (
+                <tr><td colSpan={9} style={{ textAlign: 'center', padding: 32, color: 'rgba(239,68,68,0.8)' }}>{fetchError}</td></tr>
+              ) : pageData.length === 0 ? (
                 <tr><td colSpan={9} style={{ textAlign: 'center', padding: 32, color: 'rgba(255,255,255,0.5)' }}>No supplier payments found.</td></tr>
               ) : pageData.map((sp) => (
                 <tr key={sp.id}>
@@ -1562,9 +1733,7 @@ export function SupplierPaymentsModule() {
                   <td>
                     <div className="admin-table-actions">
                       <button type="button" className="admin-icon-btn admin-btn-view" title="View" onClick={() => setViewItem(sp)}><FileSearch size={18} /></button>
-                      {(sp.status === 'Unpaid' || sp.status === 'Overdue') && (
-                        <button type="button" className="admin-icon-btn admin-btn-approve" title="Mark as Paid" onClick={() => setPayModal(sp)}><CheckCircle2 size={18} /></button>
-                      )}
+                      <button type="button" className="admin-icon-btn admin-btn-approve" title={sp.status === 'Paid' ? 'Already paid' : 'Mark as Paid'} onClick={() => setPayModal(sp)} disabled={sp.status === 'Paid'}><CheckCircle2 size={18} /></button>
                     </div>
                   </td>
                 </tr>
@@ -1629,11 +1798,18 @@ export function SupplierPaymentsModule() {
             <div className="admin-confirm-actions">
               <button type="button" className="admin-btn admin-btn-secondary" onClick={() => setPayConfirm(null)}>Cancel</button>
               <button type="button" className="admin-btn admin-btn-primary" onClick={() => {
-                setPaymentData(prev => prev.map(sp => sp.id === payConfirm.id ? { ...sp, status: 'Paid' } : sp))
+                accountingApi.markSupplierPaymentPaid(payConfirm.id)
+                  .then(() => {
+                    setPayToast(`Payment ${payConfirm.id} marked as paid.`)
+                    setTimeout(() => setPayToast(null), 4000)
+                    fetchPayments()
+                  })
+                  .catch((err) => {
+                    setPayToast(`Error: ${err?.message || 'Failed to mark as paid.'}`)
+                    setTimeout(() => setPayToast(null), 5000)
+                  })
                 setPayConfirm(null)
                 setPayModal(null)
-                setPayToast(`Payment ${payConfirm.id} marked as paid.`)
-                setTimeout(() => setPayToast(null), 4000)
               }}><DollarSign size={16} /> Confirm</button>
             </div>
           </div>
@@ -1734,14 +1910,7 @@ export function IncomeBreakdownModule() {
 // ====================================================================
 // 4. CASH FLOW — Cash In/Out Audit
 // ====================================================================
-const MOCK_CASH_AUDIT = [
-  { id: 'CA-0081', date: '2026-02-08', time: '09:15', type: 'Cash In', description: 'Opening cash fund', amount: '₱10,000.00', authorizedBy: 'Store Manager', justification: 'Daily opening fund', status: 'Approved' },
-  { id: 'CA-0080', date: '2026-02-08', time: '11:30', type: 'Cash Out', description: 'Emergency supply purchase', amount: '₱2,500.00', authorizedBy: 'Store Manager', justification: 'Urgent cleaning supplies needed', status: 'Approved' },
-  { id: 'CA-0079', date: '2026-02-08', time: '14:00', type: 'Cash In', description: 'Additional float', amount: '₱5,000.00', authorizedBy: 'Admin', justification: 'Weekend expected high volume', status: 'Pending' },
-  { id: 'CA-0078', date: '2026-02-07', time: '17:45', type: 'Cash Out', description: 'Bank deposit', amount: '₱35,000.00', authorizedBy: 'Accountant', justification: 'End-of-day bank run', status: 'Approved' },
-  { id: 'CA-0077', date: '2026-02-07', time: '10:00', type: 'Cash In', description: 'Opening cash fund', amount: '₱10,000.00', authorizedBy: 'Store Manager', justification: 'Daily opening fund', status: 'Approved' },
-  { id: 'CA-0076', date: '2026-02-06', time: '16:20', type: 'Cash Out', description: 'Rider tip — delivery', amount: '₱200.00', authorizedBy: 'Cashier', justification: 'Delivery tip for rush order', status: 'Pending' },
-]
+
 
 /* ----------------------------------------------------------
    COMPONENT: CashInOutAuditModule
@@ -1757,14 +1926,29 @@ export function CashInOutAuditModule() {
   // Controls visibility of the "Log Cash Movement" form modal
   const [addModal, setAddModal] = useState(false)
 
-  // Mutable dataset of cash audit entries
-  const [cashData, setCashData] = useState(MOCK_CASH_AUDIT)
+  // Cash audit data fetched from real API
+  const [cashData, setCashData] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [fetchError, setFetchError] = useState(null)
 
   // Confirmation dialog state for approving a pending cash entry
   const [approveConfirm, setApproveConfirm] = useState(null)
 
   // Toast message describing the last approval action
   const [cashToast, setCashToast] = useState(null)
+
+  // Form state for the "Log Cash Movement" modal
+  const [newEntry, setNewEntry] = useState({ type: 'Cash In', amount: '', description: '', justification: '' })
+
+  // Fetch cash flow audit entries from backend
+  const fetchCashData = () => {
+    setLoading(true); setFetchError(null)
+    accountingApi.getCashFlowAudit()
+      .then((list) => setCashData(Array.isArray(list) ? list : []))
+      .catch((err) => setFetchError(err?.message || 'Failed to load cash audit entries.'))
+      .finally(() => setLoading(false))
+  }
+  useEffect(() => { fetchCashData() }, [])
 
   // Rows per page in the cash audit table
   const perPage = 10
@@ -1812,7 +1996,11 @@ export function CashInOutAuditModule() {
               </tr>
             </thead>
             <tbody>
-              {pageData.length === 0 ? (
+              {loading ? (
+                <tr><td colSpan={9} style={{ textAlign: 'center', padding: 32, color: 'rgba(255,255,255,0.5)' }}><Loader2 size={18} className="admin-btn-loading-spinner" style={{ display: 'inline-block', marginRight: 8 }} />Loading…</td></tr>
+              ) : fetchError ? (
+                <tr><td colSpan={9} style={{ textAlign: 'center', padding: 32, color: 'rgba(239,68,68,0.8)' }}>{fetchError}</td></tr>
+              ) : pageData.length === 0 ? (
                 <tr><td colSpan={9} style={{ textAlign: 'center', padding: 32, color: 'rgba(255,255,255,0.5)' }}>No cash movements found.</td></tr>
               ) : pageData.map((c) => (
                 <tr key={c.id}>
@@ -1853,10 +2041,17 @@ export function CashInOutAuditModule() {
             <div className="admin-confirm-actions">
               <button type="button" className="admin-btn admin-btn-secondary" onClick={() => setApproveConfirm(null)}>Cancel</button>
               <button type="button" className="admin-btn admin-btn-primary" onClick={() => {
-                setCashData(prev => prev.map(c => c.id === approveConfirm.id ? { ...c, status: 'Approved' } : c))
+                accountingApi.approveCashFlowAuditEntry(approveConfirm.id)
+                  .then(() => {
+                    setCashToast(`Cash entry ${approveConfirm.id} approved.`)
+                    setTimeout(() => setCashToast(null), 4000)
+                    fetchCashData()
+                  })
+                  .catch((err) => {
+                    setCashToast(`Error: ${err?.message || 'Approval failed.'}`)
+                    setTimeout(() => setCashToast(null), 5000)
+                  })
                 setApproveConfirm(null)
-                setCashToast(`Cash entry ${approveConfirm.id} approved.`)
-                setTimeout(() => setCashToast(null), 4000)
               }}><CheckCircle2 size={16} /> Approve</button>
             </div>
           </div>
@@ -1873,15 +2068,25 @@ export function CashInOutAuditModule() {
             </div>
             <div className="admin-modal-body">
               <div className="admin-modal-field-row">
-                <div className="admin-modal-field"><label>Type</label><select className="admin-input"><option>Cash In</option><option>Cash Out</option></select></div>
-                <div className="admin-modal-field"><label>Amount</label><input className="admin-input" type="text" placeholder="₱0.00" /></div>
+                <div className="admin-modal-field"><label>Type</label><select className="admin-input" value={newEntry.type} onChange={(e) => setNewEntry({ ...newEntry, type: e.target.value })}><option>Cash In</option><option>Cash Out</option></select></div>
+                <div className="admin-modal-field"><label>Amount</label><input className="admin-input" type="text" placeholder="₱0.00" value={newEntry.amount} onChange={(e) => setNewEntry({ ...newEntry, amount: e.target.value })} /></div>
               </div>
-              <div className="admin-modal-field"><label>Description</label><input className="admin-input" type="text" placeholder="Brief description..." /></div>
-              <div className="admin-modal-field"><label>Justification</label><textarea className="admin-input" rows={3} placeholder="Reason for this cash movement..." style={{ resize: 'vertical', minHeight: 80 }} /></div>
+              <div className="admin-modal-field"><label>Description</label><input className="admin-input" type="text" placeholder="Brief description..." value={newEntry.description} onChange={(e) => setNewEntry({ ...newEntry, description: e.target.value })} /></div>
+              <div className="admin-modal-field"><label>Justification</label><textarea className="admin-input" rows={3} placeholder="Reason for this cash movement..." style={{ resize: 'vertical', minHeight: 80 }} value={newEntry.justification} onChange={(e) => setNewEntry({ ...newEntry, justification: e.target.value })} /></div>
             </div>
             <div className="admin-modal-actions">
               <button type="button" className="admin-btn admin-btn-secondary" onClick={() => setAddModal(false)}>Cancel</button>
-              <button type="button" className="admin-btn admin-btn-primary" onClick={() => setAddModal(false)}><Save size={16} /> Save Entry</button>
+              <button type="button" className="admin-btn admin-btn-primary" onClick={() => {
+                if (!newEntry.amount || !newEntry.description) return
+                accountingApi.createCashFlowAuditEntry({
+                  type: newEntry.type,
+                  amount: parseFloat(String(newEntry.amount).replace(/[₱,\s]/g, '')) || 0,
+                  description: newEntry.description,
+                  justification: newEntry.justification,
+                })
+                  .then(() => { fetchCashData(); setAddModal(false); setNewEntry({ type: 'Cash In', amount: '', description: '', justification: '' }) })
+                  .catch((err) => alert(err?.message || 'Failed to log entry.'))
+              }}><Save size={16} /> Save Entry</button>
             </div>
           </div>
         </div>
@@ -1923,15 +2128,7 @@ export function CashInOutAuditModule() {
 // ====================================================================
 // 4. CASH FLOW — Petty Cash Management
 // ====================================================================
-const MOCK_PETTY_CASH = [
-  { id: 'PC-0034', date: '2026-02-08', description: 'Taxi fare — bank deposit', amount: '₱150.00', type: 'Expense', requestedBy: 'Jane Cooper', status: 'Approved' },
-  { id: 'PC-0033', date: '2026-02-08', description: 'Snacks for staff', amount: '₱280.00', type: 'Expense', requestedBy: 'Mark Reyes', status: 'Pending' },
-  { id: 'PC-0032', date: '2026-02-07', description: 'Fund replenishment', amount: '₱3,000.00', type: 'Replenished', requestedBy: 'Accountant', status: 'Approved' },
-  { id: 'PC-0031', date: '2026-02-07', description: 'Printer paper', amount: '₱450.00', type: 'Expense', requestedBy: 'Sarah Lim', status: 'Approved' },
-  { id: 'PC-0030', date: '2026-02-06', description: 'Water delivery', amount: '₱320.00', type: 'Expense', requestedBy: 'Jane Cooper', status: 'Approved' },
-  { id: 'PC-0029', date: '2026-02-06', description: 'Marker pens', amount: '₱180.00', type: 'Expense', requestedBy: 'Mark Reyes', status: 'Approved' },
-  { id: 'PC-0028', date: '2026-02-05', description: 'Fund replenishment', amount: '₱5,000.00', type: 'Replenished', requestedBy: 'Accountant', status: 'Approved' },
-]
+
 
 /* ----------------------------------------------------------
    COMPONENT: PettyCashManagementModule
@@ -1945,8 +2142,10 @@ export function PettyCashManagementModule() {
   const [addModal, setAddModal] = useState(false)
   const [replenishModal, setReplenishModal] = useState(false)
 
-  // Local dataset of petty cash transactions
-  const [pettyData, setPettyData] = useState(MOCK_PETTY_CASH)
+  // Petty cash data fetched from real API
+  const [pettyData, setPettyData] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [fetchError, setFetchError] = useState(null)
 
   // Confirmation dialog state when approving a pending petty cash request
   const [pettyApproveConfirm, setPettyApproveConfirm] = useState(null)
@@ -1957,9 +2156,25 @@ export function PettyCashManagementModule() {
   // Number of petty cash rows to show per page
   const perPage = 10
 
-  // Hard-coded example balance and ceiling of the petty cash fund
-  const currentBalance = 1200
-  const totalFund = 5000
+  // Petty cash fund balance from real API
+  const [currentBalance, setCurrentBalance] = useState(0)
+  const [totalFund, setTotalFund] = useState(5000)
+
+  // Form state for the "Log Petty Cash Expense" modal
+  const [newPetty, setNewPetty] = useState({ description: '', amount: '', requestedBy: '', receipt: 'No' })
+
+  // Fetch petty cash entries and balance from backend
+  const fetchPetty = () => {
+    setLoading(true); setFetchError(null)
+    Promise.all([accountingApi.getPettyCash(), accountingApi.getPettyCashBalance()])
+      .then(([list, bal]) => {
+        setPettyData(Array.isArray(list) ? list : [])
+        if (bal) { setCurrentBalance(Number(bal.balance) || 0); setTotalFund(Number(bal.ceiling) || 5000) }
+      })
+      .catch((err) => setFetchError(err?.message || 'Failed to load petty cash data.'))
+      .finally(() => setLoading(false))
+  }
+  useEffect(() => { fetchPetty() }, [])
 
   // Apply filters to petty cash records based on type, status, date range, and search term
   const filtered = pettyData.filter((pc) => {
@@ -2025,7 +2240,11 @@ export function PettyCashManagementModule() {
               </tr>
             </thead>
             <tbody>
-              {pageData.length === 0 ? (
+              {loading ? (
+                <tr><td colSpan={8} style={{ textAlign: 'center', padding: 32, color: 'rgba(255,255,255,0.5)' }}><Loader2 size={18} className="admin-btn-loading-spinner" style={{ display: 'inline-block', marginRight: 8 }} />Loading…</td></tr>
+              ) : fetchError ? (
+                <tr><td colSpan={8} style={{ textAlign: 'center', padding: 32, color: 'rgba(239,68,68,0.8)' }}>{fetchError}</td></tr>
+              ) : pageData.length === 0 ? (
                 <tr><td colSpan={8} style={{ textAlign: 'center', padding: 32, color: 'rgba(255,255,255,0.5)' }}>No petty cash records found.</td></tr>
               ) : pageData.map((pc) => (
                 <tr key={pc.id}>
@@ -2065,10 +2284,17 @@ export function PettyCashManagementModule() {
             <div className="admin-confirm-actions">
               <button type="button" className="admin-btn admin-btn-secondary" onClick={() => setPettyApproveConfirm(null)}>Cancel</button>
               <button type="button" className="admin-btn admin-btn-primary" onClick={() => {
-                setPettyData(prev => prev.map(pc => pc.id === pettyApproveConfirm.id ? { ...pc, status: 'Approved' } : pc))
+                accountingApi.approvePettyCashEntry(pettyApproveConfirm.id)
+                  .then(() => {
+                    setPettyToast(`Petty cash entry ${pettyApproveConfirm.id} approved.`)
+                    setTimeout(() => setPettyToast(null), 4000)
+                    fetchPetty()
+                  })
+                  .catch((err) => {
+                    setPettyToast(`Error: ${err?.message || 'Approval failed.'}`)
+                    setTimeout(() => setPettyToast(null), 5000)
+                  })
                 setPettyApproveConfirm(null)
-                setPettyToast(`Petty cash entry ${pettyApproveConfirm.id} approved.`)
-                setTimeout(() => setPettyToast(null), 4000)
               }}><CheckCircle2 size={16} /> Approve</button>
             </div>
           </div>
@@ -2084,16 +2310,26 @@ export function PettyCashManagementModule() {
               <button type="button" className="admin-modal-close" onClick={() => setAddModal(false)}><X size={20} /></button>
             </div>
             <div className="admin-modal-body">
-              <div className="admin-modal-field"><label>Description</label><input className="admin-input" type="text" placeholder="What was the expense for?" /></div>
+              <div className="admin-modal-field"><label>Description</label><input className="admin-input" type="text" placeholder="What was the expense for?" value={newPetty.description} onChange={(e) => setNewPetty({ ...newPetty, description: e.target.value })} /></div>
               <div className="admin-modal-field-row">
-                <div className="admin-modal-field"><label>Amount</label><input className="admin-input" type="text" placeholder="₱0.00" /></div>
-                <div className="admin-modal-field"><label>Requested By</label><input className="admin-input" type="text" placeholder="Name" /></div>
+                <div className="admin-modal-field"><label>Amount</label><input className="admin-input" type="text" placeholder="₱0.00" value={newPetty.amount} onChange={(e) => setNewPetty({ ...newPetty, amount: e.target.value })} /></div>
+                <div className="admin-modal-field"><label>Requested By</label><input className="admin-input" type="text" placeholder="Name" value={newPetty.requestedBy} onChange={(e) => setNewPetty({ ...newPetty, requestedBy: e.target.value })} /></div>
               </div>
-              <div className="admin-modal-field"><label>Receipt Available</label><select className="admin-input"><option>Yes</option><option>No</option></select></div>
+              <div className="admin-modal-field"><label>Receipt Available</label><select className="admin-input" value={newPetty.receipt} onChange={(e) => setNewPetty({ ...newPetty, receipt: e.target.value })}><option>Yes</option><option>No</option></select></div>
             </div>
             <div className="admin-modal-actions">
               <button type="button" className="admin-btn admin-btn-secondary" onClick={() => setAddModal(false)}>Cancel</button>
-              <button type="button" className="admin-btn admin-btn-primary" onClick={() => setAddModal(false)}><Save size={16} /> Log Expense</button>
+              <button type="button" className="admin-btn admin-btn-primary" onClick={() => {
+                if (!newPetty.description || !newPetty.amount) return
+                accountingApi.createPettyCashEntry({
+                  type: 'Expense',
+                  description: newPetty.description,
+                  amount: parseFloat(String(newPetty.amount).replace(/[₱,\s]/g, '')) || 0,
+                  receipt: newPetty.receipt,
+                })
+                  .then(() => { fetchPetty(); setAddModal(false); setNewPetty({ description: '', amount: '', requestedBy: '', receipt: 'No' }) })
+                  .catch((err) => alert(err?.message || 'Failed to log petty cash.'))
+              }}><Save size={16} /> Log Expense</button>
             </div>
           </div>
         </div>
@@ -2108,7 +2344,7 @@ export function PettyCashManagementModule() {
               <button type="button" className="admin-modal-close" onClick={() => setReplenishModal(false)}><X size={20} /></button>
             </div>
             <div className="admin-modal-body">
-              <p style={{ color: 'rgba(255,255,255,0.7)', fontSize: '0.9rem', marginBottom: 16 }}>Current balance: <strong>₱{currentBalance.toLocaleString()}.00</strong> / ₱{totalFund.toLocaleString()}.00</p>
+              <p style={{ color: 'rgba(255,255,255,0.7)', fontSize: '0.9rem', marginBottom: 16 }}>Current balance: <strong>₱{currentBalance.toLocaleString()}</strong> / ₱{totalFund.toLocaleString()}</p>
               <div className="admin-modal-field"><label>Replenishment Amount</label><input className="admin-input" type="text" placeholder="₱0.00" defaultValue={`₱${(totalFund - currentBalance).toLocaleString()}.00`} /></div>
               <div className="admin-modal-field"><label>Source</label><select className="admin-input"><option>Main Cash Fund</option><option>Bank Withdrawal</option></select></div>
               <div className="admin-modal-field"><label>Note</label><input className="admin-input" type="text" placeholder="Optional note..." /></div>
@@ -2141,13 +2377,30 @@ export function PettyCashManagementModule() {
    ---------------------------------------------------------- */
 export function DailySalesReportModule() {
   // Toolbar configured with status filter options shared with verification module
-  const toolbar = useTableToolbar(['All', 'Matched', 'Discrepancy'])
+  const toolbar = useTableToolbar(['All', 'Matched', 'Discrepancy', 'Pending', 'Verified'])
 
   // Number of rows per page for the report table
   const perPage = 10
 
-  // Use the verified daily sales dataset from the tracking module
-  const data = MOCK_DAILY_SALES
+  // Fetch daily sales verification data from backend
+  const [data, setData] = useState([])
+  const [loading, setLoading] = useState(true)
+  useEffect(() => {
+    accountingApi.getDailySalesVerification()
+      .then((list) => {
+        const rows = (Array.isArray(list) ? list : []).map((s) => ({
+          date: s.date ? String(s.date).slice(0, 10) : '—',
+          posTotal: s.posTotal ?? `₱${Number(s.pos_total || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })}`,
+          cashCount: s.cashCount ?? `₱${Number(s.cash_count || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })}`,
+          variance: s.variance ?? (Number(s.variance) < 0 ? `-₱${Math.abs(Number(s.variance)).toLocaleString('en-PH', { minimumFractionDigits: 2 })}` : `₱${Number(s.variance || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })}`),
+          status: s.status ?? 'Pending',
+          verifiedBy: s.verified_by ?? s.verifiedBy ?? '',
+        }))
+        setData(rows)
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false))
+  }, [])
 
   // Apply date, status, and basic text filters to the sales verification dataset
   const filtered = data.filter((s) => {
@@ -2180,16 +2433,18 @@ export function DailySalesReportModule() {
               </tr>
             </thead>
             <tbody>
-              {pageData.length === 0 ? (
+              {loading ? (
+                <tr><td colSpan={6} style={{ textAlign: 'center', padding: 32, color: 'rgba(255,255,255,0.5)' }}><Loader2 size={18} className="admin-btn-loading-spinner" style={{ display: 'inline-block', marginRight: 8 }} />Loading…</td></tr>
+              ) : pageData.length === 0 ? (
                 <tr><td colSpan={6} style={{ textAlign: 'center', padding: 32, color: 'rgba(255,255,255,0.5)' }}>No records found.</td></tr>
               ) : pageData.map((s) => (
-                <tr key={s.date}>
-                  <td style={{ fontWeight: 600 }}>{s.date}</td>
-                  <td>{s.posTotal}</td>
-                  <td>{s.cashCount}</td>
-                  <td style={{ fontWeight: 600, color: s.variance === '₱0.00' ? 'rgba(34,197,94,0.95)' : 'rgba(239,68,68,0.95)' }}>{s.variance}</td>
-                  <td><AccountingBadge status={s.status} /></td>
-                  <td>{s.verifiedBy}</td>
+                <tr key={s.date || s.id}>
+                  <td style={{ fontWeight: 600 }}>{s.date || '—'}</td>
+                  <td>{s.posTotal || '₱0.00'}</td>
+                  <td>{s.cashCount || '₱0.00'}</td>
+                  <td style={{ fontWeight: 600, color: (s.variance === '₱0.00' || !s.variance) ? 'rgba(34,197,94,0.95)' : 'rgba(239,68,68,0.95)' }}>{s.variance || '₱0.00'}</td>
+                  <td><AccountingBadge status={s.status || 'Matched'} /></td>
+                  <td>{s.verifiedBy || 'Pending'}</td>
                 </tr>
               ))}
             </tbody>
@@ -2714,14 +2969,21 @@ export function AccountingSettingsModule() {
   const [showCurrentPassword, setShowCurrentPassword] = useState(false)
   const [showNewPassword, setShowNewPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
+  // Pending permission request ID — used to poll for approval so the form refreshes automatically
+  const [pendingRequestId, setPendingRequestId] = useState(null)
   const navigate = useNavigate()
 
   // Current profile image preview (hosted URL) and upload-in-progress flag
-  const [profileImageUrl, setProfileImageUrl] = useState(null)
+  const [profileImageUrl, setProfileImageUrl] = useState(() => {
+    try {
+      const uid = authService.getUserId()
+      return uid ? window.localStorage.getItem(`posera_profile_image_${uid}`) || null : null
+    } catch { return null }
+  })
   const [profileUploading, setProfileUploading] = useState(false)
 
   // Profile form state (Personal Information) — submitted as permission request for Admin approval
-  const [profile, setProfile] = useState({ first: '', last: '', middlename: '', email: '', contactNumber: '' })
+  const [profile, setProfile] = useState({ first: '', last: '', middlename: '', email: '', contactNumber: '', username: '' })
   useEffect(() => {
     const user = authService.getUser()
     if (user) {
@@ -2734,7 +2996,26 @@ export function AccountingSettingsModule() {
         middlename: '',
         email: user.email || 'accounting@posera.com',
         contactNumber: '',
+        username: user.email?.split('@')[0] ?? 'accounting',
       })
+    }
+    // Load live profile from backend
+    const userId = authService.getUserId()
+    if (userId) {
+      poseraApiService.get(`/api/users/${userId}`).then((res) => {
+        if (res.ok && res.data) {
+          const me = res.data
+          const parts = (me.fullName || '').trim().split(/\s+/)
+          const first = parts[0] || 'Accountant'
+          const last = parts.length >= 2 ? parts.slice(1).join(' ') : 'User'
+          setProfile((p) => ({ ...p, first, last, email: me.email || p.email, contactNumber: me.contactNumber || '' }))
+          if (me.profileImageUrl) {
+            setProfileImageUrl(me.profileImageUrl)
+            try { window.localStorage.setItem(`posera_profile_image_${userId}`, me.profileImageUrl) } catch { /* ignore */ }
+          }
+          try { authService.updateUser({ name: me.fullName, email: me.email }) } catch { /* ignore */ }
+        }
+      }).catch(() => {})
     }
   }, [])
 
@@ -2746,6 +3027,17 @@ export function AccountingSettingsModule() {
     try {
       const { url } = await uploadImageToCloudinary(file)
       setProfileImageUrl(url)
+      const uid = authService.getUserId()
+      if (uid) {
+        try { window.localStorage.setItem(`posera_profile_image_${uid}`, url) } catch { /* ignore */ }
+        try { window.dispatchEvent(new Event('posera_profile_image_updated')) } catch { /* ignore */ }
+        const saveRes = await poseraApiService.put(`/api/users/${uid}`, { profileImageUrl: url })
+        if (!saveRes.ok) {
+          setSettingsToast(saveRes.message || 'Profile image uploaded but could not be saved to server.')
+        } else {
+          setSettingsToast('Profile picture updated.')
+        }
+      }
     } catch (err) {
       setSettingsToast(err instanceof Error ? err.message : 'Failed to upload profile image.')
     } finally {
@@ -2769,6 +3061,40 @@ export function AccountingSettingsModule() {
     return () => { clearTimeout(t1); clearTimeout(t2) }
   }, [settingsToast])
 
+  // Poll every 8 seconds when a profile_update permission request is pending, refresh form on approval
+  useEffect(() => {
+    if (!pendingRequestId) return
+    const interval = setInterval(async () => {
+      try {
+        const res = await poseraApiService.get(`/api/permissionrequests/${pendingRequestId}`)
+        if (!res.ok) return
+        const { status } = res.data
+        if (status === 'approved') {
+          clearInterval(interval)
+          setPendingRequestId(null)
+          const userId = authService.getUserId()
+          if (userId) {
+            const userRes = await poseraApiService.get(`/api/users/${userId}`)
+            if (userRes.ok && userRes.data) {
+              const me = userRes.data
+              const parts = (me.fullName || '').trim().split(/\s+/)
+              const first = parts[0] || 'Accountant'
+              const last = parts.length >= 2 ? parts.slice(1).join(' ') : 'User'
+              setProfile((p) => ({ ...p, first, last, email: me.email || p.email, contactNumber: me.contactNumber || '' }))
+              try { authService.updateUser({ name: me.fullName, email: me.email }) } catch { /* ignore */ }
+            }
+          }
+          setSettingsToast('Profile updated! Your changes have been approved.')
+        } else if (status === 'rejected') {
+          clearInterval(interval)
+          setPendingRequestId(null)
+          setSettingsToast('Your profile change request was rejected.')
+        }
+      } catch { /* ignore polling errors */ }
+    }, 8000)
+    return () => clearInterval(interval)
+  }, [pendingRequestId])
+
   // Submit profile change as permission request for Admin approval; when accepted, profile updates automatically.
   const handleSaveProfile = async () => {
     setSettingsConfirm(null)
@@ -2776,12 +3102,14 @@ export function AccountingSettingsModule() {
     const fullName = [profile.first, profile.middlename, profile.last].filter(Boolean).join(' ').trim() || profile.email
     const notes = JSON.stringify({
       fullName,
+      username: (profile.username || '').trim(),
       email: (profile.email || '').trim(),
-      contactNumber: (profile.contactNumber || '').trim().slice(0, 20) || '',
+      contactNumber: (profile.contactNumber || '').trim().slice(0, 11) || '',
     })
     const res = await poseraApiService.post('/api/permissionrequests', { requestType: 'profile_update', notes })
     setProfileSaving(false)
     if (res.ok) {
+      if (res.data?.requestId) setPendingRequestId(res.data.requestId)
       setSettingsToast('Profile change submitted for Admin approval. Your information will update when they accept.')
     } else {
       setSettingsToast(res.message || 'Failed to submit. Please try again.')
@@ -2914,6 +3242,14 @@ export function AccountingSettingsModule() {
                         <User size={16} className="admin-input-icon-left" />
                         <input type="text" value={profile.middlename} onChange={(e) => setProfile((p) => ({ ...p, middlename: e.target.value }))} placeholder="Middlename (optional)" disabled={profileSaving} />
                       </div>
+                    </div>
+                    <div className="admin-settings-field">
+                      <label className="admin-field-label">Username</label>
+                      <div className="admin-input-with-icon">
+                        <AtSign size={16} className="admin-input-icon-left" />
+                        <input type="text" value={profile.username} onChange={(e) => setProfile((p) => ({ ...p, username: e.target.value }))} placeholder="Enter username" disabled={profileSaving} />
+                      </div>
+                      <p className="admin-field-hint">Changes require Admin approval.</p>
                     </div>
                   </div>
                 </div>

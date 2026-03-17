@@ -9,4 +9,6 @@ public class LoginResponse
     public int? CompanyId { get; set; }
     /// <summary>True when the user logged in with a default/temporary password; they should be prompted to change it.</summary>
     public bool MustChangePassword { get; set; }
+    /// <summary>JWT access token issued by the server.</summary>
+    public string? AccessToken { get; set; }
 }

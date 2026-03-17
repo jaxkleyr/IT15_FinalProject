@@ -1,12 +1,14 @@
 using IT15_Backend.Data;
 using IT15_Backend.DTOs;
 using IT15_Backend.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.Text.Json;
 
 namespace IT15_Backend.Controllers;
 
+[Authorize]
 [ApiController]
 [Route("api/permissionrequests")]
 public class PermissionRequestsController : ControllerBase
@@ -85,6 +87,7 @@ public class PermissionRequestsController : ControllerBase
         [FromQuery] int? companyId,
         [FromQuery] string? requestType,
         [FromQuery] string? status,
+        [FromQuery] string? requestorRole,
         CancellationToken cancellationToken = default)
     {
         var query = _db.PermissionRequests
@@ -104,6 +107,20 @@ public class PermissionRequestsController : ControllerBase
         if (!string.IsNullOrWhiteSpace(status) && !status.Equals("All", StringComparison.OrdinalIgnoreCase))
             query = query.Where(pr => pr.Status == status.Trim());
 
+        if (!string.IsNullOrWhiteSpace(requestorRole))
+        {
+            var rn = requestorRole.Trim().ToLowerInvariant();
+            if (rn == "owner")
+                // Store owners use role 'owner' or 'admin' in the database
+                query = query.Where(pr => pr.RequestedByNavigation.Role == "owner" || pr.RequestedByNavigation.Role == "admin");
+            else if (rn == "employee")
+                // Store employees: manager, cashier, accounting — exclude owners and superadmin
+                query = query.Where(pr =>
+                    pr.RequestedByNavigation.Role != "owner" &&
+                    pr.RequestedByNavigation.Role != "admin" &&
+                    pr.RequestedByNavigation.Role != "superadmin");
+        }
+
         // Sort with all pending requests at the top, then by newest first within each status group.
         // This ensures that once a request is approved/rejected it naturally "drops down" in the list,
         // matching the admin UI requirement that pending items are easiest to see.
@@ -114,11 +131,25 @@ public class PermissionRequestsController : ControllerBase
             .ConfigureAwait(false);
 
         // Map to DTOs and normalize special request types (e.g. price_change JSON notes) into human‑readable strings.
+        // Also pre-load users and companies in batch so we can populate before/after comparison data.
+        var userIds = list.Select(pr => pr.RequestedBy).Distinct().ToList();
+        var companyIds = list.Select(pr => pr.CompanyId).Distinct().ToList();
+        var usersById = await _db.Users.AsNoTracking()
+            .Where(u => userIds.Contains(u.UserId))
+            .ToDictionaryAsync(u => u.UserId, cancellationToken)
+            .ConfigureAwait(false);
+        var companiesById = await _db.Companies.AsNoTracking()
+            .Where(c => companyIds.Contains(c.CompanyId))
+            .ToDictionaryAsync(c => c.CompanyId, cancellationToken)
+            .ConfigureAwait(false);
+
         var result = new List<PermissionRequestListItemDto>(list.Count);
         foreach (var pr in list)
         {
             var displayRequestType = pr.RequestType;
             var notes = pr.Notes;
+            Dictionary<string, string>? currentData = null;
+            Dictionary<string, string>? requestedData = null;
 
             // For price change requests, Notes is stored as a JSON blob; format it for display.
             if (!string.IsNullOrWhiteSpace(pr.RequestType) &&
@@ -149,10 +180,18 @@ public class PermissionRequestsController : ControllerBase
                         parts.Add($"Source: {source}");
 
                     notes = parts.Count > 0 ? string.Join(" | ", parts) : pr.Notes;
+
+                    // Before/after comparison data
+                    currentData = new Dictionary<string, string>();
+                    requestedData = new Dictionary<string, string>();
+                    if (!string.IsNullOrWhiteSpace(productName)) { currentData["Product"] = productName; requestedData["Product"] = productName; }
+                    if (currentPrice.HasValue) currentData["Price"] = $"₱{currentPrice.Value:N2}";
+                    if (requestedPrice.HasValue) requestedData["Price"] = $"₱{requestedPrice.Value:N2}";
+                    if (!string.IsNullOrWhiteSpace(reason)) requestedData["Reason"] = reason;
+                    if (!string.IsNullOrWhiteSpace(source)) requestedData["Source"] = source;
                 }
                 catch
                 {
-                    // If parsing fails, fall back to raw notes string.
                     displayRequestType = "Price Change";
                 }
             }
@@ -170,12 +209,31 @@ public class PermissionRequestsController : ControllerBase
                     var parts = new List<string>();
                     if (root.TryGetProperty("fullName", out var fnEl))
                         parts.Add("Name: " + (fnEl.GetString() ?? "—"));
+                    if (root.TryGetProperty("username", out var unEl2))
+                    { var v = unEl2.GetString(); if (!string.IsNullOrWhiteSpace(v)) parts.Add("Username: " + v); }
                     if (root.TryGetProperty("email", out var emEl))
                         parts.Add("Email: " + (emEl.GetString() ?? "—"));
                     if (root.TryGetProperty("contactNumber", out var cnEl))
                         parts.Add("Contact: " + (cnEl.GetString() ?? "—"));
                     if (parts.Count > 0)
                         notes = string.Join(" | ", parts);
+
+                    // Before/after comparison data — current values from DB user record
+                    usersById.TryGetValue(pr.RequestedBy, out var user);
+                    if (user != null)
+                    {
+                        currentData = new Dictionary<string, string>
+                        {
+                            ["Full Name"] = user.FullName ?? "—",
+                            ["Email"] = user.Email ?? "—",
+                            ["Contact Number"] = !string.IsNullOrWhiteSpace(user.ContactNumber) ? user.ContactNumber : "—",
+                        };
+                    }
+                    requestedData = new Dictionary<string, string>();
+                    if (root.TryGetProperty("fullName", out var rfnEl)) requestedData["Full Name"] = rfnEl.GetString() ?? "—";
+                    if (root.TryGetProperty("username", out var runEl)) { var v = runEl.GetString(); if (!string.IsNullOrWhiteSpace(v)) requestedData["Username"] = v; }
+                    if (root.TryGetProperty("email", out var remEl)) requestedData["Email"] = remEl.GetString() ?? "—";
+                    if (root.TryGetProperty("contactNumber", out var rcnEl)) requestedData["Contact Number"] = rcnEl.GetString() ?? "—";
                 }
                 catch
                 {
@@ -212,6 +270,24 @@ public class PermissionRequestsController : ControllerBase
                     }
                     if (parts.Count > 0)
                         notes = string.Join(" | ", parts);
+
+                    // Before/after comparison data — current values from DB company record
+                    companiesById.TryGetValue(pr.CompanyId, out var company);
+                    if (company != null)
+                    {
+                        currentData = new Dictionary<string, string>
+                        {
+                            ["Store Name"] = company.CompanyName ?? "—",
+                            ["Location"] = !string.IsNullOrWhiteSpace(company.Address) ? company.Address : "—",
+                            ["Status"] = company.Status ?? "—",
+                        };
+                    }
+                    requestedData = new Dictionary<string, string>();
+                    if (root.TryGetProperty("storeName", out var rsnEl)) requestedData["Store Name"] = rsnEl.GetString() ?? "—";
+                    if (root.TryGetProperty("storeCode", out var rscEl)) { var v = rscEl.GetString(); if (!string.IsNullOrWhiteSpace(v)) requestedData["Store Code"] = v; }
+                    if (root.TryGetProperty("location", out var rlocEl)) requestedData["Location"] = rlocEl.GetString() ?? "—";
+                    if (root.TryGetProperty("plan", out var rplanEl)) { var v = rplanEl.GetString(); if (!string.IsNullOrWhiteSpace(v)) requestedData["Plan"] = v; }
+                    if (root.TryGetProperty("status", out var rstEl)) { var v = rstEl.GetString(); if (!string.IsNullOrWhiteSpace(v)) requestedData["Status"] = v; }
                 }
                 catch
                 {
@@ -225,13 +301,30 @@ public class PermissionRequestsController : ControllerBase
                 RequestType = displayRequestType,
                 UserName = pr.RequestedByNavigation.FullName,
                 UserEmail = pr.RequestedByNavigation.Email,
+                UserRole = pr.RequestedByNavigation.Role ?? string.Empty,
                 Status = pr.Status,
                 CreatedAt = pr.CreatedAt,
                 Notes = notes,
+                CurrentData = currentData,
+                RequestedData = requestedData,
             });
         }
 
         return Ok(result);
+    }
+
+    /// <summary>
+    /// Get a single permission request by ID (used for polling status).
+    /// </summary>
+    [HttpGet("{id:int}")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<object>> GetById(int id, CancellationToken cancellationToken = default)
+    {
+        var pr = await _db.PermissionRequests.AsNoTracking()
+            .FirstOrDefaultAsync(p => p.RequestId == id, cancellationToken).ConfigureAwait(false);
+        if (pr == null) return NotFound();
+        return Ok(new { requestId = pr.RequestId, status = pr.Status });
     }
 
     /// <summary>
@@ -303,19 +396,26 @@ public class PermissionRequestsController : ControllerBase
                     {
                         var val = fnEl.GetString()?.Trim();
                         if (!string.IsNullOrEmpty(val))
-                            user.FullName = val;
+                            user.FullName = val.Length > 60 ? val.Substring(0, 60) : val;
                     }
                     if (root.TryGetProperty("email", out var emEl))
                     {
                         var val = emEl.GetString()?.Trim();
-                        if (!string.IsNullOrEmpty(val))
-                            user.Email = val;
+                        if (!string.IsNullOrEmpty(val) && val != user.Email)
+                        {
+                            // Check email uniqueness before applying
+                            var emailTaken = await _db.Users
+                                .AnyAsync(u => u.UserId != user.UserId && u.Email.Trim().ToLower() == val.ToLower(), cancellationToken)
+                                .ConfigureAwait(false);
+                            if (!emailTaken)
+                                user.Email = val.Length > 80 ? val.Substring(0, 80) : val;
+                        }
                     }
                     if (root.TryGetProperty("contactNumber", out var cnEl))
                     {
                         var val = cnEl.GetString()?.Trim();
                         if (val != null)
-                            user.ContactNumber = val.Length > 20 ? val.Substring(0, 20) : val;
+                            user.ContactNumber = val.Length > 11 ? val.Substring(0, 11) : val;
                     }
                 }
             }
@@ -369,7 +469,15 @@ public class PermissionRequestsController : ControllerBase
             }
         }
 
-        await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Microsoft.EntityFrameworkCore.DbUpdateException dbEx)
+        {
+            var inner = dbEx.InnerException?.Message ?? dbEx.Message;
+            return StatusCode(StatusCodes.Status400BadRequest, new { message = $"Could not save changes: {inner}" });
+        }
         return Ok();
     }
 }

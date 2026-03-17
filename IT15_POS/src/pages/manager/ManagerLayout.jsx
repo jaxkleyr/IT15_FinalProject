@@ -4,6 +4,10 @@
             navigation, navbar, notifications, and routed modules.
    ============================================================ */
 
+// Branding assets
+import poseraLogo from '../../assets/posera-logo.png'
+import poseraDark from '../../assets/posera-dark.png'
+
 // React hooks for manager layout state
 import { useState, useEffect, useRef } from 'react'
 
@@ -34,6 +38,7 @@ import {
 
 // Authentication + theming services
 import { authService } from '../../services/authService'
+import { poseraApiService } from '../../services/poseraApiService'
 import { themeService } from '../../services/themeService'
 // Manager toast and server health
 import { ManagerToastProvider, useManagerToast } from '../../contexts/ManagerToastContext'
@@ -278,6 +283,9 @@ function ManagerLayoutInner() {
   // Sidebar navigation state
   const [expandedGroup, setExpandedGroup] = useState(null)
   const [collapsed, setCollapsed] = useState(() => window.innerWidth <= 768)
+  const [theme, setTheme] = useState(() =>
+    document.documentElement.getAttribute('data-theme') || themeService.getTheme()
+  )
 
   // Subscription-based module access: enabled module keys for the
   // current company (shared with the owner subscription model).
@@ -294,12 +302,10 @@ function ManagerLayoutInner() {
   const [notificationsLoading, setNotificationsLoading] = useState(false)
 
   // Load notifications from API (filtered by notification preferences)
-  useEffect(() => {
-    let isMounted = true
+  function loadNotifications() {
     setNotificationsLoading(true)
     notificationsService.fetchNotifications()
       .then((list) => {
-        if (!isMounted) return
         setNotifications(list.map((n) => ({
           id: n.id,
           title: n.title,
@@ -309,9 +315,21 @@ function ManagerLayoutInner() {
           read: !!n.read,
         })))
       })
-      .catch(() => { if (isMounted) setNotifications([]) })
-      .finally(() => { if (isMounted) setNotificationsLoading(false) })
-    return () => { isMounted = false }
+      .catch(() => { setNotifications([]) })
+      .finally(() => { setNotificationsLoading(false) })
+  }
+
+  useEffect(() => {
+    loadNotifications()
+    window.addEventListener('posera_notification_prefs_updated', loadNotifications)
+    return () => window.removeEventListener('posera_notification_prefs_updated', loadNotifications)
+  }, [])
+
+  // Keep logo in sync when user toggles light/dark theme
+  useEffect(() => {
+    const handler = () => setTheme(themeService.getTheme())
+    window.addEventListener('posera-theme-changed', handler)
+    return () => window.removeEventListener('posera-theme-changed', handler)
   }, [])
 
   const path = getManagerPath(location.pathname)
@@ -342,7 +360,38 @@ function ManagerLayoutInner() {
   const pageTitle = pageTitles[path] || 'Manager Dashboard'
 
   const displayName = user?.name || user?.email || 'Manager'
-  const initial = (displayName || 'M').charAt(0).toUpperCase()
+  const username = (user?.email || displayName).split('@')[0]
+  const initial = username.charAt(0).toUpperCase()
+
+  const [profileImageUrl, setProfileImageUrl] = useState(() => {
+    try {
+      const uid = authService.getUserId()
+      return uid ? window.localStorage.getItem(`posera_profile_image_${uid}`) || null : null
+    } catch { return null }
+  })
+  useEffect(() => {
+    const handler = () => {
+      try {
+        const uid = authService.getUserId()
+        setProfileImageUrl(uid ? window.localStorage.getItem(`posera_profile_image_${uid}`) || null : null)
+      } catch { /* ignore */ }
+    }
+    window.addEventListener('posera_profile_image_updated', handler)
+    return () => window.removeEventListener('posera_profile_image_updated', handler)
+  }, [])
+
+  // Fetch profile image from backend on mount so it shows on any device
+  useEffect(() => {
+    const uid = authService.getUserId()
+    if (!uid) return
+    poseraApiService.get(`/api/users/${uid}`).then((res) => {
+      if (res.ok && res.data?.profileImageUrl) {
+        const url = res.data.profileImageUrl
+        try { window.localStorage.setItem(`posera_profile_image_${uid}`, url) } catch { /* ignore */ }
+        setProfileImageUrl(url)
+      }
+    }).catch(() => {})
+  }, [])
 
   // When opening the notifications dropdown, mark all notifications as read
   function toggleNotifications() {
@@ -480,12 +529,11 @@ function ManagerLayoutInner() {
       {/* Sidebar / manager navigation */}
       <aside className={`admin-sidebar ${collapsed ? 'collapsed' : ''}`}>
         <div className="admin-sidebar-brand">
-          <span className="admin-sidebar-logo">POSÉRA</span>
-          <span className="admin-sidebar-logo-mini">P</span>
-          <span className="admin-sidebar-role" title="Connected to Admin, Cashier, and Accounting">Manager</span>
-          {!collapsed && (
-            <p className="admin-sidebar-role-connections" style={{ margin: '6px 0 0', fontSize: 10, color: 'rgba(255,255,255,0.45)', lineHeight: 1.3 }}>Works with Admin · Cashier · Accounting</p>
-          )}
+          <img
+            src={theme === 'dark' ? poseraDark : poseraLogo}
+            alt="POSÉRA logo"
+            className="admin-sidebar-logo-image"
+          />
         </div>
 
         {/* Main navigation groups and links. Items belonging to modules
@@ -579,6 +627,11 @@ function ManagerLayoutInner() {
           })}
         </nav>
 
+        {/* Role indicator */}
+        <div className="sidebar-role-badge">
+          <div className="sidebar-role-dot" />
+          <span className="sidebar-role-label">Store Manager</span>
+        </div>
       </aside>
 
       {/* Main body: navbar + routed manager content */}
@@ -604,6 +657,9 @@ function ManagerLayoutInner() {
                 onClick={toggleNotifications}
               >
                 <Bell size={20} />
+                {notifications.filter((n) => !n.read).length > 0 && (
+                  <span className="admin-navbar-notif-badge">{notifications.filter((n) => !n.read).length}</span>
+                )}
               </button>
               {notificationsOpen && (
                 <>
@@ -648,8 +704,10 @@ function ManagerLayoutInner() {
                 aria-haspopup="true"
                 title="Account menu"
               >
-                <div className="admin-navbar-user-avatar">{initial}</div>
-                <span className="admin-navbar-user-email">{displayName}</span>
+                <div className="admin-navbar-user-avatar" style={profileImageUrl ? { padding: 0, overflow: 'hidden' } : {}}>
+                  {profileImageUrl ? <img src={profileImageUrl} alt="Profile" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }} /> : initial}
+                </div>
+                <span className="admin-navbar-user-email">{username}</span>
                 <ChevronDown size={16} className="admin-navbar-user-chevron" />
               </button>
               {profileMenuOpen && (

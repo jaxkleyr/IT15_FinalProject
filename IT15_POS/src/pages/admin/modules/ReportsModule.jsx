@@ -5,13 +5,14 @@
             Layout and toolbar match Owner/other report modules.
    ============================================================ */
 
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { CheckCircle2, DollarSign, FileDown, Loader2, RefreshCcw, TrendingUp, Users } from 'lucide-react'
 import { Card, SectionHeader } from '../AdminComponents'
 import { DateRangePicker } from '../DateRangePicker'
 import { EChartsBar, EChartsLine } from '../../../components/charts'
 import { poseraApiService } from '../../../services/poseraApiService'
 import { exportTableToPdf } from '../../../utils/exportPdf'
+import { useDashboardRefresh } from '../../../hooks/useDashboardRefresh'
 import '../admin-ui.css'
 import '../Reports.css'
 
@@ -41,6 +42,9 @@ export function ReportsModule({ type: reportTypeProp = 'rep-financial' }) {
   const [growth, setGrowth] = useState(null)
   const [health, setHealth] = useState(null)
   const [loading, setLoading] = useState(false)
+  const [pdfExportMode, setPdfExportMode] = useState(false)
+  // Incrementing this forces a re-fetch even when date range hasn't changed
+  const [refreshKey, setRefreshKey] = useState(0)
   const reportType = reportTypeProp
   const chartRefFinancial = useRef(null)
   const chartRefGrowth = useRef(null)
@@ -50,37 +54,38 @@ export function ReportsModule({ type: reportTypeProp = 'rep-financial' }) {
 
   const resetFilters = () => {
     setDateRange(getDefaultRange())
+    setRefreshKey((k) => k + 1)
   }
 
-  useEffect(() => {
-    if (reportType !== 'rep-financial') return
+  const fetchReport = useCallback(() => {
     setLoading(true)
-    poseraApiService.get(`/api/reports/financial?from=${from}&to=${to}`).then((res) => {
+    if (reportType === 'rep-financial') {
+      poseraApiService.get(`/api/reports/financial?from=${from}&to=${to}`).then((res) => {
+        setLoading(false)
+        if (res.ok && res.data) setFinancial(res.data)
+        else setFinancial(null)
+      }).catch(() => { setLoading(false); setFinancial(null) })
+    } else if (reportType === 'rep-growth') {
+      poseraApiService.get(`/api/reports/growth?from=${from}&to=${to}`).then((res) => {
+        setLoading(false)
+        if (res.ok && res.data) setGrowth(res.data)
+        else setGrowth(null)
+      }).catch(() => { setLoading(false); setGrowth(null) })
+    } else if (reportType === 'rep-health') {
+      poseraApiService.get('/api/reports/health').then((res) => {
+        setLoading(false)
+        if (res.ok && res.data) setHealth(res.data)
+        else setHealth(null)
+      }).catch(() => { setLoading(false); setHealth(null) })
+    } else {
       setLoading(false)
-      if (res.ok && res.data) setFinancial(res.data)
-      else setFinancial(null)
-    }).catch(() => { setLoading(false); setFinancial(null) })
+    }
   }, [reportType, from, to])
 
-  useEffect(() => {
-    if (reportType !== 'rep-growth') return
-    setLoading(true)
-    poseraApiService.get(`/api/reports/growth?from=${from}&to=${to}`).then((res) => {
-      setLoading(false)
-      if (res.ok && res.data) setGrowth(res.data)
-      else setGrowth(null)
-    }).catch(() => { setLoading(false); setGrowth(null) })
-  }, [reportType, from, to])
+  useEffect(() => { fetchReport() }, [fetchReport, refreshKey])
 
-  useEffect(() => {
-    if (reportType !== 'rep-health') return
-    setLoading(true)
-    poseraApiService.get('/api/reports/health').then((res) => {
-      setLoading(false)
-      if (res.ok && res.data) setHealth(res.data)
-      else setHealth(null)
-    }).catch(() => { setLoading(false); setHealth(null) })
-  }, [reportType])
+  // Refetch on tab focus and every 60s so the report stays current as new data arrives
+  useDashboardRefresh(fetchReport, { pollIntervalMs: 60000 })
 
   const renderContent = () => {
     switch (reportType) {
@@ -94,8 +99,12 @@ export function ReportsModule({ type: reportTypeProp = 'rep-financial' }) {
           )
         }
         const br = financial?.breakdown || [0, 0, 0, 0]
+        const taxRate = financial?.taxRatePercent ?? 12
         return (
           <div className="admin-animate-fade-in" style={{ paddingTop: 24 }}>
+            <p className="admin-report-info" style={{ marginBottom: 16 }}>
+              Tax is automatically deducted from gross revenue. Net Revenue = Gross Revenue − Taxes ({taxRate}% VAT).
+            </p>
             <div className="admin-stats-grid" style={{ marginBottom: 24 }}>
               <Card className="admin-stat-card admin-stat-card--box" hover>
                 <div className="admin-stat-card-row admin-stat-card-row--top">
@@ -106,14 +115,28 @@ export function ReportsModule({ type: reportTypeProp = 'rep-financial' }) {
               </Card>
               <Card className="admin-stat-card admin-stat-card--box" hover>
                 <div className="admin-stat-card-row admin-stat-card-row--top">
-                  <p className="admin-stat-label">Net Revenue</p>
+                  <p className="admin-stat-label">Sales Revenue</p>
+                  <div className="admin-stat-icon admin-stat-icon--emerald"><DollarSign size={20} /></div>
+                </div>
+                <h3 className="admin-stat-value">₱{Number(financial?.salesRevenue ?? 0).toLocaleString()}</h3>
+              </Card>
+              <Card className="admin-stat-card admin-stat-card--box" hover>
+                <div className="admin-stat-card-row admin-stat-card-row--top">
+                  <p className="admin-stat-label">Subscription Revenue</p>
+                  <div className="admin-stat-icon admin-stat-icon--blue"><DollarSign size={20} /></div>
+                </div>
+                <h3 className="admin-stat-value">₱{Number(financial?.subscriptionRevenue ?? 0).toLocaleString()}</h3>
+              </Card>
+              <Card className="admin-stat-card admin-stat-card--box" hover>
+                <div className="admin-stat-card-row admin-stat-card-row--top">
+                  <p className="admin-stat-label">Net Revenue (after tax)</p>
                   <div className="admin-stat-icon admin-stat-icon--blue"><DollarSign size={20} /></div>
                 </div>
                 <h3 className="admin-stat-value">₱{Number(financial?.netRevenue ?? 0).toLocaleString()}</h3>
               </Card>
               <Card className="admin-stat-card admin-stat-card--box" hover>
                 <div className="admin-stat-card-row admin-stat-card-row--top">
-                  <p className="admin-stat-label">Taxes Collected</p>
+                  <p className="admin-stat-label">Taxes Collected (auto-deducted)</p>
                   <div className="admin-stat-icon admin-stat-icon--indigo"><DollarSign size={20} /></div>
                 </div>
                 <h3 className="admin-stat-value">₱{Number(financial?.taxesCollected ?? 0).toLocaleString()}</h3>
@@ -128,7 +151,7 @@ export function ReportsModule({ type: reportTypeProp = 'rep-financial' }) {
             </div>
             <Card className="admin-report-chart-card">
               <div className="admin-report-chart-header"><h3>Financial Breakdown</h3></div>
-              <EChartsBar ref={chartRefFinancial} categories={['Gross Revenue', 'Net Revenue', 'Taxes', 'Payouts']} series={br.map((v) => Number(v))} height={280} valueFormatter="₱%sk" />
+              <EChartsBar ref={chartRefFinancial} categories={['Gross Revenue', 'Net Revenue', 'Taxes', 'Payouts']} series={br.map((v) => Number(v))} height={280} valueFormatter="₱%sk" theme={pdfExportMode ? 'light' : null} />
             </Card>
             <Card className="admin-report-chart-card" style={{ marginTop: 24 }}>
               <div className="admin-report-chart-header"><h3>Financial Summary (Data Table)</h3></div>
@@ -146,12 +169,20 @@ export function ReportsModule({ type: reportTypeProp = 'rep-financial' }) {
                       <td className="admin-table-cell" style={{ textAlign: 'right' }}>{Number(financial?.grossRevenue ?? 0).toLocaleString()}</td>
                     </tr>
                     <tr>
-                      <td className="admin-table-cell">Net Revenue</td>
-                      <td className="admin-table-cell" style={{ textAlign: 'right' }}>{Number(financial?.netRevenue ?? 0).toLocaleString()}</td>
+                      <td className="admin-table-cell">Sales Revenue</td>
+                      <td className="admin-table-cell" style={{ textAlign: 'right' }}>{Number(financial?.salesRevenue ?? 0).toLocaleString()}</td>
                     </tr>
                     <tr>
-                      <td className="admin-table-cell">Taxes Collected</td>
+                      <td className="admin-table-cell">Subscription Revenue</td>
+                      <td className="admin-table-cell" style={{ textAlign: 'right' }}>{Number(financial?.subscriptionRevenue ?? 0).toLocaleString()}</td>
+                    </tr>
+                    <tr>
+                      <td className="admin-table-cell">Taxes Collected ({taxRate}% VAT, auto-deducted)</td>
                       <td className="admin-table-cell" style={{ textAlign: 'right' }}>{Number(financial?.taxesCollected ?? 0).toLocaleString()}</td>
+                    </tr>
+                    <tr>
+                      <td className="admin-table-cell">Net Revenue (after tax)</td>
+                      <td className="admin-table-cell" style={{ textAlign: 'right' }}>{Number(financial?.netRevenue ?? 0).toLocaleString()}</td>
                     </tr>
                     <tr>
                       <td className="admin-table-cell">Pending Payouts</td>
@@ -201,7 +232,7 @@ export function ReportsModule({ type: reportTypeProp = 'rep-financial' }) {
             </div>
             <Card className="admin-report-chart-placeholder-card" style={{ padding: 16 }}>
               <h3 style={{ margin: '0 0 12px 0', fontSize: '1rem' }}>User Growth</h3>
-              <EChartsLine ref={chartRefGrowth} categories={labels.length ? labels : ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun']} series={series.length ? series : [0, 0, 0, 0, 0, 0]} height={260} />
+              <EChartsLine ref={chartRefGrowth} categories={labels.length ? labels : ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun']} series={series.length ? series : [0, 0, 0, 0, 0, 0]} height={260} theme={pdfExportMode ? 'light' : null} />
             </Card>
             <Card className="admin-report-chart-card" style={{ marginTop: 24 }}>
               <div className="admin-report-chart-header"><h3>Growth Summary (Data Table)</h3></div>
@@ -331,7 +362,7 @@ export function ReportsModule({ type: reportTypeProp = 'rep-financial' }) {
                     onApply={() => {}}
                     placeholder="Select date range"
                   />
-                  <button type="button" className="admin-btn admin-btn-secondary admin-toolbar-reset admin-toolbar-reset--icon" onClick={resetFilters} title="Reset">
+                  <button type="button" className="admin-btn admin-btn-secondary admin-toolbar-reset admin-toolbar-reset--icon" onClick={resetFilters} title="Refresh / Reset date">
                     <RefreshCcw size={18} />
                   </button>
                 </div>
@@ -343,10 +374,12 @@ export function ReportsModule({ type: reportTypeProp = 'rep-financial' }) {
                   type="button"
                   className="admin-btn admin-btn-primary admin-toolbar-export-pdf"
                   onClick={async () => {
+                    setPdfExportMode(true)
+                    await new Promise((r) => setTimeout(r, 400))
                     const getChartData = (ref, title) => {
                       try {
                         const inst = ref?.current?.getEchartsInstance?.()
-                        const url = inst ? inst.getDataURL({ type: 'png', pixelRatio: 2 }) : null
+                        const url = inst ? inst.getDataURL({ type: 'png', pixelRatio: 2, backgroundColor: '#ffffff' }) : null
                         return url ? { dataUrl: url, title } : null
                       } catch { return null }
                     }
@@ -357,10 +390,11 @@ export function ReportsModule({ type: reportTypeProp = 'rep-financial' }) {
                     const columns = ['Metric', 'Value']
                     let rows = []
                     if (reportType === 'rep-financial' && financial) {
+                      const tr = financial.taxRatePercent ?? 12
                       rows = [
                         ['Gross Revenue', `₱${Number(financial.grossRevenue ?? 0).toLocaleString()}`],
-                        ['Net Revenue', `₱${Number(financial.netRevenue ?? 0).toLocaleString()}`],
-                        ['Taxes Collected', `₱${Number(financial.taxesCollected ?? 0).toLocaleString()}`],
+                        ['Taxes Collected (' + tr + '% VAT, auto-deducted)', `₱${Number(financial.taxesCollected ?? 0).toLocaleString()}`],
+                        ['Net Revenue (after tax)', `₱${Number(financial.netRevenue ?? 0).toLocaleString()}`],
                         ['Pending Payouts', `₱${Number(financial.pendingPayouts ?? 0).toLocaleString()}`],
                         ['Date range', `${from} to ${to}`],
                       ]
@@ -389,6 +423,7 @@ export function ReportsModule({ type: reportTypeProp = 'rep-financial' }) {
                       filename: `admin-report-${reportType}.pdf`,
                       charts: chartOpts,
                     })
+                    setPdfExportMode(false)
                   }}
                 >
                   <FileDown size={18} /> Export to PDF

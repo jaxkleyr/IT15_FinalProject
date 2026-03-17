@@ -3,7 +3,7 @@
    PURPOSE: Transaction history module with filters, details
             modal, and per-transaction receipt printing.
    ============================================================ */
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Search,
@@ -25,6 +25,7 @@ import { managerApi } from '../../../services/managerApi'
 import { authService } from '../../../services/authService'
 import { exportTableToPdf } from '../../../utils/exportPdf'
 import { CashierBadge, getDefaultRange } from './_shared'
+import { POS_SALE_COMPLETED_EVENT } from '../../../hooks/useDashboardRefresh'
 import '../../admin/admin-ui.css'
 
 // --- Transaction Details Modal ---
@@ -264,7 +265,7 @@ export function TransactionsModule() {
   const navigate = useNavigate()
 
   // Fetch transactions from backend (reports/owner/transaction-oversight)
-  const fetchTransactions = () => {
+  const fetchTransactions = useCallback(() => {
     if (authService.getCompanyId() == null) {
       setTransactionsLoading(false)
       return
@@ -272,18 +273,31 @@ export function TransactionsModule() {
     setTransactionsLoading(true)
     const from = appliedRange.from || getDefaultRange().start?.toISOString().slice(0, 10)
     const to = appliedRange.to || getDefaultRange().end?.toISOString().slice(0, 10)
-    managerApi.getTransactions(from, to)
+    const userId = authService.getUserId()
+    managerApi.getTransactions(from, to, userId)
       .then((list) => setTransactionsData(Array.isArray(list) ? list.map(mapApiTransactionToRow) : []))
       .catch(() => setTransactionsData([]))
       .finally(() => setTransactionsLoading(false))
-  }
+  }, [appliedRange.from, appliedRange.to])
 
-  useEffect(() => { fetchTransactions() }, [appliedRange.from, appliedRange.to])
+  useEffect(() => { fetchTransactions() }, [fetchTransactions])
+  // 30-second polling to keep transaction list current
+  useEffect(() => {
+    const id = setInterval(fetchTransactions, 30000)
+    return () => clearInterval(id)
+  }, [fetchTransactions])
+  // Immediately refresh when a POS sale is completed
+  useEffect(() => {
+    const handler = () => fetchTransactions()
+    window.addEventListener(POS_SALE_COMPLETED_EVENT, handler)
+    return () => window.removeEventListener(POS_SALE_COMPLETED_EVENT, handler)
+  }, [fetchTransactions])
 
   // Commit the currently selected date range into simple string bounds and refetch
-  const applyFilters = () => {
-    const from = dateRange.start ? dateRange.start.toISOString().slice(0, 10) : ''
-    const to = dateRange.end ? dateRange.end.toISOString().slice(0, 10) : ''
+  const applyFilters = (range) => {
+    const r = range || dateRange
+    const from = r.start ? r.start.toISOString().slice(0, 10) : ''
+    const to = r.end ? r.end.toISOString().slice(0, 10) : ''
     setAppliedRange({ from, to })
   }
 

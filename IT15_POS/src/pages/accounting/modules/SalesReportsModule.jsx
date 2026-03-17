@@ -8,8 +8,10 @@ import { TableToolbar, useTableToolbar, DAILY_LABELS, MONTHLY_LABELS } from './_
 import { Card, SectionHeader } from '../../admin/AdminComponents'
 import { EChartsBar } from '../../../components/charts'
 import { managerApi } from '../../../services/managerApi'
-import { Loader2, RefreshCcw } from 'lucide-react'
+import { exportTableToPdf } from '../../../utils/exportPdf'
+import { Loader2 } from 'lucide-react'
 import '../../admin/admin-ui.css'
+import { usePagination, PaginationBar } from '../../admin/Pagination'
 
 function toDateStr(d) {
   if (!d) return ''
@@ -30,6 +32,9 @@ export function SalesReportsModule() {
     setError(null)
     try {
       const data = await managerApi.getSalesReport(from, to)
+      if (!data.avgTicketSize && data.totalRevenue && data.totalTransactions) {
+        data.avgTicketSize = Math.round(data.totalRevenue / data.totalTransactions)
+      }
       setReport(data)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load sales report.')
@@ -54,6 +59,7 @@ export function SalesReportsModule() {
   }))
   const bestCategory = report.categorySales?.length ? report.categorySales[0]?.category : '—'
   const totalRevenueFormatted = `₱${Number(report.totalRevenue || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })}`
+  const pg = usePagination(monthlyData.length)
 
   return (
     <div className="admin-module admin-animate-fade-in">
@@ -63,7 +69,7 @@ export function SalesReportsModule() {
       />
       {error && <div className="admin-alert admin-alert-danger" style={{ marginBottom: 16 }}>{error}</div>}
       <Card className="admin-table-card" style={{ marginBottom: 24 }}>
-        <TableToolbar searchTerm={toolbar.searchTerm} onSearchChange={toolbar.setSearchTerm} searchPlaceholder="Search sales data..." dateRange={toolbar.dateRange} onDateRangeChange={toolbar.setDateRange} filterOpen={toolbar.filterOpen} onFilterToggle={() => toolbar.setFilterOpen((o) => !o)} filterRef={toolbar.filterRef} filterOptions={toolbar.statusOptions} filterValue={toolbar.statusFilter} onFilterSelect={toolbar.setStatusFilter} onApplyFilter={toolbar.applyFilter} onResetAll={toolbar.resetAll} periodOptions={toolbar.periodOptions} periodValue={toolbar.period} onPeriodSelect={toolbar.setPeriod} />
+        <TableToolbar searchTerm={toolbar.searchTerm} onSearchChange={toolbar.setSearchTerm} searchPlaceholder="Search sales data..." dateRange={toolbar.dateRange} onDateRangeChange={toolbar.setDateRange} filterOpen={toolbar.filterOpen} onFilterToggle={() => toolbar.setFilterOpen((o) => !o)} filterRef={toolbar.filterRef} filterOptions={toolbar.statusOptions} filterValue={toolbar.statusFilter} onFilterSelect={toolbar.setStatusFilter} onApplyFilter={toolbar.applyFilter} onResetAll={toolbar.resetAll} periodOptions={toolbar.periodOptions} periodValue={toolbar.period} onPeriodSelect={toolbar.setPeriod} onExportPdf={async () => { const columns = ['Period', 'Total Sales', 'Transactions', 'Avg. Ticket', 'Growth']; const rows = monthlyData.map((m) => [m.month, m.sales, String(m.transactions), m.avgTicket, m.growth]); await exportTableToPdf({ title: 'Sales Reports', subtitle: `Exported ${new Date().toLocaleString()} • ${toolbar.period}`, columns, rows, filename: 'accounting-sales-reports.pdf' }); }} />
       </Card>
       {loading && !report.weeklySales?.length ? (
         <Card className="admin-card"><div style={{ textAlign: 'center', padding: 48 }}><Loader2 size={32} className="animate-spin" /> Loading report…</div></Card>
@@ -114,7 +120,7 @@ export function SalesReportsModule() {
             <tbody>
               {monthlyData.length === 0 ? (
                 <tr><td colSpan={5} style={{ textAlign: 'center', padding: 32, color: 'rgba(255,255,255,0.5)' }}>No sales data for the selected period.</td></tr>
-              ) : monthlyData.map((m) => (
+              ) : pg.slice(monthlyData).map((m) => (
                 <tr key={m.month}>
                   <td style={{ fontWeight: 600 }}>{m.month}</td>
                   <td style={{ fontWeight: 600 }}>{m.sales}</td>
@@ -126,7 +132,66 @@ export function SalesReportsModule() {
             </tbody>
           </table>
         </div>
+        <PaginationBar page={pg.page} totalPages={pg.totalPages} setPage={pg.setPage} onPrev={pg.goPrev} onNext={pg.goNext} />
       </Card>
+
+      {/* Category Sales Breakdown */}
+      {(report.categorySales || []).length > 0 && (
+        <Card className="admin-table-card" style={{ marginTop: 24 }}>
+          <div style={{ padding: '16px 20px 8px', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+            <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 600, color: 'rgba(255,255,255,0.9)' }}>Sales by Category</h3>
+          </div>
+          <div className="admin-table-wrap">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Category</th>
+                  <th>Revenue</th>
+                  <th>% of Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(report.categorySales || []).map((c, i) => (
+                  <tr key={`${c.category}-${i}`}>
+                    <td style={{ fontWeight: 600 }}>{c.category}</td>
+                    <td style={{ fontWeight: 600 }}>₱{Number(c.amount || c.revenue || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })}</td>
+                    <td>{c.pct ?? 0}%</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+
+      {/* Top Products */}
+      {(report.topProducts || []).length > 0 && (
+        <Card className="admin-table-card" style={{ marginTop: 24 }}>
+          <div style={{ padding: '16px 20px 8px', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+            <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 600, color: 'rgba(255,255,255,0.9)' }}>Top Products</h3>
+          </div>
+          <div className="admin-table-wrap">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Product</th>
+                  <th>Revenue</th>
+                  <th>Units Sold</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(report.topProducts || []).map((p, i) => (
+                  <tr key={p.name ?? i}>
+                    <td style={{ fontWeight: 600 }}>{p.name}</td>
+                    <td style={{ fontWeight: 600 }}>₱{Number(p.revenue || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })}</td>
+                    <td>{p.quantity ?? p.sold ?? '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
       </>
       )}
     </div>

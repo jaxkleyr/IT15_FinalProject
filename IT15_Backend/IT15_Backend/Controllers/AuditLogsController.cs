@@ -1,11 +1,13 @@
 using IT15_Backend.Data;
 using IT15_Backend.DTOs;
 using IT15_Backend.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace IT15_Backend.Controllers;
 
+[Authorize]
 [ApiController]
 [Route("api/auditlogs")]
 public class AuditLogsController : ControllerBase
@@ -43,7 +45,7 @@ public class AuditLogsController : ControllerBase
             ModuleName = (request.ModuleName ?? "").Trim().Length > 0 ? request.ModuleName!.Trim() : "Settings",
             SubmoduleName = string.IsNullOrWhiteSpace(request.SubmoduleName) ? null : request.SubmoduleName.Trim(),
             ActionType = request.ActionType.Trim(),
-            ReferenceId = null,
+            ReferenceId = request.ReferenceId,
             Details = string.IsNullOrWhiteSpace(request.Details) ? null : request.Details.Trim(),
             CreatedAt = DateTime.UtcNow,
         });
@@ -131,4 +133,5 @@ public class AuditEventRequest
     public string? SubmoduleName { get; set; }
     public string? ActionType { get; set; }
     public string? Details { get; set; }
+    public int? ReferenceId { get; set; }
 }

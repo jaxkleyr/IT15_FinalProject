@@ -6,7 +6,9 @@ import React, { useState, useEffect } from 'react'
 import { Check, CheckCircle2, X, XCircle, FileSearch } from 'lucide-react'
 import { ManagerBadge, TableToolbar, useTableToolbar } from './_shared'
 import { Card, SectionHeader } from '../../admin/AdminComponents'
+import { usePagination, PaginationBar } from '../../admin/Pagination'
 import { managerApi } from '../../../services/managerApi'
+import { activityLogger } from '../../../services/activityLogger'
 import { useManagerToast } from '../../../contexts/ManagerToastContext'
 import { exportTableToPdf } from '../../../utils/exportPdf'
 import '../../admin/admin-ui.css'
@@ -16,9 +18,11 @@ const REFUND_REFRESH_MS = 20000
 export function RefundVoidRequestModule() {
   const { showError, showSuccess } = useManagerToast()
   const [requests, setRequests] = useState([])
+  const [viewRequest, setViewRequest] = useState(null)
+  const tb = useTableToolbar(['All', 'Pending', 'Approved', 'Rejected'])
 
   const fetchRefunds = React.useCallback(() => {
-    managerApi.getRefundVoidRequests()
+    managerApi.getRefundVoidRequests(null, tb.appliedFrom || null, tb.appliedTo || null)
       .then((list) => {
         const arr = Array.isArray(list) ? list : []
         setRequests(arr.map((r) => {
@@ -30,7 +34,7 @@ export function RefundVoidRequestModule() {
       .catch((err) => {
         showError(err && err.message ? err.message : 'Failed to load refund/void requests.')
       })
-  }, [showError])
+  }, [showError, tb.appliedFrom, tb.appliedTo])
 
   useEffect(() => {
     fetchRefunds()
@@ -40,9 +44,6 @@ export function RefundVoidRequestModule() {
     const t = setInterval(fetchRefunds, REFUND_REFRESH_MS)
     return () => clearInterval(t)
   }, [fetchRefunds])
-
-  const [viewRequest, setViewRequest] = useState(null)
-  const tb = useTableToolbar(['All', 'Pending', 'Approved', 'Rejected'])
 
   const statusOrder = { Pending: 0, Approved: 1, Rejected: 2 }
   const filtered = requests
@@ -57,12 +58,15 @@ export function RefundVoidRequestModule() {
       return true
     })
     .sort((a, b) => (statusOrder[a.status] ?? 3) - (statusOrder[b.status] ?? 3) || (new Date(b.requested_at || 0) - new Date(a.requested_at || 0)))
+  const pg = usePagination(filtered.length)
 
   const refId = (req) => String(req.request_id).replace(/^RV-/, '')
   const isPending = (req) => (req && (req.rawStatus || (req.status || '').toString().toLowerCase())) === 'pending'
   const isApprovedAwaitingAccounting = (req) => (req && (req.rawStatus || (req.status || '').toString().toLowerCase())) === 'approved'
   const handleApprove = (req) => {
+    if (!window.confirm('Approve this refund/void request?')) return
     managerApi.approveRefundVoid(refId(req)).then(() => {
+      activityLogger.logApproval('APPROVE', 'Refund', refId(req), `Approved refund/void request ${req.request_id || refId(req)}`)
       setViewRequest(null)
       showSuccess('Request approved.')
       fetchRefunds()
@@ -72,7 +76,9 @@ export function RefundVoidRequestModule() {
     })
   }
   const handleReject = (req) => {
+    if (!window.confirm('Reject this refund/void request?')) return
     managerApi.rejectRefundVoid(refId(req)).then(() => {
+      activityLogger.logApproval('REJECT', 'Refund', refId(req), `Rejected refund/void request ${req.request_id || refId(req)}`)
       setViewRequest(null)
       showSuccess('Request rejected.')
       fetchRefunds()
@@ -82,7 +88,10 @@ export function RefundVoidRequestModule() {
     })
   }
 
-  const pendingCount = requests.filter(r => (r.status || '').toLowerCase() === 'pending').length
+  const pendingCount = requests.filter(r => (r.rawStatus || '') === 'pending').length
+  const approvedCount = requests.filter(r => (r.rawStatus || '') === 'approved').length
+  const paidCount = requests.filter(r => (r.rawStatus || '') === 'paid').length
+  const rejectedCount = requests.filter(r => (r.rawStatus || '') === 'rejected').length
 
   return (
     <div className="admin-module admin-animate-fade-in">
@@ -103,7 +112,7 @@ export function RefundVoidRequestModule() {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
             <div>
               <p className="admin-stat-label">Approved</p>
-              <h3 className="admin-stat-value" style={{ marginTop: 8, color: 'rgba(34,197,94,0.95)' }}>{requests.filter(r => r.status === 'Approved').length}</h3>
+              <h3 className="admin-stat-value" style={{ marginTop: 8, color: 'rgba(34,197,94,0.95)' }}>{approvedCount}</h3>
             </div>
           </div>
         </Card>
@@ -111,7 +120,7 @@ export function RefundVoidRequestModule() {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
             <div>
               <p className="admin-stat-label">Paid</p>
-              <h3 className="admin-stat-value" style={{ marginTop: 8, color: 'rgba(96,165,250,0.95)' }}>{requests.filter(r => r.status === 'Paid').length}</h3>
+              <h3 className="admin-stat-value" style={{ marginTop: 8, color: 'rgba(96,165,250,0.95)' }}>{paidCount}</h3>
             </div>
           </div>
           <p style={{ marginTop: 8, fontSize: '0.75rem', color: 'rgba(255,255,255,0.5)' }}>Accounting finalized</p>
@@ -120,7 +129,7 @@ export function RefundVoidRequestModule() {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
             <div>
               <p className="admin-stat-label">Rejected</p>
-              <h3 className="admin-stat-value" style={{ marginTop: 8, color: 'rgba(239,68,68,0.95)' }}>{requests.filter(r => r.status === 'Rejected').length}</h3>
+              <h3 className="admin-stat-value" style={{ marginTop: 8, color: 'rgba(239,68,68,0.95)' }}>{rejectedCount}</h3>
             </div>
           </div>
         </Card>
@@ -168,7 +177,7 @@ export function RefundVoidRequestModule() {
             <tbody>
               {filtered.length === 0 ? (
                 <tr><td colSpan={9} style={{ textAlign: 'center', padding: 32, color: 'rgba(255,255,255,0.4)' }}>No requests found.</td></tr>
-              ) : filtered.map((req) => (
+              ) : pg.slice(filtered).map((req) => (
                 <tr key={req.request_id}>
                   <td className="admin-table-name" style={{ fontFamily: 'monospace' }}>{req.request_id}</td>
                   <td className="admin-table-cell">#{req.sale_id}</td>
@@ -183,19 +192,19 @@ export function RefundVoidRequestModule() {
                       <button type="button" className="admin-icon-btn admin-btn-view" title="View" onClick={() => setViewRequest(req)}><FileSearch size={18} /></button>
                       <button
                         type="button"
-                        className="admin-icon-btn admin-btn-approve"
-                        title="Approve"
+                        className={`admin-icon-btn admin-btn-approve ${req.status !== 'Pending' ? 'admin-btn-action-done' : ''}`}
+                        title={req.status === 'Pending' ? 'Approve' : 'Already resolved'}
                         disabled={req.status !== 'Pending'}
-                        onClick={() => handleApprove(req)}
+                        onClick={() => req.status === 'Pending' && handleApprove(req)}
                       >
                         <CheckCircle2 size={18} />
                       </button>
                       <button
                         type="button"
-                        className="admin-icon-btn admin-btn-reject"
-                        title="Reject"
+                        className={`admin-icon-btn admin-btn-reject ${req.status !== 'Pending' ? 'admin-btn-action-done' : ''}`}
+                        title={req.status === 'Pending' ? 'Reject' : 'Already resolved'}
                         disabled={req.status !== 'Pending'}
-                        onClick={() => handleReject(req)}
+                        onClick={() => req.status === 'Pending' && handleReject(req)}
                       >
                         <XCircle size={18} />
                       </button>
@@ -206,6 +215,7 @@ export function RefundVoidRequestModule() {
             </tbody>
           </table>
         </div>
+        <PaginationBar page={pg.page} totalPages={pg.totalPages} setPage={pg.setPage} onPrev={pg.goPrev} onNext={pg.goNext} />
       </Card>
 
       {viewRequest && (
@@ -226,8 +236,6 @@ export function RefundVoidRequestModule() {
             </div>
             <div className="admin-modal-footer">
               <button type="button" className="admin-btn admin-btn-secondary" onClick={() => setViewRequest(null)}>Close</button>
-              <button type="button" className="admin-btn admin-btn-danger" onClick={() => handleReject(viewRequest)} disabled={!isPending(viewRequest)}><XCircle size={16} /> Reject</button>
-              <button type="button" className="admin-btn admin-btn-activate" onClick={() => handleApprove(viewRequest)} disabled={!isPending(viewRequest)}><CheckCircle2 size={16} /> Approve</button>
             </div>
           </div>
         </div>

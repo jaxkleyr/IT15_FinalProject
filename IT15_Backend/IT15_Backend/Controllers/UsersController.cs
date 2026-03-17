@@ -1,11 +1,13 @@
 using IT15_Backend.Data;
 using IT15_Backend.DTOs;
 using IT15_Backend.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace IT15_Backend.Controllers;
 
+[Authorize]
 [ApiController]
 [Route("api/users")]
 public class UsersController : ControllerBase
@@ -71,6 +73,7 @@ public class UsersController : ControllerBase
                     ContactNumber = u.ContactNumber,
                     Role = u.Role ?? "",
                     IsActive = u.IsActive,
+                    ProfileImageUrl = u.ProfileImageUrl,
                     CreatedAt = u.CreatedAt,
                 })
                 .ToListAsync(cancellationToken)
@@ -147,6 +150,7 @@ public class UsersController : ControllerBase
             ContactNumber = user.ContactNumber,
             Role = user.Role,
             IsActive = user.IsActive,
+            ProfileImageUrl = user.ProfileImageUrl,
             CreatedAt = user.CreatedAt,
         });
     }
@@ -185,6 +189,8 @@ public class UsersController : ControllerBase
             user.Role = request.Role.Trim();
         if (request.IsActive.HasValue)
             user.IsActive = request.IsActive.Value;
+        if (request.ProfileImageUrl != null)
+            user.ProfileImageUrl = request.ProfileImageUrl.Length == 0 ? null : request.ProfileImageUrl.Trim();
 
         await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
@@ -213,6 +219,7 @@ public class UsersController : ControllerBase
             ContactNumber = user.ContactNumber,
             Role = user.Role,
             IsActive = user.IsActive,
+            ProfileImageUrl = user.ProfileImageUrl,
             CreatedAt = user.CreatedAt,
         });
     }
@@ -240,6 +247,34 @@ public class UsersController : ControllerBase
             ContactNumber = user.ContactNumber,
             Role = user.Role,
             IsActive = user.IsActive,
+            ProfileImageUrl = user.ProfileImageUrl,
+            CreatedAt = user.CreatedAt,
+        });
+    }
+
+    /// <summary>
+    /// Get a single user by ID. Used by Settings pages to load live profile data.
+    /// </summary>
+    [HttpGet("{id:int}")]
+    [ProducesResponseType(typeof(UserListItemDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<UserListItemDto>> GetById(int id, CancellationToken cancellationToken = default)
+    {
+        var user = await _db.Users
+            .AsNoTracking()
+            .FirstOrDefaultAsync(u => u.UserId == id, cancellationToken)
+            .ConfigureAwait(false);
+        if (user == null) return NotFound();
+
+        return Ok(new UserListItemDto
+        {
+            UserId = user.UserId,
+            FullName = user.FullName,
+            Email = user.Email,
+            ContactNumber = user.ContactNumber,
+            Role = user.Role,
+            IsActive = user.IsActive,
+            ProfileImageUrl = user.ProfileImageUrl,
             CreatedAt = user.CreatedAt,
         });
     }

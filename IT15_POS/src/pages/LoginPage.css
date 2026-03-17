@@ -62,13 +62,13 @@ html {
   overflow-y: auto;
 }
 
-/* Slightly darker, richer brown/violet mix for registration card */
+/* Registration card: follow system dark theme, less colorful than login */
 .register-page .login-panel {
   background:
     linear-gradient(
-      145deg,
-      rgba(90, 52, 32, 0.97),
-      rgba(48, 30, 82, 0.98)
+      140deg,
+      rgba(7, 10, 20, 0.98),
+      rgba(15, 23, 42, 0.98)
     );
 }
 
@@ -275,6 +275,16 @@ html {
   overflow-y: auto;
   overflow-x: hidden;
   min-height: 0;
+}
+
+/* Hide scrollbars but keep scrolling (Windows/macOS/Linux) */
+.login-panel {
+  -ms-overflow-style: none; /* IE/Edge Legacy */
+  scrollbar-width: none; /* Firefox */
+}
+.login-panel::-webkit-scrollbar {
+  width: 0;
+  height: 0;
 }
 
 /* Form fills panel; scrolling is on .login-panel */
@@ -582,6 +592,81 @@ html {
   text-decoration: underline;
 }
 
+.link-button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.86);
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.link-button:hover {
+  color: rgba(255, 255, 255, 0.96);
+}
+
+.select-input {
+  appearance: none;
+  background-image:
+    linear-gradient(45deg, transparent 50%, rgba(255, 255, 255, 0.70) 50%),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.70) 50%, transparent 50%);
+  background-position:
+    calc(100% - 18px) calc(50% - 2px),
+    calc(100% - 12px) calc(50% - 2px);
+  background-size: 6px 6px, 6px 6px;
+  background-repeat: no-repeat;
+  padding-right: 36px;
+  color-scheme: dark;
+}
+
+.select-input option {
+  background: #1a1a2e;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.legal-section {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 14px;
+  padding: 12px 12px;
+}
+
+.legal-section[open] {
+  background: rgba(255, 255, 255, 0.075);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.legal-summary {
+  cursor: pointer;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.92);
+  list-style: none;
+}
+
+.legal-section > summary::-webkit-details-marker {
+  display: none;
+}
+
+.legal-box {
+  margin-top: 10px;
+}
+
+.legal-list {
+  margin: 0;
+  padding-left: 18px;
+  color: rgba(255, 255, 255, 0.78);
+  display: grid;
+  gap: 8px;
+}
+
+.legal-note {
+  margin: 10px 0 0;
+  color: rgba(255, 255, 255, 0.70);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
 /* ----------------------------------------------------------
    SECTION: Primary button, social buttons & trust row
    ---------------------------------------------------------- */
@@ -843,6 +928,16 @@ html {
     padding: 4px 6px;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
+  }
+
+  /* Hide horizontal scrollbar (still scrollable) */
+  .stepper {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .stepper::-webkit-scrollbar {
+    width: 0;
+    height: 0;
   }
   .stepper-item {
     font-size: 0.72rem;

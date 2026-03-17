@@ -38,6 +38,9 @@ function applyTheme(theme) {
   const root = document.documentElement
   root.setAttribute('data-theme', theme)
   root.style.colorScheme = theme
+  try {
+    window.dispatchEvent(new CustomEvent('posera-theme-changed', { detail: theme }))
+  } catch { /* ignore */ }
 }
 
 export const themeService = {

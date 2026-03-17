@@ -1,3 +1,30 @@
+import { useState, useEffect } from 'react'
+
+/**
+ * Reactive hook: returns the current resolved theme string ('light' | 'dark')
+ * and re-renders the consumer whenever the user switches themes.
+ * Listens to the 'posera-theme-changed' event dispatched by themeService.
+ */
+export function useResolvedTheme() {
+  const [resolved, setResolved] = useState(
+    () => document.documentElement.getAttribute('data-theme') || 'dark'
+  )
+  useEffect(() => {
+    const onThemeChange = (e) => setResolved(e.detail || document.documentElement.getAttribute('data-theme') || 'dark')
+    window.addEventListener('posera-theme-changed', onThemeChange)
+    // Also watch for direct attribute mutations (e.g. SSR hydration)
+    const observer = new MutationObserver(() => {
+      setResolved(document.documentElement.getAttribute('data-theme') || 'dark')
+    })
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+    return () => {
+      window.removeEventListener('posera-theme-changed', onThemeChange)
+      observer.disconnect()
+    }
+  }, [])
+  return resolved
+}
+
 /**
  * ECharts theme colors for dark/light mode (purple aesthetic).
  * Use with document.documentElement.getAttribute('data-theme') or pass 'light'|'dark'.

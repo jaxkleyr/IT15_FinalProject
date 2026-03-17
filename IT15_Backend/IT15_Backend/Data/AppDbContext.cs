@@ -18,6 +18,8 @@ public partial class AppDbContext : DbContext
     {
     }
 
+    public virtual DbSet<AccountingRecord> AccountingRecords { get; set; }
+
     public virtual DbSet<AccountingTransaction> AccountingTransactions { get; set; }
 
     public virtual DbSet<AuditLog> AuditLogs { get; set; }
@@ -106,6 +108,13 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.TransactionType)
                 .HasMaxLength(20)
                 .HasColumnName("transaction_type");
+            entity.Property(e => e.Status)
+                .HasMaxLength(20)
+                .HasColumnName("status")
+                .HasDefaultValue("approved");
+            entity.Property(e => e.Description).HasMaxLength(500).HasColumnName("description");
+            entity.Property(e => e.Justification).HasMaxLength(1000).HasColumnName("justification");
+            entity.Property(e => e.AuthorizedBy).HasMaxLength(100).HasColumnName("authorized_by");
 
             entity.HasOne(d => d.Company).WithMany(p => p.AccountingTransactions)
                 .HasForeignKey(d => d.CompanyId)
@@ -156,6 +165,11 @@ public partial class AppDbContext : DbContext
                 .HasMaxLength(40)
                 .HasColumnName("brand_name");
             entity.Property(e => e.CompanyId).HasColumnName("company_id");
+
+            entity.Property(e => e.CreatedAt)
+                .HasColumnName("created_at")
+                .HasDefaultValueSql("(getutcdate())");
+
             entity.Property(e => e.Status)
                 .HasMaxLength(20)
                 .HasDefaultValue("active")
@@ -194,6 +208,9 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.Variance)
                 .HasColumnType("decimal(10, 2)")
                 .HasColumnName("variance");
+            entity.Property(e => e.VerifiedStatus).HasMaxLength(20).HasColumnName("verified_status");
+            entity.Property(e => e.VerifiedByName).HasMaxLength(100).HasColumnName("verified_by_name");
+            entity.Property(e => e.VerifiedAt).HasColumnName("verified_at");
 
             entity.HasOne(d => d.User).WithMany(p => p.CashSessions)
                 .HasForeignKey(d => d.UserId)
@@ -213,6 +230,11 @@ public partial class AppDbContext : DbContext
                 .HasMaxLength(500)
                 .HasColumnName("description");
             entity.Property(e => e.CompanyId).HasColumnName("company_id");
+
+            entity.Property(e => e.CreatedAt)
+                .HasColumnName("created_at")
+                .HasDefaultValueSql("(getutcdate())");
+
             entity.Property(e => e.Status)
                 .HasMaxLength(20)
                 .HasDefaultValue("active")
@@ -231,7 +253,7 @@ public partial class AppDbContext : DbContext
 
             entity.Property(e => e.CompanyId).HasColumnName("company_id");
             entity.Property(e => e.Address)
-                .HasMaxLength(100)
+                .HasMaxLength(255)
                 .HasColumnName("address");
             entity.Property(e => e.CompanyName)
                 .HasMaxLength(50)
@@ -310,6 +332,7 @@ public partial class AppDbContext : DbContext
                 .HasMaxLength(20)
                 .HasColumnName("payment_method");
             entity.Property(e => e.ReceiptAttached).HasColumnName("receipt_attached");
+            entity.Property(e => e.ReceiptUrl).HasMaxLength(500).HasColumnName("receipt_url");
             entity.Property(e => e.Status)
                 .HasMaxLength(20)
                 .HasColumnName("status");
@@ -440,6 +463,7 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.Type)
                 .HasMaxLength(20)
                 .HasColumnName("type");
+            entity.Property(e => e.ReceiptUrl).HasMaxLength(500).HasColumnName("receipt_url");
 
             entity.HasOne(d => d.ApprovedByNavigation).WithMany(p => p.PettyCashTransactionApprovedByNavigations)
                 .HasForeignKey(d => d.ApprovedBy)
@@ -517,6 +541,11 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.TotalAmount)
                 .HasColumnType("decimal(10, 2)")
                 .HasColumnName("total_amount");
+
+            // Some deployed databases do not yet have the received_at column.
+            // Ignore this property at the EF mapping level so queries do not
+            // reference a non-existent column, avoiding runtime SQL errors.
+            entity.Ignore(e => e.ReceivedAt);
 
             entity.HasOne(d => d.Company).WithMany(p => p.PurchaseOrders)
                 .HasForeignKey(d => d.CompanyId)
@@ -708,9 +737,15 @@ public partial class AppDbContext : DbContext
                 .HasMaxLength(100)
                 .HasColumnName("address");
             entity.Property(e => e.CompanyId).HasColumnName("company_id");
-            entity.Property(e => e.ContactInfo)
-                .HasMaxLength(80)
-                .HasColumnName("contact_info");
+            entity.Property(e => e.ContactPerson)
+                .HasMaxLength(100)
+                .HasColumnName("contact_person");
+            entity.Property(e => e.Email)
+                .HasMaxLength(100)
+                .HasColumnName("email");
+            entity.Property(e => e.ContactNumber)
+                .HasMaxLength(30)
+                .HasColumnName("contact_number");
             entity.Property(e => e.Status)
                 .HasMaxLength(20)
                 .HasDefaultValue("active")
@@ -718,6 +753,9 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.SupplierName)
                 .HasMaxLength(60)
                 .HasColumnName("supplier_name");
+            entity.Property(e => e.CreatedAt)
+                .HasDefaultValueSql("(getutcdate())")
+                .HasColumnName("created_at");
 
             entity.HasOne(d => d.Company).WithMany(p => p.Suppliers)
                 .HasForeignKey(d => d.CompanyId)
@@ -847,6 +885,16 @@ public partial class AppDbContext : DbContext
                 .HasForeignKey(d => d.CompanyId)
                 .OnDelete(DeleteBehavior.SetNull)
                 .HasConstraintName("FK_Users_Company");
+        });
+
+        modelBuilder.Entity<AccountingRecord>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.ToTable("AccountingRecords");
+            entity.HasIndex(e => new { e.CompanyId, e.RecordKey }).IsUnique();
+            entity.Property(e => e.RecordKey).HasMaxLength(100).IsRequired();
+            entity.Property(e => e.Data).HasColumnType("nvarchar(max)").HasDefaultValue("[]");
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("getutcdate()");
         });
 
         OnModelCreatingPartial(modelBuilder);

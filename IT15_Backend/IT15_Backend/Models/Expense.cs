@@ -21,6 +21,8 @@ public partial class Expense
 
     public bool ReceiptAttached { get; set; }
 
+    public string? ReceiptUrl { get; set; }
+
     public string Status { get; set; } = null!;
 
     public int CreatedBy { get; set; }

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace IT15_Backend.Controllers;
@@ -5,6 +6,7 @@ namespace IT15_Backend.Controllers;
 /// <summary>
 /// Simple connectivity check so the frontend can verify it is talking to the backend.
 /// </summary>
+[AllowAnonymous]
 [ApiController]
 [Route("api")]
 public class HealthController : ControllerBase

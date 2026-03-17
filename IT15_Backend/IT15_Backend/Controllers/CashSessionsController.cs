@@ -1,10 +1,12 @@
 using IT15_Backend.Data;
 using IT15_Backend.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace IT15_Backend.Controllers;
 
+[Authorize]
 [ApiController]
 [Route("api/cashsessions")]
 public class CashSessionsController : ControllerBase
@@ -237,8 +239,8 @@ public class CashSessionsController : ControllerBase
         }
         else
         {
-            // No open session: return zeros so UI does not show misleading "today" numbers from a past session
-            return Ok(new { cash_sales_today = 0m, refunds_today = 0m });
+            // No open session: fall back to today's UTC midnight so stats remain visible after session close
+            rangeStart = now.Date;
         }
 
         // Session-scoped: only CASH sales and APPROVED refunds in this session window (same logic as close)
@@ -251,7 +253,8 @@ public class CashSessionsController : ControllerBase
 
         var refundsToday = await _db.Refunds
             .Include(r => r.Sale)
-            .Where(r => r.Sale.CashierId == userId.Value && r.Sale.CompanyId == cid && r.Status == "approved"
+            .Where(r => r.Sale.CashierId == userId.Value && r.Sale.CompanyId == cid
+                && (r.Status == "approved" || r.Status == "paid")
                 && r.CreatedAt >= rangeStart && r.CreatedAt <= now)
             .SumAsync(r => r.Amount, cancellationToken)
             .ConfigureAwait(false);

@@ -243,18 +243,27 @@ export function RefundModule() {
     }
   }, [location.state?.prefillSaleId, location.pathname])
 
+  const showRefundToast = (msg) => {
+    setRefundToast(msg); setRefundToastExiting(false)
+    setTimeout(() => setRefundToastExiting(true), 4000)
+    setTimeout(() => setRefundToast(null), 4500)
+  }
+
   const fetchRefunds = useCallback(() => {
     if (authService.getCompanyId() == null) {
       setRefundsLoading(false)
       return
     }
     setRefundsLoading(true)
-    managerApi.getRefundVoidRequests()
+    managerApi.getRefundVoidRequests(authService.getUserId())
       .then((list) => {
         setRefundsData(Array.isArray(list) ? list.map(mapApiRefundToRow) : [])
         setLastRefreshedAt(new Date())
       })
-      .catch(() => setRefundsData([]))
+      .catch((err) => {
+        setRefundsData([])
+        showRefundToast(err?.message || 'Failed to load refund requests.')
+      })
       .finally(() => setRefundsLoading(false))
   }, [])
 
@@ -263,12 +272,6 @@ export function RefundModule() {
     const t = setInterval(fetchRefunds, REFRESH_INTERVAL_MS)
     return () => clearInterval(t)
   }, [fetchRefunds])
-
-  const showRefundToast = (msg) => {
-    setRefundToast(msg); setRefundToastExiting(false)
-    setTimeout(() => setRefundToastExiting(true), 4000)
-    setTimeout(() => setRefundToast(null), 4500)
-  }
 
   const handleRefundSubmit = ({ saleId, amount, reason }) => {
     const sale_id = parseInt(saleId, 10)
@@ -288,10 +291,11 @@ export function RefundModule() {
   }
 
   // Commit the selected date range into simple string bounds
-  const applyFilters = () => {
+  const applyFilters = (range) => {
+    const r = range || dateRange
     setAppliedRange({
-      from: dateRange.start ? dateRange.start.toISOString().slice(0, 10) : '',
-      to: dateRange.end ? dateRange.end.toISOString().slice(0, 10) : '',
+      from: r.start ? r.start.toISOString().slice(0, 10) : '',
+      to: r.end ? r.end.toISOString().slice(0, 10) : '',
     })
   }
 

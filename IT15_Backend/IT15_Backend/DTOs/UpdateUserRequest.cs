@@ -18,4 +18,7 @@ public class UpdateUserRequest
     public string? Role { get; set; }
 
     public bool? IsActive { get; set; }
+
+    [MaxLength(500)]
+    public string? ProfileImageUrl { get; set; }
 }

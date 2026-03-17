@@ -19,6 +19,8 @@ import {
   Phone,
   Eye,
   EyeOff,
+  AtSign,
+  ImagePlus,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { UserPreferences } from '../../../components/UserPreferences'
@@ -55,6 +57,8 @@ export function CashierSettingsModule() {
   const [showCurrentPassword, setShowCurrentPassword] = useState(false)
   const [showNewPassword, setShowNewPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
+  // Pending permission request ID — used to poll for approval so the form refreshes automatically
+  const [pendingRequestId, setPendingRequestId] = useState(null)
   const navigate = useNavigate()
 
   useEffect(() => {
@@ -73,8 +77,13 @@ export function CashierSettingsModule() {
   const [securitySaving, setSecuritySaving] = useState(false)
   const [notificationsSaving, setNotificationsSaving] = useState(false)
   const [settingsConfirm, setSettingsConfirm] = useState(null)
-  const [profile, setProfile] = useState({ first: '', last: '', email: '', contactNumber: '' })
-  const [profileImageUrl, setProfileImageUrl] = useState(null)
+  const [profile, setProfile] = useState({ first: '', last: '', middlename: '', email: '', contactNumber: '', username: '' })
+  const [profileImageUrl, setProfileImageUrl] = useState(() => {
+    try {
+      const uid = authService.getUserId()
+      return uid ? window.localStorage.getItem(`posera_profile_image_${uid}`) || null : null
+    } catch { return null }
+  })
   const [profileUploading, setProfileUploading] = useState(false)
 
   useEffect(() => {
@@ -84,9 +93,27 @@ export function CashierSettingsModule() {
       setProfile({
         first: first || 'Jane',
         last: last || 'Cooper',
+        middlename: '',
         email: user.email || 'jane.cooper@posera.com',
         contactNumber: '',
+        username: user.email?.split('@')[0] ?? 'cashier',
       })
+    }
+    // Load live profile from backend
+    const userId = authService.getUserId()
+    if (userId) {
+      poseraApiService.get(`/api/users/${userId}`).then((res) => {
+        if (res.ok && res.data) {
+          const me = res.data
+          const { first, last } = parseDisplayName(me.fullName)
+          setProfile((p) => ({ ...p, first, last, email: me.email || p.email, contactNumber: me.contactNumber || '' }))
+          if (me.profileImageUrl) {
+            setProfileImageUrl(me.profileImageUrl)
+            try { window.localStorage.setItem(`posera_profile_image_${userId}`, me.profileImageUrl) } catch { /* ignore */ }
+          }
+          try { authService.updateUser({ name: me.fullName, email: me.email }) } catch { /* ignore */ }
+        }
+      }).catch(() => {})
     }
   }, [])
 
@@ -98,6 +125,17 @@ export function CashierSettingsModule() {
     try {
       const { url } = await uploadImageToCloudinary(file)
       setProfileImageUrl(url)
+      const uid = authService.getUserId()
+      if (uid) {
+        try { window.localStorage.setItem(`posera_profile_image_${uid}`, url) } catch { /* ignore */ }
+        try { window.dispatchEvent(new Event('posera_profile_image_updated')) } catch { /* ignore */ }
+        const saveRes = await poseraApiService.put(`/api/users/${uid}`, { profileImageUrl: url })
+        if (!saveRes.ok) {
+          setSettingsToast(saveRes.message || 'Profile image uploaded but could not be saved to server.')
+        } else {
+          setSettingsToast('Profile picture updated.')
+        }
+      }
     } catch (err) {
       setSettingsToast(err instanceof Error ? err.message : 'Failed to upload profile image.')
     } finally {
@@ -121,19 +159,55 @@ export function CashierSettingsModule() {
     return () => { clearTimeout(t1); clearTimeout(t2) }
   }, [settingsToast])
 
+  // Poll every 8 seconds when a profile_update permission request is pending, refresh form on approval
+  useEffect(() => {
+    if (!pendingRequestId) return
+    const interval = setInterval(async () => {
+      try {
+        const res = await poseraApiService.get(`/api/permissionrequests/${pendingRequestId}`)
+        if (!res.ok) return
+        const { status } = res.data
+        if (status === 'approved') {
+          clearInterval(interval)
+          setPendingRequestId(null)
+          const userId = authService.getUserId()
+          if (userId) {
+            const userRes = await poseraApiService.get(`/api/users/${userId}`)
+            if (userRes.ok && userRes.data) {
+              const me = userRes.data
+              const parts = (me.fullName || '').trim().split(/\s+/)
+              const first = parts[0] || 'Cashier'
+              const last = parts.length >= 2 ? parts.slice(1).join(' ') : 'User'
+              setProfile((p) => ({ ...p, first, last, email: me.email || p.email, contactNumber: me.contactNumber || '' }))
+              try { authService.updateUser({ name: me.fullName, email: me.email }) } catch { /* ignore */ }
+            }
+          }
+          setSettingsToast('Profile updated! Your changes have been approved.')
+        } else if (status === 'rejected') {
+          clearInterval(interval)
+          setPendingRequestId(null)
+          setSettingsToast('Your profile change request was rejected.')
+        }
+      } catch { /* ignore polling errors */ }
+    }, 8000)
+    return () => clearInterval(interval)
+  }, [pendingRequestId])
+
   // Submit profile change as permission request for Admin approval; when accepted, profile updates automatically.
   const handleSaveProfile = async () => {
     setSettingsConfirm(null)
     setProfileSaving(true)
-    const fullName = [profile.first, profile.last].filter(Boolean).join(' ').trim() || profile.email
+    const fullName = [profile.first, profile.middlename, profile.last].filter(Boolean).join(' ').trim() || profile.email
     const notes = JSON.stringify({
       fullName,
+      username: (profile.username || '').trim(),
       email: (profile.email || '').trim(),
-      contactNumber: (profile.contactNumber || '').trim().slice(0, 20) || '',
+      contactNumber: (profile.contactNumber || '').trim().slice(0, 11) || '',
     })
     const res = await poseraApiService.post('/api/permissionrequests', { requestType: 'profile_update', notes })
     setProfileSaving(false)
     if (res.ok) {
+      if (res.data?.requestId) setPendingRequestId(res.data.requestId)
       setSettingsToast('Profile change submitted for Admin approval. Your information will update when they accept.')
     } else {
       setSettingsToast(res.message || 'Failed to submit. Please try again.')
@@ -230,7 +304,7 @@ export function CashierSettingsModule() {
                         ) : profileImageUrl ? (
                           <img src={profileImageUrl} alt="Profile" className="admin-profile-upload-preview admin-profile-upload-preview--circle" />
                         ) : (
-                          <span style={{ fontSize: '2rem', fontWeight: 700, color: 'rgba(255,255,255,0.9)' }}>JC</span>
+                          <ImagePlus size={28} />
                         )}
                       </label>
                     </div>
@@ -254,20 +328,35 @@ export function CashierSettingsModule() {
                       </div>
                     </div>
                     <div className="admin-settings-field">
-                      <label className="admin-field-label">Email Address</label>
+                      <label className="admin-field-label">Middlename</label>
                       <div className="admin-input-with-icon">
-                        <Mail size={16} className="admin-input-icon-left" />
-                        <input type="email" value={profile.email} onChange={(e) => setProfile((p) => ({ ...p, email: e.target.value }))} className="admin-input" disabled={profileSaving} />
+                        <User size={16} className="admin-input-icon-left" />
+                        <input type="text" value={profile.middlename} onChange={(e) => setProfile((p) => ({ ...p, middlename: e.target.value }))} className="admin-input" placeholder="Middlename (optional)" disabled={profileSaving} />
+                      </div>
+                    </div>
+                    <div className="admin-settings-field">
+                      <label className="admin-field-label">Username</label>
+                      <div className="admin-input-with-icon">
+                        <AtSign size={16} className="admin-input-icon-left" />
+                        <input type="text" value={profile.username} onChange={(e) => setProfile((p) => ({ ...p, username: e.target.value }))} className="admin-input" placeholder="Enter username" disabled={profileSaving} />
                       </div>
                       <p className="admin-field-hint">Changes require Admin approval.</p>
                     </div>
-                    <div className="admin-settings-field">
-                      <label className="admin-field-label">Contact Number</label>
-                      <div className="admin-input-with-icon">
-                        <Phone size={16} className="admin-input-icon-left" />
-                        <input type="tel" value={profile.contactNumber} onChange={(e) => setProfile((p) => ({ ...p, contactNumber: e.target.value }))} className="admin-input" placeholder="Optional" disabled={profileSaving} />
-                      </div>
-                    </div>
+                  </div>
+                </div>
+                <div className="admin-settings-field">
+                  <label className="admin-field-label">Email Address</label>
+                  <div className="admin-input-with-icon">
+                    <Mail size={16} className="admin-input-icon-left" />
+                    <input type="email" value={profile.email} onChange={(e) => setProfile((p) => ({ ...p, email: e.target.value }))} className="admin-input" disabled={profileSaving} />
+                  </div>
+                  <p className="admin-field-hint">Changes require Admin approval.</p>
+                </div>
+                <div className="admin-settings-field">
+                  <label className="admin-field-label">Contact Number</label>
+                  <div className="admin-input-with-icon">
+                    <Phone size={16} className="admin-input-icon-left" />
+                    <input type="tel" value={profile.contactNumber} onChange={(e) => setProfile((p) => ({ ...p, contactNumber: e.target.value }))} className="admin-input" placeholder="Optional" disabled={profileSaving} />
                   </div>
                 </div>
               </div>

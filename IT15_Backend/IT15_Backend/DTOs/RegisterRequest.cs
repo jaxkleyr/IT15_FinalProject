@@ -7,6 +7,7 @@ public class RegisterRequest
     public string? Phone { get; set; }
     public string OwnerName { get; set; } = null!;
     public string Password { get; set; } = null!;
+    public string? Region { get; set; }
     public string? Street { get; set; }
     public string? Barangay { get; set; }
     public string? City { get; set; }

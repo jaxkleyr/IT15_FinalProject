@@ -63,13 +63,14 @@ const BADGE_STYLES = {
             Supports optional onClick to make the whole card
             behave like a button/link (used on dashboards).
    ------------------------------------------------------------ */
-export function Card({ children, className = '', hover, onClick, role, tabIndex }) {
+export function Card({ children, className = '', hover, onClick, role, tabIndex, style }) {
   const isInteractive = typeof onClick === 'function'
   const finalRole = isInteractive ? (role || 'button') : role
   const finalTabIndex = isInteractive ? (tabIndex ?? 0) : tabIndex
   return (
     <div
       className={`admin-card ${hover ? 'admin-card--hover' : ''} ${isInteractive ? 'admin-card--clickable' : ''} ${className}`.trim()}
+      style={style}
       onClick={onClick}
       role={finalRole}
       tabIndex={finalTabIndex}

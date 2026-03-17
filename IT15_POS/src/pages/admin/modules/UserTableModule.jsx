@@ -40,7 +40,6 @@ const defaultCreateAdminForm = () => ({
   lastname: '',
   firstname: '',
   middlename: '',
-  username: '',
   email: '',
   contactNumber: '',
   })
@@ -74,6 +73,8 @@ export function UserTableModule({
      onViewPermission,
      onApprovePermission,
      onRejectPermission,
+     permissionActionMessage,
+     permissionActionMessageIsError = false,
      loading = false,
      error = '',
      onRetry,
@@ -194,6 +195,7 @@ export function UserTableModule({
      const [viewingAdmin, setViewingAdmin] = useState(null)
      const [viewingOwner, setViewingOwner] = useState(null)
   const [viewingPermission, setViewingPermission] = useState(null)
+  // No in-app confirm modal for permission requests — uses window.confirm() directly, same as Admin (PermissionApproval.jsx)
 
      const openCreateAdmin = () => {
        setCreateAdminForm(defaultCreateAdminForm())
@@ -208,11 +210,11 @@ export function UserTableModule({
      }
     const handleCreateAdminSubmit = async () => {
       if (type !== 'admin') return
-      const name = [createAdminForm.firstname, createAdminForm.middlename, createAdminForm.lastname].filter(Boolean).join(' ') || createAdminForm.username
+      const name = [createAdminForm.firstname, createAdminForm.middlename, createAdminForm.lastname].filter(Boolean).join(' ').trim()
       const email = (createAdminForm.email || '').trim()
       const contact = createAdminForm.contactNumber?.trim() ?? ''
       const err = {}
-      if (!name && !createAdminForm.username?.trim()) err.name = 'Full name or username is required.'
+      if (!name) err.name = 'Full name is required.'
       if (!email) err.email = 'Email is required.'
       else if (!isValidEmail(email)) err.email = 'Please enter a valid email address.'
       const contactCheck = validateContact(contact)
@@ -225,7 +227,7 @@ export function UserTableModule({
       try {
         const contactDigits = normalizeContactDigits(contact).slice(0, contactMaxDigits)
         const payload = {
-          fullName: name || createAdminForm.username?.trim() || email,
+          fullName: name || email,
           email,
           contactNumber: contactDigits,
           password: DEFAULT_ADMIN_PASSWORD,
@@ -295,14 +297,13 @@ export function UserTableModule({
       firstname,
          lastname,
       middlename,
-      username: '',
          email: admin.email || '',
          contactNumber: admin.contactNumber ?? '',
        })
        setEditAdminErrors({})
      }
   const closeEditAdmin = () => {
-       if (!editAdminSubmitting) { setEditingAdmin(null); setEditAdminForm({ firstname: '', lastname: '', middlename: '', username: '', email: '', contactNumber: '' }); setEditAdminErrors({}) }
+       if (!editAdminSubmitting) { setEditingAdmin(null); setEditAdminForm({ firstname: '', lastname: '', middlename: '', email: '', contactNumber: '' }); setEditAdminErrors({}) }
      }
      const handleEditAdminSubmit = async () => {
        if (!editingAdmin || type !== 'admin') return
@@ -313,13 +314,13 @@ export function UserTableModule({
        else if (!isValidEmail(email)) err.email = 'Please enter a valid email address.'
        const contactCheck = validateContact(contact)
        if (!contactCheck.valid) err.contactNumber = contactCheck.message
-       if (Object.keys(err).length) { setEditAdminErrors(err); return }
-       setEditAdminErrors({})
-       setEditAdminSubmitting(true)
-       setAdminConfirmMessage('')
-       setAdminConfirmIsError(false)
-       try {
-         const name = [editAdminForm.firstname, editAdminForm.middlename, editAdminForm.lastname].filter(Boolean).join(' ') || editingAdmin.name
+      if (Object.keys(err).length) { setEditAdminErrors(err); return }
+      const name = [editAdminForm.firstname, editAdminForm.middlename, editAdminForm.lastname].filter(Boolean).join(' ') || editingAdmin.name
+      setEditAdminErrors({})
+      setEditAdminSubmitting(true)
+      setAdminConfirmMessage('')
+      setAdminConfirmIsError(false)
+      try {
          const contactDigits = normalizeContactDigits(contact).slice(0, contactMaxDigits)
          await onUpdateAdmin?.(editingAdmin, {
         name,
@@ -352,10 +353,10 @@ export function UserTableModule({
      const closeEditOwner = () => {
        if (!editOwnerSubmitting) { setEditingOwner(null) }
      }
-     const handleEditOwnerSubmit = () => {
-       if (!editingOwner || type !== 'owner') return
-       setEditOwnerSubmitting(true)
-       try {
+    const handleEditOwnerSubmit = () => {
+      if (!editingOwner || type !== 'owner') return
+      setEditOwnerSubmitting(true)
+      try {
          onUpdateOwner?.(editingOwner, {
          name: editOwnerForm.name,
          email: editOwnerForm.email,
@@ -414,23 +415,6 @@ export function UserTableModule({
                 <Plus size={16} /> Create Admin
               </button>
             )}
-            <ExportPdfButton
-              onClick={async () => {
-                const list = dataForPage ?? []
-                const rows = list.map((item) =>
-                  type === 'permission'
-                    ? [String(item.req ?? '').slice(0, 60), String(item.user ?? ''), String(item.status ?? ''), String(item.date ?? '')]
-                    : [String(item.name ?? '').slice(0, 60), String(item.role ?? ''), String(item.status ?? ''), String(item.dateCreated ?? '')]
-                )
-                await exportTableToPdf({
-                  title: type === 'permission' ? 'Permission Requests' : type === 'owner' ? 'Admin Accounts' : 'Super Admin Accounts',
-                  subtitle: `Exported ${new Date().toLocaleString()} • ${rows.length} row(s)`,
-                  columns,
-                  rows,
-                  filename: type === 'permission' ? 'admin-permission-requests.pdf' : type === 'owner' ? 'admin-owners.pdf' : 'admin-users.pdf',
-                })
-              }}
-            />
           </>
         }
       />
@@ -512,6 +496,25 @@ export function UserTableModule({
                   </div>
                 </div>
               </div>
+              <div className="admin-toolbar-right">
+                <ExportPdfButton
+                  onClick={async () => {
+                    const list = dataForPage ?? []
+                    const rows = list.map((item) =>
+                      type === 'permission'
+                        ? [String(item.req ?? '').slice(0, 60), String(item.user ?? ''), String(item.status ?? ''), String(item.date ?? item.created ?? '')]
+                        : [String(item.name ?? '').slice(0, 60), String(item.role ?? ''), String(item.status ?? ''), String(item.created ?? item.dateCreated ?? '')]
+                    )
+                    await exportTableToPdf({
+                      title: type === 'permission' ? 'Permission Requests' : type === 'owner' ? 'Admin Accounts' : 'Super Admin Accounts',
+                      subtitle: `Exported ${new Date().toLocaleString()} • ${rows.length} row(s)`,
+                      columns,
+                      rows,
+                      filename: type === 'permission' ? 'admin-permission-requests.pdf' : type === 'owner' ? 'admin-owners.pdf' : 'admin-users.pdf',
+                    })
+                  }}
+                />
+              </div>
             </div>
               </div>
    
@@ -547,6 +550,7 @@ export function UserTableModule({
                             )}
                              {type === 'permission' && i === 1 && <span className="admin-table-cell">{item.user ?? '—'}</span>}
                              {type === 'permission' && i === 3 && <span className="admin-table-cell">{item.date ?? '—'}</span>}
+                             {type === 'owner' && i === 3 && <span className="admin-table-cell">{item.created ?? item.dateCreated ?? '—'}</span>}
                              {i === 2 && <Badge status={item.status || 'Active'} />}
                         {i !== 0 && i !== 2 && !(type === 'owner' && (i === 1 || i === 3)) && !(type === 'permission' && (i === 1 || i === 3)) && (
                           <span className="admin-table-cell">
@@ -570,8 +574,8 @@ export function UserTableModule({
                                    const resolved = item.status && String(item.status).toLowerCase() !== 'pending'
                                    return (
                                      <>
-                                       <IconButton icon={CheckCircle2} title={resolved ? 'Already resolved' : 'Approve'} onClick={() => !resolved && onApprovePermission?.(item)} className={`admin-btn-approve admin-btn-approve--lg ${resolved ? 'admin-btn-action-done' : ''}`} disabled={resolved} />
-                                       <IconButton icon={XCircle} title={resolved ? 'Already resolved' : 'Reject'} onClick={() => !resolved && onRejectPermission?.(item)} className={`admin-btn-reject admin-btn-reject--lg ${resolved ? 'admin-btn-action-done' : ''}`} disabled={resolved} />
+                                       <IconButton icon={CheckCircle2} title={resolved ? 'Already resolved' : 'Approve'} onClick={() => { if (!resolved && window.confirm(`Approve this ${item.req ?? 'permission'} request?`)) onApprovePermission?.(item) }} className={`admin-btn-approve admin-btn-approve--lg ${resolved ? 'admin-btn-action-done' : ''}`} disabled={resolved} />
+                                       <IconButton icon={XCircle} title={resolved ? 'Already resolved' : 'Reject'} onClick={() => { if (!resolved && window.confirm(`Reject this ${item.req ?? 'permission'} request?`)) onRejectPermission?.(item) }} className={`admin-btn-reject admin-btn-reject--lg ${resolved ? 'admin-btn-action-done' : ''}`} disabled={resolved} />
                                      </>
                                    )
                                  })()}
@@ -630,6 +634,15 @@ export function UserTableModule({
           </div>
         </div>
       )}
+
+           {type === 'permission' && permissionActionMessage && (
+             <div className={`admin-toast ${permissionActionMessageIsError ? 'admin-toast--error' : ''}`} role="status" aria-live="polite">
+               <div className="admin-toast__content">
+                 {permissionActionMessageIsError ? <XCircle size={20} /> : <CheckCircle2 size={20} />}
+                 {permissionActionMessage}
+               </div>
+             </div>
+           )}
    
            {type === 'admin' && createAdminOpen && (
              <div className="admin-modal-backdrop" onClick={(e) => e.target === e.currentTarget && closeCreateAdmin()}>
@@ -666,11 +679,7 @@ export function UserTableModule({
                        <label>Middlename</label>
                        <input type="text" value={createAdminForm.middlename} onChange={(e) => setCreateAdminForm((f) => ({ ...f, middlename: e.target.value }))} placeholder="Middlename (optional)" />
                      </div>
-                     <div className={`admin-modal-field ${createAdminErrors.name ? 'admin-modal-field--error' : ''}`}>
-                       <label>Username</label>
-                       <input type="text" value={createAdminForm.username} onChange={(e) => { setCreateAdminForm((f) => ({ ...f, username: e.target.value })); setCreateAdminErrors((e2) => ({ ...e2, name: undefined })) }} placeholder="Username (or use name above)" />
-                       {createAdminErrors.name && <span className="admin-modal-field-error-message">{createAdminErrors.name}</span>}
-                     </div>
+                     {createAdminErrors.name && <span className="admin-modal-field-error-message">{createAdminErrors.name}</span>}
                      <div className={`admin-modal-field ${createAdminErrors.email ? 'admin-modal-field--error' : ''}`}>
                         <label>Email Address</label>
                        <input type="email" value={createAdminForm.email} onChange={(e) => { setCreateAdminForm((f) => ({ ...f, email: e.target.value })); setCreateAdminErrors((e2) => ({ ...e2, email: undefined })) }} placeholder="email@example.com" />
@@ -732,10 +741,6 @@ export function UserTableModule({
                        <label>Middlename</label>
                        <input type="text" value={editAdminForm.middlename} onChange={(e) => setEditAdminForm((f) => ({ ...f, middlename: e.target.value }))} placeholder="Middlename (optional)" />
             </div>
-                     <div className="admin-modal-field">
-                       <label>Username</label>
-                       <input type="text" value={editAdminForm.username} onChange={(e) => setEditAdminForm((f) => ({ ...f, username: e.target.value }))} placeholder="Username (optional)" />
-              </div>
                      <div className={`admin-modal-field ${editAdminErrors.email ? 'admin-modal-field--error' : ''}`}>
                        <label>Email Address</label>
                        <input type="email" value={editAdminForm.email} onChange={(e) => { setEditAdminForm((f) => ({ ...f, email: e.target.value })); setEditAdminErrors((e2) => ({ ...e2, email: undefined })) }} placeholder="email@example.com" />
@@ -862,11 +867,43 @@ export function UserTableModule({
                    </button>
           </div>
                  <div className="admin-modal-body">
-                   <div className="admin-modal-field"><label>Request</label><div className="admin-modal-select admin-modal-select--readonly">{viewingPermission.req ?? viewingPermission.requestType ?? '—'}</div></div>
-                   <div className="admin-modal-field"><label>User</label><div className="admin-modal-select admin-modal-select--readonly">{viewingPermission.user ?? viewingPermission.userName ?? '—'}</div></div>
+                   <div className="admin-modal-field"><label>Request Type</label><div className="admin-modal-select admin-modal-select--readonly">{viewingPermission.req ?? viewingPermission.requestType ?? '—'}</div></div>
+                   <div className="admin-modal-field"><label>Requested By</label><div className="admin-modal-select admin-modal-select--readonly">{viewingPermission.user ?? viewingPermission.userName ?? '—'}</div></div>
                    <div className="admin-modal-field"><label>Status</label><div className="admin-modal-select admin-modal-select--readonly">{viewingPermission.status ?? '—'}</div></div>
-                   <div className="admin-modal-field"><label>Date</label><div className="admin-modal-select admin-modal-select--readonly">{viewingPermission.date ?? viewingPermission.created ?? '—'}</div></div>
-                   {(viewingPermission.notes || viewingPermission.description) && (
+                   <div className="admin-modal-field"><label>Date Submitted</label><div className="admin-modal-select admin-modal-select--readonly">{viewingPermission.date ?? viewingPermission.created ?? '—'}</div></div>
+                   {/* Before / After comparison table */}
+                   {viewingPermission.currentData && viewingPermission.requestedData && (
+                     <div className="admin-modal-field" style={{ gridColumn: '1 / -1' }}>
+                       <label>Changes (Before → After)</label>
+                       <div style={{ overflowX: 'auto', marginTop: 4 }}>
+                         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
+                           <thead>
+                             <tr>
+                               <th style={{ textAlign: 'left', padding: '6px 10px', borderBottom: '1px solid rgba(255,255,255,0.12)', color: 'rgba(255,255,255,0.5)', fontWeight: 500 }}>Field</th>
+                               <th style={{ textAlign: 'left', padding: '6px 10px', borderBottom: '1px solid rgba(255,255,255,0.12)', color: 'rgba(239,68,68,0.85)', fontWeight: 500 }}>Before</th>
+                               <th style={{ textAlign: 'left', padding: '6px 10px', borderBottom: '1px solid rgba(255,255,255,0.12)', color: 'rgba(34,197,94,0.9)', fontWeight: 500 }}>Requested</th>
+                             </tr>
+                           </thead>
+                           <tbody>
+                             {Array.from(new Set([...Object.keys(viewingPermission.currentData), ...Object.keys(viewingPermission.requestedData)])).map((key) => {
+                               const before = viewingPermission.currentData[key] ?? '—'
+                               const after = viewingPermission.requestedData[key] ?? '—'
+                               const changed = before !== after
+                               return (
+                                 <tr key={key} style={{ background: changed ? 'rgba(99,102,241,0.07)' : undefined }}>
+                                   <td style={{ padding: '5px 10px', borderBottom: '1px solid rgba(255,255,255,0.06)', fontWeight: 500 }}>{key}</td>
+                                   <td style={{ padding: '5px 10px', borderBottom: '1px solid rgba(255,255,255,0.06)', color: changed ? 'rgba(239,68,68,0.85)' : 'rgba(255,255,255,0.55)' }}>{before}</td>
+                                   <td style={{ padding: '5px 10px', borderBottom: '1px solid rgba(255,255,255,0.06)', color: changed ? 'rgba(34,197,94,0.9)' : 'rgba(255,255,255,0.55)', fontWeight: changed ? 600 : undefined }}>{after}</td>
+                                 </tr>
+                               )
+                             })}
+                           </tbody>
+                         </table>
+                       </div>
+                     </div>
+                   )}
+                   {/* Fallback: plain notes if no structured comparison data */}
+                   {!(viewingPermission.currentData && viewingPermission.requestedData) && (viewingPermission.notes || viewingPermission.description) && (
                      <div className="admin-modal-field"><label>Notes</label><div className="admin-modal-select admin-modal-select--readonly">{viewingPermission.notes ?? viewingPermission.description ?? '—'}</div></div>
                    )}
                  </div>
@@ -924,6 +961,8 @@ export function UserTableModule({
             </div>
         </div>
       )}
+
+
          </div>
     </div>
   )

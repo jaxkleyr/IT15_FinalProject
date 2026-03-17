@@ -8,5 +8,6 @@ public class UserListItemDto
     public string? ContactNumber { get; set; }
     public string Role { get; set; } = null!;
     public bool IsActive { get; set; }
+    public string? ProfileImageUrl { get; set; }
     public DateTime CreatedAt { get; set; }
 }

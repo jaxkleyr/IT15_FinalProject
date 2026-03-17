@@ -124,6 +124,12 @@
   font-size: 0.9rem;
 }
 
+.admin-report-info {
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.78);
+  margin: 0;
+}
+
 .reports-toolbar-right {
   display: flex;
   align-items: center;

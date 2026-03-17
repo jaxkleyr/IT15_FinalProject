@@ -245,7 +245,7 @@ export function GlobalAuditLogsModule({ type = 'system' }) {
                   {type === 'system' && <th>Store</th>}
                   <th>Entity</th>
                   <th>Timestamp</th>
-                  <th>Actions</th>
+                  <th>Action</th>
                 </tr>
               </thead>
               <tbody>

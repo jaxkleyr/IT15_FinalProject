@@ -1,22 +1,17 @@
 using IT15_Backend.Data;
 using IT15_Backend.DTOs;
 using IT15_Backend.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace IT15_Backend.Controllers;
 
+[Authorize]
 [ApiController]
 [Route("api/categories")]
-public class CategoriesController : ControllerBase
+public class CategoriesController(AppDbContext _db) : ControllerBase
 {
-    private readonly AppDbContext _db;
-
-    public CategoriesController(AppDbContext db)
-    {
-        _db = db;
-    }
-
     [HttpGet]
     [ProducesResponseType(typeof(List<CategoryListItemDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<List<CategoryListItemDto>>> GetAll(
@@ -38,7 +33,7 @@ public class CategoriesController : ControllerBase
                 Description = c.Description,
                 Status = c.Status,
                 ProductCount = c.Products.Count,
-                CreatedAt = null,
+                CreatedAt = c.CreatedAt,
             })
             .OrderBy(c => c.CategoryName)
             .ToListAsync(cancellationToken)
@@ -61,7 +56,7 @@ public class CategoriesController : ControllerBase
                 Description = x.Description,
                 Status = x.Status,
                 ProductCount = x.Products.Count,
-                CreatedAt = null,
+                CreatedAt = x.CreatedAt,
             })
             .FirstOrDefaultAsync(cancellationToken)
             .ConfigureAwait(false);
@@ -99,6 +94,7 @@ public class CategoriesController : ControllerBase
             Description = request.Description?.Trim(),
             Status = normalizedStatus,
         };
+
         _db.Categories.Add(category);
         try
         {
@@ -117,7 +113,7 @@ public class CategoriesController : ControllerBase
             Description = request.Description,
             Status = category.Status,
             ProductCount = 0,
-            CreatedAt = null,
+            CreatedAt = category.CreatedAt,
         });
     }
 
@@ -147,7 +143,7 @@ public class CategoriesController : ControllerBase
             Description = category.Description,
             Status = category.Status,
             ProductCount = productCount,
-            CreatedAt = null,
+            CreatedAt = category.CreatedAt,
         });
     }
 

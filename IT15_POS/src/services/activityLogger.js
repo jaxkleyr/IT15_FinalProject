@@ -3,11 +3,31 @@
  * PURPOSE: Client-side activity and audit logging service that
  *          captures key user actions and session context for
  *          debugging, compliance, and admin dashboards.
+ *          Sends audit events to the backend so store-scoped
+ *          audit logs record Auth, Product, Transaction, Inventory,
+ *          Account, Finance, Supplier, Approval.
  * ============================================================ */
+
+import { poseraApiService } from './poseraApiService'
 
 const LOG_KEY = 'it15pos_activity_log'
 const MAX_LOG_ENTRIES = 500
 const BATCH_SIZE = 50
+
+/** Store audit module names for filtering by store (companyId). */
+export const AuditModule = {
+  Auth: 'Auth',
+  Product: 'Product',
+  Transaction: 'Transaction',
+  Inventory: 'Inventory',
+  Account: 'Account',
+  Finance: 'Finance',
+  Supplier: 'Supplier',
+  Approval: 'Approval',
+  Settings: 'Settings',
+  /** Admin-only: store management, system views */
+  Admin: 'Admin',
+}
 
 // --- Log levels ---
 export const LogLevel = {
@@ -74,6 +94,58 @@ function generateEntryId() {
   return `log_${Date.now().toString(36)}_${(++_counter).toString(36)}`
 }
 
+// --- Get userId from storage (avoid importing authService to prevent circular dependency) ---
+function getStoredUserId() {
+  try {
+    const raw = window.localStorage.getItem('it15pos_auth_v1') || window.sessionStorage.getItem('it15pos_auth_v1')
+    if (!raw) return null
+    const auth = JSON.parse(raw)
+    const id = auth?.user?.userId
+    return id != null && Number.isFinite(id) ? id : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Map log entry to backend audit module name so store audit logs can filter by Auth, Product, Transaction, Inventory, Account, Finance, Supplier, Approval.
+ */
+function getModuleName(logEntry) {
+  const action = (logEntry.action || '').toUpperCase()
+  const entity = (logEntry.entity || '').toLowerCase()
+  const category = (logEntry.category || '').toLowerCase()
+  if (category.includes('auth') || entity === 'session') return AuditModule.Auth
+  if (entity.includes('refund') || category.includes('approval') || action.includes('APPROVE') || action.includes('REJECT')) return AuditModule.Approval
+  if (entity.includes('supplier') || entity.includes('purchase order') || action.includes('SUPPLIER') || action.includes('_PO')) return AuditModule.Supplier
+  if (entity.includes('user') || entity.includes('employee') || entity.includes('account')) return AuditModule.Account
+  if (entity.includes('product') || entity.includes('category') || entity.includes('brand')) return AuditModule.Product
+  if (entity.includes('inventory') || entity.includes('stock') || action.includes('ADJUSTMENT') || action.includes('STOCK')) return AuditModule.Inventory
+  if (entity.includes('transaction') || entity.includes('sale') || (category.includes('financial') && (entity.includes('payment') || entity.includes('sale') || action.includes('PAYMENT') || action.includes('RECEIPT')))) return AuditModule.Transaction
+  if (category.includes('financial') || entity.includes('subscription') || entity.includes('expense') || entity.includes('petty') || entity.includes('payment')) return AuditModule.Finance
+  if (category.includes('settings') || entity === 'settings') return AuditModule.Settings
+  if (entity.includes('store') || action.includes('STORE') || category.includes('admin')) return AuditModule.Admin
+  return AuditModule.Auth
+}
+
+/**
+ * Send audit event to backend so it is stored per store (companyId from user). Fire-and-forget; only when user is logged in.
+ */
+function sendAuditToBackend(logEntry) {
+  const userId = getStoredUserId()
+  if (userId == null) return
+  const moduleName = getModuleName(logEntry)
+  const actionType = (logEntry.action || 'UNKNOWN').length > 80 ? (logEntry.action || 'UNKNOWN').slice(0, 80) : (logEntry.action || 'UNKNOWN')
+  const details = (logEntry.details || '').length > 500 ? (logEntry.details || '').slice(0, 500) : (logEntry.details || '')
+  const referenceId = logEntry.metadata?.entityId ?? logEntry.metadata?.requestId
+  const body = {
+    ModuleName: moduleName,
+    ActionType: actionType,
+    Details: details || null,
+    ReferenceId: referenceId != null && Number.isFinite(Number(referenceId)) ? Number(referenceId) : null,
+  }
+  poseraApiService.post('/api/auditlogs/event', body).catch(() => { /* fire-and-forget; avoid breaking app */ })
+}
+
 // ============================================================
 // PUBLIC API
 // ============================================================
@@ -113,8 +185,8 @@ export const activityLogger = {
     logs.push(logEntry)
     writeLogs(logs)
 
-    // In production, would also queue for API batch submission:
-    // apiQueue.push(logEntry)
+    // Send to backend so store-scoped audit logs record all actions (Auth, Product, Transaction, Inventory, Account, Finance, Supplier, Approval)
+    sendAuditToBackend(logEntry)
 
     return logEntry
   },

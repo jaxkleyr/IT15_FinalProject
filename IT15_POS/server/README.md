@@ -4,7 +4,7 @@ Runs at **http://localhost:3001**. Set `VITE_POSERA_API_URL=http://localhost:300
 
 ## Frontend connection
 
-- **Login**: `POST /api/auth/login` with `{ email, password }` — validates against `users` table and returns `{ userId, email, fullName, role, companyId }`. Use seeded users (e.g. `accounting@posera.com`, `manager@posera.com`, `cashier@posera.com`) with any non-empty password after `npm run server:seed`.
+- **Login**: `POST /api/auth/login` with `{ email, password }` — validates against `users` table and returns `{ userId, email, fullName, role, companyId }`. After `npm run server:seed`, only `superadmin@posera.com` / `SuperAdmin@POSERA2024!` is seeded.
 - **API paths**: The same server serves `/api/products`, `/api/purchaseorders`, `/api/auditlogs`, `/api/dashboard/stats`, `/api/dashboard/charts`, and all `/api/manager/*` routes (refund-void-requests, expenses, daily-sales-verification, supplier-payments, reports, cash-flow-audit, petty-cash, etc.). Accounting and manager UIs use these.
 
 ## Fixing 500 / 503 errors
@@ -40,4 +40,4 @@ If you see **500** or **503** on `/api/v1/manager/*` or "Database not initialize
 
 - `npm run server` – start the API (port 3001)
 - `npm run server:init` – create `server/db/pos.db` and apply schema
-- `npm run server:seed` – seed sample data (admin, manager, products, brands, categories, suppliers, POs, etc.)
+- `npm run server:seed` – seed only Super Admin user (superadmin@posera.com)

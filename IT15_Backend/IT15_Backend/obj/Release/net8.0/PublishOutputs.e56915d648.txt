@@ -10,6 +10,7 @@ C:\IT15_FinalProject\IT15_Backend\IT15_Backend\obj\Release\net8.0\PubTmp\Out\Azu
 C:\IT15_FinalProject\IT15_Backend\IT15_Backend\obj\Release\net8.0\PubTmp\Out\Azure.Identity.dll
 C:\IT15_FinalProject\IT15_Backend\IT15_Backend\obj\Release\net8.0\PubTmp\Out\BCrypt.Net-Next.dll
 C:\IT15_FinalProject\IT15_Backend\IT15_Backend\obj\Release\net8.0\PubTmp\Out\CloudinaryDotNet.dll
+C:\IT15_FinalProject\IT15_Backend\IT15_Backend\obj\Release\net8.0\PubTmp\Out\Microsoft.AspNetCore.Authentication.JwtBearer.dll
 C:\IT15_FinalProject\IT15_Backend\IT15_Backend\obj\Release\net8.0\PubTmp\Out\Microsoft.Bcl.AsyncInterfaces.dll
 C:\IT15_FinalProject\IT15_Backend\IT15_Backend\obj\Release\net8.0\PubTmp\Out\Microsoft.Data.SqlClient.dll
 C:\IT15_FinalProject\IT15_Backend\IT15_Backend\obj\Release\net8.0\PubTmp\Out\Microsoft.EntityFrameworkCore.dll

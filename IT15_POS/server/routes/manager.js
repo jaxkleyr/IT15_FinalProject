@@ -723,13 +723,16 @@ router.get('/price-suggestions', (req, res) => {
   try {
     const db = getDb()
     const companyId = getCompanyId(req)
-    const pendingProductNames = db.prepare(`
-      SELECT product_name FROM permission_requests
-      WHERE company_id = ? AND request_type = 'PRICE_CHANGE' AND LOWER(TRIM(status)) = 'pending'
-    `).all(companyId).map(r => (r.product_name || '').trim().toLowerCase()).filter(Boolean)
-    const pendingSet = new Set(pendingProductNames)
+    // Only exclude products with a PENDING request — once resolved (approved/rejected) they can reappear
+    const pendingNames = db.prepare(`
+      SELECT DISTINCT LOWER(TRIM(JSON_EXTRACT(notes, '$.productName'))) AS pname
+      FROM permission_requests
+      WHERE company_id = ? AND request_type IN ('PRICE_CHANGE','price_change','discount_request','DISCOUNT_REQUEST')
+        AND LOWER(TRIM(status)) = 'pending' AND notes IS NOT NULL
+    `).all(companyId).map(r => r.pname).filter(Boolean)
+    const pendingSet = new Set(pendingNames)
     const allProducts = db.prepare(`
-      SELECT p.product_id, p.product_name, p.cost_price, p.selling_price AS current_price, p.current_stock, p.expiry_date
+      SELECT p.product_id, p.product_name, p.cost_price, p.selling_price AS current_price, p.current_stock, p.expiry_date, p.min_level
       FROM products p WHERE p.company_id = ? AND p.status = 'active'
     `).all(companyId)
     const products = allProducts.filter(p => !pendingSet.has((p.product_name || '').trim().toLowerCase()))
@@ -741,21 +744,31 @@ router.get('/price-suggestions', (req, res) => {
     const soldMap = Object.fromEntries(saleCounts.map(s => [s.product_id, s.sold]))
     db.close()
     const today = new Date().toISOString().slice(0, 10)
-    const list = products.slice(0, 8).map((p, idx) => {
+    const priorityOrder = { Critical: 0, High: 1, Medium: 2 }
+    // Evaluate ALL active products (not just first 8) so no near-expiry/low-stock product is missed
+    const evaluated = products.map((p) => {
       const sold = soldMap[p.product_id] || 0
       const daysToExpiry = p.expiry_date ? Math.floor((new Date(p.expiry_date) - new Date(today)) / 86400000) : null
       let suggested = p.current_price
-      let reason = 'No change recommended.'
-      let priority = 'Low'
+      let reason = null
+      let priority = null
       if (daysToExpiry != null && daysToExpiry <= 30 && p.current_stock > 0) {
         suggested = Math.round(p.current_price * 0.85)
         reason = `Expiring in ${daysToExpiry} days. Recommend discount to reduce waste risk.`
         priority = daysToExpiry <= 7 ? 'Critical' : 'High'
-      } else if (p.current_stock < (p.min_level || 10) && sold > 20) {
+      } else if (p.current_stock < (p.min_level || 10) && sold > 5) {
         suggested = Math.round(p.current_price * 1.05)
         reason = 'Low stock and strong demand. Slight increase recommended.'
         priority = 'Medium'
       }
+      return { p, sold, daysToExpiry, suggested, reason, priority }
+    })
+    // Keep only products that actually need a recommendation, sorted most-urgent first
+    const actionable = evaluated
+      .filter(e => e.priority !== null)
+      .sort((a, b) => (priorityOrder[a.priority] ?? 9) - (priorityOrder[b.priority] ?? 9))
+      .slice(0, 20)
+    const list = actionable.map(({ p, daysToExpiry, suggested, reason, priority }, idx) => {
       const discount_pct = p.current_price ? Math.round(((p.current_price - suggested) / p.current_price) * 100) : 0
       return {
         id: 'SUG-' + String(idx + 1).padStart(3, '0'),

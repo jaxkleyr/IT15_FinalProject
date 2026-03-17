@@ -2,13 +2,14 @@
    FILE: WasteRiskModule.jsx
    PURPOSE: Waste-risk analytics manager module.
    ============================================================ */
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useCallback } from 'react'
 import { AlertTriangle, DollarSign } from 'lucide-react'
 import { Card, SectionHeader } from '../../admin/AdminComponents'
 import { ManagerBadge, TableToolbar, useTableToolbar } from './_shared'
 import { managerApi } from '../../../services/managerApi'
 import { useManagerToast } from '../../../contexts/ManagerToastContext'
 import '../../admin/admin-ui.css'
+import { usePagination, PaginationBar } from '../../admin/Pagination'
 
 /* ----------------------------------------------------------
    COMPONENT: WasteRiskModule
@@ -20,27 +21,36 @@ export function WasteRiskModule() {
   const { showError } = useManagerToast()
   const [wasteRiskRaw, setWasteRiskRaw] = useState([])
   const [loading, setLoading] = useState(true)
-  useEffect(() => {
+  // Toolbar for searching and date filtering within the report
+  const tb = useTableToolbar(['All'])
+
+  const fetchWaste = useCallback(() => {
     setLoading(true)
-    managerApi.getWasteRisk()
-      .then((data) => { setWasteRiskRaw(Array.isArray(data) ? data : []); })
+    managerApi.getWasteRisk(tb.appliedFrom || null, tb.appliedTo || null)
+      .then((data) => { setWasteRiskRaw(Array.isArray(data) ? data : []) })
       .catch((err) => {
         showError(err && err.message ? err.message : 'Failed to load waste-risk data.')
         setWasteRiskRaw([])
       })
       .finally(() => setLoading(false))
-  }, [showError])
+  }, [showError, tb.appliedFrom, tb.appliedTo])
+
+  useEffect(() => { fetchWaste() }, [fetchWaste])
+
+  useEffect(() => {
+    const t = setInterval(fetchWaste, 30000)
+    return () => clearInterval(t)
+  }, [fetchWaste])
   const wasteRisk = Array.isArray(wasteRiskRaw) ? wasteRiskRaw : []
   // Total potential cost of all at-risk inventory
   const totalEstimatedLoss = wasteRisk.reduce((sum, w) => sum + w.estimated_loss, 0)
-  // Toolbar for searching and date filtering within the report
-  const tb = useTableToolbar(['All'])
 
   const filtered = wasteRisk.filter(item => {
     if (tb.searchTerm && !item.product_name.toLowerCase().includes(tb.searchTerm.toLowerCase())) return false
     if (item.expiry_date && !tb.inRange(item.expiry_date)) return false
     return true
   })
+  const pg = usePagination(filtered.length)
 
   return (
     <div className="admin-module admin-animate-fade-in">
@@ -82,7 +92,7 @@ export function WasteRiskModule() {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((item, i) => (
+              {pg.slice(filtered).map((item, i) => (
                 <tr key={i}>
                   <td className="admin-table-name">{item.product_name}</td>
                   <td className="admin-table-cell">{item.expiry_date}</td>
@@ -97,6 +107,7 @@ export function WasteRiskModule() {
             </tbody>
           </table>
         </div>
+        <PaginationBar page={pg.page} totalPages={pg.totalPages} setPage={pg.setPage} onPrev={pg.goPrev} onNext={pg.goNext} />
       </Card>
     </div>
   )

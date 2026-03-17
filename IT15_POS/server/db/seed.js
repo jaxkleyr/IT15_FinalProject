@@ -1,8 +1,6 @@
 /**
- * Seed: Only data required for
- * - Admin (Owner) Employee Management: Manager, Cashier, Accounting
- * - Super Admin User Management: Super Admin Accounts, Admin Accounts
- * All other tables are left empty.
+ * Seed: Only the Super Admin user (superadmin@posera.com).
+ * No companies or other users. All other tables remain empty.
  */
 import { init, getDb } from './database.js'
 import { readFileSync } from 'fs'
@@ -36,30 +34,13 @@ async function run() {
     }
   }
 
-  const companyId = 1
-  const ownerId = 2
-  const managerId = 3
-  const cashierId = 4
-  const accountingId = 5
-  const superAdminId = 6
+  const superAdminId = 1
 
-  // One company (for store / Admin scope)
-  db.prepare(`INSERT INTO companies (company_id, company_name, address, contact_email, contact_number, status) VALUES (?, ?, ?, ?, ?, ?)`).run(companyId, 'Posera Store', '', '', '', 'active')
-
-  // Users only:
-  // - Super Admin Accounts (Super Admin User Management)
+  // Only Super Admin user (no company)
   db.prepare(`INSERT INTO users (user_id, company_id, full_name, email, password_hash, role, is_active) VALUES (?, ?, ?, ?, ?, ?, 1)`).run(superAdminId, null, 'Super Admin', 'superadmin@posera.com', 'hash', 'SUPER ADMIN')
 
-  // - Admin Accounts (Super Admin User Management)
-  db.prepare(`INSERT INTO users (user_id, company_id, full_name, email, password_hash, role, is_active) VALUES (?, ?, ?, ?, ?, ?, 1)`).run(ownerId, companyId, 'Admin Posera', 'admin@posera.com', 'hash', 'OWNER')
-
-  // - Employee Management in Admin: Manager, Cashier, Accounting
-  db.prepare(`INSERT INTO users (user_id, company_id, full_name, email, password_hash, role, is_active) VALUES (?, ?, ?, ?, ?, ?, 1)`).run(managerId, companyId, 'Store Manager', 'manager@posera.com', 'hash', 'MANAGER')
-  db.prepare(`INSERT INTO users (user_id, company_id, full_name, email, password_hash, role, is_active) VALUES (?, ?, ?, ?, ?, ?, 1)`).run(cashierId, companyId, 'Store Cashier', 'cashier@posera.com', 'hash', 'CASHIER')
-  db.prepare(`INSERT INTO users (user_id, company_id, full_name, email, password_hash, role, is_active) VALUES (?, ?, ?, ?, ?, ?, 1)`).run(accountingId, companyId, 'Store Accounting', 'accounting@posera.com', 'hash', 'ACCOUNTING')
-
   db.close()
-  console.log('Seed complete. Companies and users inserted. Log in with any seeded email and password: Posera@2026!')
+  console.log('Seed complete. Only superadmin@posera.com inserted. Log in with superadmin@posera.com and password: SuperAdmin@POSERA2024!')
 }
 
 run().catch((e) => {

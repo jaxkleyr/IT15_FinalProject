@@ -1,11 +1,13 @@
 using System.Text.Json;
 using IT15_Backend.Data;
 using IT15_Backend.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace IT15_Backend.Controllers;
 
+[Authorize]
 [ApiController]
 [Route("api/manager")]
 public class ManagerController : ControllerBase
@@ -24,6 +26,22 @@ public class ManagerController : ControllerBase
         if (Request.Query.TryGetValue("companyId", out var qv) && int.TryParse(qv.ToString(), out var cidQ))
             return cidQ;
         return null;
+    }
+
+    /// <summary>Resolve company ID from header/query, or from the authenticated user when missing (so reports show data for the logged-in store).</summary>
+    private async Task<int?> GetCompanyIdForReportsAsync(CancellationToken cancellationToken)
+    {
+        var cid = GetCompanyId();
+        if (cid.HasValue) return cid;
+        var userId = GetUserId();
+        if (!userId.HasValue) return null;
+        var user = await _db.Users
+            .AsNoTracking()
+            .Where(u => u.UserId == userId.Value)
+            .Select(u => new { u.CompanyId })
+            .FirstOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
+        return user?.CompanyId;
     }
 
     private int? GetUserId()
@@ -85,7 +103,7 @@ public class ManagerController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<object>> CreateInventoryAdjustment([FromBody] CreateAdjustmentRequest request, CancellationToken cancellationToken = default)
     {
-        var cid = GetCompanyId();
+        var cid = await GetCompanyIdForReportsAsync(cancellationToken);
         if (!cid.HasValue) return BadRequest(new { message = "Company is required." });
         if (request == null) return BadRequest(new { message = "Body is required." });
 
@@ -97,7 +115,8 @@ public class ManagerController : ControllerBase
         var change = request.QuantityChange;
         product.CurrentStock = Math.Max(0, product.CurrentStock + change);
         var refId = "ADJ-" + DateTime.UtcNow.Ticks;
-        var userId = request.CreatedBy > 0 ? request.CreatedBy : 1;
+        var uid = GetUserId() ?? (request.CreatedBy > 0 ? request.CreatedBy : (int?)null);
+        if (!uid.HasValue) return Unauthorized(new { message = "User authentication required." });
         _db.InventoryMovements.Add(new InventoryMovement
         {
             ProductId = product.ProductId,
@@ -105,7 +124,7 @@ public class ManagerController : ControllerBase
             MovementType = "ADJUSTMENT",
             ReferenceType = "ADJUSTMENT",
             ReferenceId = refId,
-            CreatedBy = userId,
+            CreatedBy = uid.Value,
             CreatedAt = DateTime.UtcNow,
         });
         await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
@@ -175,9 +194,21 @@ public class ManagerController : ControllerBase
         if (!cid.HasValue) return BadRequest(new { message = "Company is required." });
         if (request == null) return BadRequest(new { message = "Body is required." });
 
+        int? productId = null;
+        var productName = (request.ProductName ?? "").Trim();
+        if (!string.IsNullOrEmpty(productName))
+        {
+            var p = await _db.Products
+                .AsNoTracking()
+                .FirstOrDefaultAsync(p => p.CompanyId == cid && p.ProductName.Trim().ToLower() == productName.ToLowerInvariant(), cancellationToken)
+                .ConfigureAwait(false);
+            if (p != null) productId = p.ProductId;
+        }
+
         var notes = JsonSerializer.Serialize(new
         {
-            productName = request.ProductName ?? "",
+            productName = productName,
+            productId = productId,
             currentPrice = request.CurrentPrice,
             requestedPrice = request.RequestedPrice,
             reason = request.Reason ?? "",
@@ -312,9 +343,21 @@ public class ManagerController : ControllerBase
         if (!cid.HasValue) return BadRequest(new { message = "Company is required." });
         if (request == null) return BadRequest(new { message = "Body is required." });
 
+        int? productId = null;
+        var productName = (request.ProductName ?? "").Trim();
+        if (!string.IsNullOrEmpty(productName))
+        {
+            var p = await _db.Products
+                .AsNoTracking()
+                .FirstOrDefaultAsync(p => p.CompanyId == cid && p.ProductName.Trim().ToLower() == productName.ToLowerInvariant(), cancellationToken)
+                .ConfigureAwait(false);
+            if (p != null) productId = p.ProductId;
+        }
+
         var notes = JsonSerializer.Serialize(new
         {
-            productName = request.ProductName ?? "",
+            productName = productName,
+            productId = productId,
             currentPrice = request.CurrentPrice,
             requestedPrice = request.RequestedPrice,
             reason = request.Reason ?? "",
@@ -395,22 +438,35 @@ public class ManagerController : ControllerBase
         var cid = GetCompanyId();
         if (!cid.HasValue) return Ok(new List<object>());
 
-        var pendingProductNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var pendingRequests = await _db.PermissionRequests
+        // Exclude products that already have a PENDING price/discount request.
+        // Once the request is approved or rejected, the product can reappear if it still meets the condition.
+        var pendingProductIds = await _db.PermissionRequests
             .AsNoTracking()
-            .Where(pr => pr.CompanyId == cid && (pr.RequestType == "PRICE_CHANGE" || pr.RequestType == "price_change" || pr.RequestType == "discount_request" || pr.RequestType == "DISCOUNT_REQUEST") && pr.Status == "pending")
+            .Where(pr => pr.CompanyId == cid &&
+                (pr.RequestType == "PRICE_CHANGE" || pr.RequestType == "price_change" ||
+                 pr.RequestType == "discount_request" || pr.RequestType == "DISCOUNT_REQUEST") &&
+                pr.Status != null && pr.Status.Trim().ToLower() == "pending")
             .Select(pr => pr.Notes)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
-        foreach (var notes in pendingRequests.Where(n => !string.IsNullOrEmpty(n)))
+
+        var excludedProductIds = new HashSet<int>();
+        var excludedProductNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var notes in pendingProductIds.Where(n => !string.IsNullOrEmpty(n)))
         {
             try
             {
                 using var j = JsonDocument.Parse(notes!);
-                if (j.RootElement.TryGetProperty("productName", out var pn))
+                var root = j.RootElement;
+                if (root.TryGetProperty("productId", out var pid) && pid.ValueKind == JsonValueKind.Number)
+                {
+                    var id = pid.GetInt32();
+                    if (id > 0) excludedProductIds.Add(id);
+                }
+                if (root.TryGetProperty("productName", out var pn))
                 {
                     var name = pn.GetString()?.Trim();
-                    if (!string.IsNullOrEmpty(name)) pendingProductNames.Add(name);
+                    if (!string.IsNullOrEmpty(name)) excludedProductNames.Add(name);
                 }
             }
             catch { /* ignore */ }
@@ -428,7 +484,9 @@ public class ManagerController : ControllerBase
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var products = await _db.Products
             .AsNoTracking()
-            .Where(p => p.CompanyId == cid && p.Status == "active" && !pendingProductNames.Contains(p.ProductName.Trim()))
+            .Where(p => p.CompanyId == cid && p.Status == "active" &&
+                !excludedProductIds.Contains(p.ProductId) &&
+                !excludedProductNames.Contains(p.ProductName.Trim()))
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
@@ -455,7 +513,7 @@ public class ManagerController : ControllerBase
                 estimatedLoss = p.CurrentStock * p.CostPrice;
                 discountPct = p.SellingPrice > 0 ? (int)Math.Round((p.SellingPrice - suggested) / p.SellingPrice * 100) : 0;
             }
-            else if (p.CurrentStock < (p.MinLevel > 0 ? p.MinLevel : 10) && sold > 20)
+            else if (p.CurrentStock < (p.MinLevel > 0 ? p.MinLevel : 10) && sold > 5)
             {
                 suggested = Math.Round(p.SellingPrice * 1.05m, 0);
                 reason = "Low stock and strong demand (Sales Trend). Slight increase recommended.";
@@ -487,7 +545,7 @@ public class ManagerController : ControllerBase
                 projected_margin = projectedMargin,
                 algorithm = "Waste + Sales Trend",
             });
-            if (suggestions.Count >= 8) break;
+            if (suggestions.Count >= 20) break;
         }
 
         return Ok(suggestions);
@@ -497,7 +555,7 @@ public class ManagerController : ControllerBase
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<ActionResult<object>> GetSupplierRequests(CancellationToken cancellationToken = default)
     {
-        var cid = GetCompanyId();
+        var cid = await GetCompanyIdForReportsAsync(cancellationToken);
         if (!cid.HasValue) return BadRequest(new { message = "Company is required." });
 
         var list = await _db.SupplierRequests
@@ -531,14 +589,15 @@ public class ManagerController : ControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<object>> CreateSupplierRequest([FromBody] CreateSupplierRequestRequest request, CancellationToken cancellationToken = default)
     {
-        var cid = GetCompanyId();
+        var cid = await GetCompanyIdForReportsAsync(cancellationToken);
         if (!cid.HasValue) return BadRequest(new { message = "Company is required." });
         if (request == null) return BadRequest(new { message = "Body is required." });
+        var userId = GetUserId() ?? 1;
 
         _db.SupplierRequests.Add(new SupplierRequest
         {
             CompanyId = cid.Value,
-            RequestedBy = 1,
+            RequestedBy = userId,
             SupplierName = request.SupplierName ?? "",
             ContactInfo = request.ContactInfo ?? "",
             Address = request.Address ?? "",
@@ -562,16 +621,19 @@ public class ManagerController : ControllerBase
         if (sr == null) return NotFound();
         if (sr.Status?.ToLowerInvariant() != "pending") return BadRequest(new { error = "Request already reviewed" });
 
+        var contactParts = (sr.ContactInfo ?? "").Split("||", StringSplitOptions.None);
         _db.Suppliers.Add(new Supplier
         {
             CompanyId = cid.Value,
             SupplierName = sr.SupplierName,
-            ContactInfo = sr.ContactInfo,
+            ContactPerson = contactParts.Length > 0 ? contactParts[0] : null,
+            Email = contactParts.Length > 1 ? contactParts[1] : null,
+            ContactNumber = contactParts.Length > 2 ? contactParts[2] : null,
             Address = sr.Address,
             Status = "active",
         });
         sr.Status = "Approved";
-        sr.ReviewedBy = 1;
+        sr.ReviewedBy = GetUserId();
         sr.ReviewedAt = DateTime.UtcNow;
         await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return Ok(new { ok = true });
@@ -587,7 +649,7 @@ public class ManagerController : ControllerBase
         var sr = await _db.SupplierRequests.FirstOrDefaultAsync(sr => sr.RequestId == id && sr.CompanyId == cid, cancellationToken).ConfigureAwait(false);
         if (sr == null) return NotFound();
         sr.Status = "Rejected";
-        sr.ReviewedBy = 1;
+        sr.ReviewedBy = GetUserId();
         sr.ReviewedAt = DateTime.UtcNow;
         await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return Ok(new { ok = true });
@@ -595,7 +657,7 @@ public class ManagerController : ControllerBase
 
     [HttpGet("refund-void-requests")]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<ActionResult<object>> GetRefundVoidRequests(CancellationToken cancellationToken = default)
+    public async Task<ActionResult<object>> GetRefundVoidRequests([FromQuery] int? cashierId = null, CancellationToken cancellationToken = default)
     {
         var cid = GetCompanyId();
         if (!cid.HasValue) return BadRequest(new { message = "Company is required." });
@@ -605,8 +667,8 @@ public class ManagerController : ControllerBase
             .Include(r => r.Sale)
             .ThenInclude(s => s!.Cashier)
             .Include(r => r.ApprovedByNavigation)
-            .Where(r => r.Sale.CompanyId == cid)
-            .OrderBy(r => string.Equals(r.Status != null ? r.Status.Trim() : "", "pending", StringComparison.OrdinalIgnoreCase) ? 0 : string.Equals(r.Status != null ? r.Status.Trim() : "", "approved", StringComparison.OrdinalIgnoreCase) ? 1 : 2)
+            .Where(r => r.Sale.CompanyId == cid && (!cashierId.HasValue || r.Sale.CashierId == cashierId.Value))
+            .OrderBy(r => r.Status == "pending" ? 0 : r.Status == "approved" ? 1 : r.Status == "rejected" ? 2 : 3)
             .ThenByDescending(r => r.CreatedAt)
             .Select(r => new
             {
@@ -617,7 +679,7 @@ public class ManagerController : ControllerBase
                 amount = r.Amount,
                 type = "Refund",
                 reason = r.Reason,
-                status = (r.Status ?? "pending").Trim().ToLowerInvariant(),
+                status = r.Status ?? "pending",
                 requested_at = r.CreatedAt,
                 approved_by = r.ApprovedBy,
                 approved_by_name = r.ApprovedByNavigation != null ? r.ApprovedByNavigation.FullName : (string?)null,
@@ -659,12 +721,14 @@ public class ManagerController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult> ApproveRefund(int id, CancellationToken cancellationToken = default)
     {
-        var cid = GetCompanyId();
+        var cid = await GetCompanyIdForReportsAsync(cancellationToken);
         if (!cid.HasValue) return BadRequest(new { message = "Company is required." });
         var r = await _db.Refunds.Include(x => x.Sale).FirstOrDefaultAsync(x => x.RefundId == id && x.Sale != null && x.Sale.CompanyId == cid, cancellationToken).ConfigureAwait(false);
         if (r == null) return NotFound();
         r.Status = "approved";
-        r.ApprovedBy = 1;
+        r.ApprovedBy = GetUserId();
+        // Mark the sale as refunded immediately so Transaction History and stats update at manager approval
+        if (r.Sale != null) r.Sale.Status = "refunded";
         var uid = GetUserId();
         if (uid.HasValue) await WriteAuditLogAsync(cid, uid.Value, "Refunds", "APPROVE", id, $"Approved refund #{id} — ₱{r.Amount:N2}", cancellationToken);
         await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
@@ -676,7 +740,7 @@ public class ManagerController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult> RejectRefund(int id, CancellationToken cancellationToken = default)
     {
-        var cid = GetCompanyId();
+        var cid = await GetCompanyIdForReportsAsync(cancellationToken);
         if (!cid.HasValue) return BadRequest(new { message = "Company is required." });
         var r = await _db.Refunds.Include(x => x.Sale).FirstOrDefaultAsync(x => x.RefundId == id && x.Sale != null && x.Sale.CompanyId == cid, cancellationToken).ConfigureAwait(false);
         if (r == null) return NotFound();
@@ -698,6 +762,8 @@ public class ManagerController : ControllerBase
         var r = await _db.Refunds.Include(x => x.Sale).FirstOrDefaultAsync(x => x.RefundId == id && x.Sale != null && x.Sale.CompanyId == cid, cancellationToken).ConfigureAwait(false);
         if (r == null) return NotFound();
         r.Status = "paid";
+        // Mark the originating sale as refunded so it is excluded from revenue stats
+        if (r.Sale != null) r.Sale.Status = "refunded";
         await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return Ok(new { ok = true });
     }
@@ -781,7 +847,12 @@ public class ManagerController : ControllerBase
         return Ok(new { categories, series, totalRevenue, transactionCount, averageOrderValue, periodDays = 30, bestSelling });
     }
 
-    /// <summary>Pricing Impact Analysis: for each approved price_change request, compare sales (units) before vs after the request date. Margin = (price - cost) / price. Time-Series evaluation from PermissionRequests + SaleItems.</summary>
+    /// <summary>
+    /// Pricing Impact Analysis:
+    /// For each approved price change or discount request (RequestType = price_change or discount_request),
+    /// compare sales (units) before vs after the request date. Margin = (price - cost) / price.
+    /// Time-series evaluation from PermissionRequests + SaleItems.
+    /// </summary>
     [HttpGet("analytics/pricing-impact")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<ActionResult<object>> GetPricingImpact(CancellationToken cancellationToken = default)
@@ -791,7 +862,15 @@ public class ManagerController : ControllerBase
 
         var approved = await _db.PermissionRequests
             .AsNoTracking()
-            .Where(pr => pr.CompanyId == cid && (pr.RequestType == "price_change" || pr.RequestType == "PRICE_CHANGE") && pr.Status != null && pr.Status.Trim().ToLowerInvariant() == "approved")
+            .Where(pr =>
+                pr.CompanyId == cid &&
+                (pr.Status == "approved" || pr.Status == "Approved") &&
+                (
+                    pr.RequestType == "price_change" ||
+                    pr.RequestType == "PRICE_CHANGE" ||
+                    pr.RequestType == "discount_request" ||
+                    pr.RequestType == "DISCOUNT_REQUEST"
+                ))
             .OrderByDescending(pr => pr.CreatedAt)
             .Take(50)
             .ToListAsync(cancellationToken)
@@ -802,22 +881,35 @@ public class ManagerController : ControllerBase
         {
             if (string.IsNullOrWhiteSpace(pr.Notes)) continue;
             string? productName = null;
+            int? productIdFromNotes = null;
             decimal oldPrice = 0, newPrice = 0;
             try
             {
                 using var doc = JsonDocument.Parse(pr.Notes);
                 var root = doc.RootElement;
                 if (root.TryGetProperty("productName", out var pn)) productName = pn.GetString()?.Trim();
+                if (root.TryGetProperty("productId", out var pid) && pid.ValueKind == JsonValueKind.Number) productIdFromNotes = pid.GetInt32();
                 if (root.TryGetProperty("currentPrice", out var cp)) oldPrice = cp.GetDecimal();
                 if (root.TryGetProperty("requestedPrice", out var rp)) newPrice = rp.GetDecimal();
             }
             catch { continue; }
-            if (string.IsNullOrEmpty(productName) || newPrice == 0) continue;
+            if (newPrice == 0) continue;
 
-            var product = await _db.Products
-                .AsNoTracking()
-                .FirstOrDefaultAsync(p => p.CompanyId == cid && p.ProductName.Trim().ToLower() == productName.ToLowerInvariant(), cancellationToken)
-                .ConfigureAwait(false);
+            Product? product = null;
+            if (productIdFromNotes.HasValue && productIdFromNotes.Value > 0)
+            {
+                product = await _db.Products
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(p => p.ProductId == productIdFromNotes.Value && p.CompanyId == cid, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            if (product == null && !string.IsNullOrEmpty(productName))
+            {
+                product = await _db.Products
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(p => p.CompanyId == cid && p.ProductName == productName, cancellationToken)
+                    .ConfigureAwait(false);
+            }
             if (product == null) continue;
 
             var requestDate = pr.CreatedAt;
@@ -997,7 +1089,7 @@ public class ManagerController : ControllerBase
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<ActionResult<object>> GetSupplierReport(CancellationToken cancellationToken = default)
     {
-        var cid = GetCompanyId();
+        var cid = await GetCompanyIdForReportsAsync(cancellationToken).ConfigureAwait(false);
         if (!cid.HasValue) return Ok(Array.Empty<object>());
 
         var suppliers = await _db.Suppliers
@@ -1011,13 +1103,13 @@ public class ManagerController : ControllerBase
         var supplierIds = suppliers.Select(s => s.SupplierId).ToList();
         var poStats = await _db.PurchaseOrders
             .AsNoTracking()
-            .Where(po => supplierIds.Contains(po.SupplierId))
+            .Where(po => po.CompanyId == cid && supplierIds.Contains(po.SupplierId))
             .GroupBy(po => po.SupplierId)
             .Select(g => new
             {
                 SupplierId = g.Key,
                 total_orders = g.Count(),
-                received_orders = g.Count(po => string.Equals(po.Status ?? "", "received", StringComparison.OrdinalIgnoreCase)),
+                received_orders = g.Count(po => (po.Status ?? "").ToLower() == "received"),
                 total_spending = g.Sum(po => po.TotalAmount),
                 last_order_date = (DateTime?)g.Max(po => po.CreatedAt),
             })
@@ -1055,7 +1147,7 @@ public class ManagerController : ControllerBase
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<ActionResult<object>> GetStoreSalesReport(CancellationToken cancellationToken = default)
     {
-        var cid = GetCompanyId();
+        var cid = await GetCompanyIdForReportsAsync(cancellationToken).ConfigureAwait(false);
         if (!cid.HasValue) return Ok(new { totalRevenue = 0m, totalTransactions = 0, weeklySales = Array.Empty<object>(), categorySales = Array.Empty<object>(), topProducts = Array.Empty<object>() });
 
         var start = DateTime.UtcNow.Date.AddDays(-90);
@@ -1063,7 +1155,7 @@ public class ManagerController : ControllerBase
         var sales = await _db.Sales
             .AsNoTracking()
             .Include(s => s.SaleItems)
-            .Where(s => s.CompanyId == cid && string.Equals(s.Status, "completed", StringComparison.OrdinalIgnoreCase) && s.SaleDate >= start)
+            .Where(s => s.CompanyId == cid && s.Status.ToLower() == "completed" && s.SaleDate >= start)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
@@ -1195,23 +1287,101 @@ public class ManagerController : ControllerBase
             .GroupBy(r => r.CreatedAt.Date)
             .Select(g => new { date = g.Key, returns = g.Sum(r => r.Amount) })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
+        // Get closed cash sessions for variance data
+        var sessions = await _db.CashSessions
+            .AsNoTracking()
+            .Include(cs => cs.User)
+            .Where(cs => cs.User.CompanyId == cid && cs.ClosedAt >= start && cs.ClosedAt < end)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var sessionByDay = sessions
+            .GroupBy(cs => cs.ClosedAt!.Value.Date)
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(cs => cs.ClosedAt).First());
         var refundLookup = refundsByDay.ToDictionary(x => x.date, x => x.returns);
-        var list = salesByDay.Select(s => new
+        var list = salesByDay.Select(s =>
         {
-            date = s.date,
-            transactions = s.transactions,
-            totalSales = s.totalSales,
-            returns = refundLookup.GetValueOrDefault(s.date, 0m),
-            netSales = s.totalSales - refundLookup.GetValueOrDefault(s.date, 0m),
+            var posTotal = s.totalSales;
+            var returns = refundLookup.GetValueOrDefault(s.date, 0m);
+            sessionByDay.TryGetValue(s.date, out var sess);
+            var cashCount = sess?.ClosingCash ?? posTotal; // fallback to POS total if no session
+            var variance = posTotal - cashCount;
+            var computedStatus = sess == null ? "Pending" : (variance == 0m ? "Matched" : "Discrepancy");
+            var status = sess?.VerifiedStatus ?? computedStatus;
+            var verifiedBy = sess?.VerifiedByName ?? sess?.User?.FullName ?? null;
+            return new
+            {
+                date = s.date,
+                transactions = s.transactions,
+                pos_total = posTotal,
+                cash_count = cashCount,
+                variance,
+                status,
+                verified_by = verifiedBy,
+                verified_at = sess?.VerifiedAt,
+                returns,
+                net_sales = posTotal - returns,
+            };
         }).OrderByDescending(x => x.date).ToList();
         return Ok(list);
     }
 
     [HttpPatch("daily-sales-verification/{date}/verify")]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    public Task<ActionResult<object>> VerifyDailySales(string date, CancellationToken cancellationToken = default)
+    public async Task<ActionResult<object>> VerifyDailySales(string date, CancellationToken cancellationToken = default)
     {
-        return Task.FromResult<ActionResult<object>>(Ok(new { ok = true }));
+        var cid = GetCompanyId();
+        var uid = GetUserId();
+        if (!cid.HasValue) return BadRequest(new { message = "Company is required." });
+        if (!DateOnly.TryParse(date, out var targetDate)) return BadRequest(new { message = "Invalid date." });
+        var targetDt = targetDate.ToDateTime(TimeOnly.MinValue);
+        var session = await _db.CashSessions
+            .Include(cs => cs.User)
+            .Where(cs => cs.User.CompanyId == cid && cs.ClosedAt != null &&
+                         cs.ClosedAt.Value.Date == targetDt.Date)
+            .OrderByDescending(cs => cs.ClosedAt)
+            .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        if (session == null) return NotFound(new { message = "No closed session found for that date." });
+        string? verifierName = null;
+        if (uid.HasValue)
+        {
+            var verifier = await _db.Users.AsNoTracking().Where(u => u.UserId == uid.Value)
+                .Select(u => new { u.FullName }).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+            verifierName = verifier?.FullName;
+        }
+        session.VerifiedStatus = "Verified";
+        session.VerifiedByName = verifierName ?? "Manager";
+        session.VerifiedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return Ok(new { ok = true });
+    }
+
+    [HttpPatch("daily-sales-verification/{date}/reject")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<ActionResult<object>> RejectDailySales(string date, CancellationToken cancellationToken = default)
+    {
+        var cid = GetCompanyId();
+        var uid = GetUserId();
+        if (!cid.HasValue) return BadRequest(new { message = "Company is required." });
+        if (!DateOnly.TryParse(date, out var targetDate)) return BadRequest(new { message = "Invalid date." });
+        var targetDt = targetDate.ToDateTime(TimeOnly.MinValue);
+        var session = await _db.CashSessions
+            .Include(cs => cs.User)
+            .Where(cs => cs.User.CompanyId == cid && cs.ClosedAt != null &&
+                         cs.ClosedAt.Value.Date == targetDt.Date)
+            .OrderByDescending(cs => cs.ClosedAt)
+            .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        if (session == null) return NotFound(new { message = "No closed session found for that date." });
+        string? verifierName = null;
+        if (uid.HasValue)
+        {
+            var verifier = await _db.Users.AsNoTracking().Where(u => u.UserId == uid.Value)
+                .Select(u => new { u.FullName }).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+            verifierName = verifier?.FullName;
+        }
+        session.VerifiedStatus = "Rejected";
+        session.VerifiedByName = verifierName ?? "Manager";
+        session.VerifiedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return Ok(new { ok = true });
     }
 
     [HttpGet("expenses")]
@@ -1235,6 +1405,7 @@ public class ManagerController : ControllerBase
                 payment_method = e.PaymentMethod,
                 receipt = e.ReceiptAttached ? "Yes" : "No",
                 receipt_attached = e.ReceiptAttached,
+                receipt_url = e.ReceiptUrl,
                 status = e.Status,
                 date = e.ExpenseDate,
                 created_at = e.CreatedAt,
@@ -1263,6 +1434,7 @@ public class ManagerController : ControllerBase
             Amount = request.amount,
             PaymentMethod = request.payment_method ?? "cash",
             ReceiptAttached = request.receipt_attached ?? (request.receipt == "Yes"),
+            ReceiptUrl = request.receipt_url,
             Status = request.status ?? "pending",
             CreatedBy = uid ?? 1,
             CreatedAt = DateTime.UtcNow,
@@ -1287,6 +1459,7 @@ public class ManagerController : ControllerBase
         entity.Amount = request.amount;
         entity.PaymentMethod = request.payment_method ?? entity.PaymentMethod;
         entity.ReceiptAttached = request.receipt_attached ?? entity.ReceiptAttached;
+        entity.ReceiptUrl = request.receipt_url ?? entity.ReceiptUrl;
         entity.Status = request.status ?? entity.Status;
         if (request.expense_date.HasValue) entity.ExpenseDate = request.expense_date.Value;
         await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
@@ -1311,7 +1484,7 @@ public class ManagerController : ControllerBase
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<ActionResult<object>> GetSupplierPayments(CancellationToken cancellationToken = default)
     {
-        var cid = GetCompanyId();
+        var cid = await GetCompanyIdForReportsAsync(cancellationToken).ConfigureAwait(false);
         if (!cid.HasValue) return Ok(Array.Empty<object>());
         var list = await _db.SupplierPayments
             .AsNoTracking()
@@ -1467,15 +1640,43 @@ public class ManagerController : ControllerBase
         var expenseAmount = await _db.Expenses
             .Where(e => e.CompanyId == cid && e.ExpenseDate >= startDate && e.ExpenseDate <= endDate && e.Status != "cancelled")
             .SumAsync(e => e.Amount, cancellationToken).ConfigureAwait(false);
-        var revenue = new List<object> { new { label = "Product Sales", amount = revenueAmount - refundAmount } };
-        var expenses = new List<object> { new { label = "Operating Expenses", amount = expenseAmount } };
-        var netProfit = revenueAmount - refundAmount - expenseAmount;
+        // Include approved petty cash expenses in P&L
+        var pettyCashExpenses = await _db.PettyCashTransactions
+            .Where(p => p.CompanyId == cid &&
+                p.TransactionDate >= startDate && p.TransactionDate <= endDate &&
+                p.Status.ToLower() == "approved" &&
+                (p.Type.ToLower() == "expense" ||
+                 p.Type.ToLower() == "out"))
+            .SumAsync(p => p.Amount, cancellationToken).ConfigureAwait(false);
+        // Include cash flow audit entries in P&L
+        var cashIn = await _db.AccountingTransactions
+            .Where(t => t.CompanyId == cid && t.CreatedAt >= start && t.CreatedAt < end &&
+                t.TransactionType == "Cash In")
+            .SumAsync(t => t.Amount, cancellationToken).ConfigureAwait(false);
+        var cashOut = await _db.AccountingTransactions
+            .Where(t => t.CompanyId == cid && t.CreatedAt >= start && t.CreatedAt < end &&
+                t.TransactionType == "Cash Out")
+            .SumAsync(t => t.Amount, cancellationToken).ConfigureAwait(false);
+        var revenue = new List<object>
+        {
+            new { label = "Product Sales", amount = revenueAmount - refundAmount },
+        };
+        if (cashIn > 0) revenue.Add(new { label = "Cash Injections (Cash In)", amount = cashIn });
+        var expenses = new List<object>
+        {
+            new { label = "Operating Expenses", amount = expenseAmount },
+        };
+        if (pettyCashExpenses > 0) expenses.Add(new { label = "Petty Cash Expenses", amount = pettyCashExpenses });
+        if (cashOut > 0) expenses.Add(new { label = "Cash Withdrawals (Cash Out)", amount = cashOut });
+        var totalRev = revenueAmount - refundAmount + cashIn;
+        var totalExp = expenseAmount + pettyCashExpenses + cashOut;
+        var netProfit = totalRev - totalExp;
         return Ok(new
         {
             revenue,
             expenses,
-            totalRevenue = revenueAmount - refundAmount,
-            totalExpenses = expenseAmount,
+            totalRevenue = totalRev,
+            totalExpenses = totalExp,
             netProfit,
         });
     }
@@ -1506,20 +1707,106 @@ public class ManagerController : ControllerBase
         if (!cid.HasValue) return Ok(Array.Empty<object>());
         var list = await _db.AccountingTransactions
             .AsNoTracking()
-            .Where(t => t.CompanyId == cid)
+            .Where(t => t.CompanyId == cid &&
+                (t.ReferenceType == "Cash In" || t.ReferenceType == "Cash Out" ||
+                 t.TransactionType == "Cash In" || t.TransactionType == "Cash Out" ||
+                 t.ReferenceType == "cash_flow"))
             .OrderByDescending(t => t.CreatedAt)
             .Select(t => new
             {
                 id = "CA-" + t.TransactionId,
                 type = t.TransactionType,
                 amount = t.Amount,
-                description = t.ReferenceType + " #" + t.ReferenceId,
-                justification = (string?)null,
-                status = "approved",
+                description = t.Description,
+                justification = t.Justification,
+                authorizedBy = t.AuthorizedBy,
+                status = t.Status ?? "approved",
                 created_at = t.CreatedAt,
             })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         return Ok(list);
+    }
+
+    [HttpGet("reports/cash-flow")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<ActionResult<object>> GetCashFlowReport([FromQuery] DateTime? from, [FromQuery] DateTime? to, CancellationToken cancellationToken = default)
+    {
+        var cid = GetCompanyId();
+        if (!cid.HasValue) return Ok(new { cashIn = 0m, cashOut = 0m, netCashFlow = 0m, entries = Array.Empty<object>() });
+        var start = from ?? DateTime.UtcNow.AddDays(-30);
+        var end = (to ?? DateTime.UtcNow).Date.AddDays(1);
+        var entries = await _db.AccountingTransactions
+            .AsNoTracking()
+            .Where(t => t.CompanyId == cid && t.CreatedAt >= start && t.CreatedAt < end &&
+                (t.TransactionType == "Cash In" || t.TransactionType == "Cash Out" ||
+                 t.ReferenceType == "Cash In" || t.ReferenceType == "Cash Out" ||
+                 t.ReferenceType == "cash_flow"))
+            .OrderByDescending(t => t.CreatedAt)
+            .Select(t => new
+            {
+                id = "CA-" + t.TransactionId,
+                type = t.TransactionType,
+                amount = t.Amount,
+                description = t.Description,
+                authorized_by = t.AuthorizedBy,
+                created_at = t.CreatedAt,
+            })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var cashIn = entries.Where(e => e.type == "Cash In").Sum(e => e.amount);
+        var cashOut = entries.Where(e => e.type == "Cash Out").Sum(e => e.amount);
+        return Ok(new
+        {
+            cashIn,
+            cashOut,
+            netCashFlow = cashIn - cashOut,
+            entries,
+        });
+    }
+
+    [HttpGet("reports/petty-cash")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<ActionResult<object>> GetPettyCashReport([FromQuery] DateTime? from, [FromQuery] DateTime? to, CancellationToken cancellationToken = default)
+    {
+        var cid = await GetCompanyIdForReportsAsync(cancellationToken);
+        if (!cid.HasValue) return Ok(new { totalReplenished = 0m, totalExpenses = 0m, netBalance = 0m, pendingCount = 0, entries = Array.Empty<object>() });
+        var start = from ?? DateTime.UtcNow.AddDays(-30);
+        var end = (to ?? DateTime.UtcNow).Date.AddDays(1);
+        var startDate = DateOnly.FromDateTime(start);
+        var endDate = DateOnly.FromDateTime(end);
+        var entries = await _db.PettyCashTransactions
+            .AsNoTracking()
+            .Include(p => p.RequestedByNavigation)
+            .Where(p => p.CompanyId == cid && p.TransactionDate >= startDate && p.TransactionDate <= endDate)
+            .OrderByDescending(p => p.CreatedAt)
+            .Select(p => new
+            {
+                id = "PC-" + p.PettyCashId,
+                type = p.Type,
+                amount = p.Amount,
+                description = p.Description,
+                status = p.Status,
+                date = p.TransactionDate,
+                requested_by = p.RequestedByNavigation != null ? p.RequestedByNavigation.FullName : null,
+            })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var totalReplenished = entries
+            .Where(e => string.Equals(e.status, "approved", StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals(e.type, "Replenished", StringComparison.OrdinalIgnoreCase))
+            .Sum(e => e.amount);
+        var totalExpenses = entries
+            .Where(e => string.Equals(e.status, "approved", StringComparison.OrdinalIgnoreCase) &&
+                        (string.Equals(e.type, "Expense", StringComparison.OrdinalIgnoreCase) ||
+                         string.Equals(e.type, "out", StringComparison.OrdinalIgnoreCase)))
+            .Sum(e => e.amount);
+        var pendingCount = entries.Count(e => string.Equals(e.status, "pending", StringComparison.OrdinalIgnoreCase));
+        return Ok(new
+        {
+            totalReplenished,
+            totalExpenses,
+            netBalance = totalReplenished - totalExpenses,
+            pendingCount,
+            entries,
+        });
     }
 
     [HttpPost("cash-flow-audit")]
@@ -1528,15 +1815,28 @@ public class ManagerController : ControllerBase
     public async Task<ActionResult<object>> CreateCashFlowAuditEntry([FromBody] CreateCashFlowAuditRequest? request, CancellationToken cancellationToken = default)
     {
         var cid = GetCompanyId();
+        var uid = GetUserId();
         if (!cid.HasValue) return BadRequest(new { message = "Company is required." });
         if (request == null) return BadRequest(new { message = "Body is required." });
+        // Resolve authorized_by: use explicit value, or fall back to the logged-in user's full name
+        string? authorizedBy = request.authorized_by;
+        if (string.IsNullOrWhiteSpace(authorizedBy) && uid.HasValue)
+        {
+            var user = await _db.Users.AsNoTracking().Where(u => u.UserId == uid.Value)
+                .Select(u => new { u.FullName }).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+            authorizedBy = user?.FullName;
+        }
         var entity = new AccountingTransaction
         {
             CompanyId = cid.Value,
             ReferenceType = request.type ?? "cash_flow",
             ReferenceId = 0,
             Amount = request.amount,
-            TransactionType = request.type ?? "in",
+            TransactionType = request.type ?? "Cash In",
+            Status = "approved",
+            Description = request.description,
+            Justification = request.justification,
+            AuthorizedBy = authorizedBy,
             CreatedAt = DateTime.UtcNow,
         };
         _db.AccountingTransactions.Add(entity);
@@ -1555,6 +1855,50 @@ public class ManagerController : ControllerBase
         if (!cid.HasValue) return BadRequest(new { message = "Company is required." });
         var entity = await _db.AccountingTransactions.FirstOrDefaultAsync(t => t.TransactionId == id && t.CompanyId == cid, cancellationToken).ConfigureAwait(false);
         if (entity == null) return NotFound(new { message = "Entry not found." });
+        entity.Status = "approved";
+        await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return Ok(new { ok = true });
+    }
+
+    [HttpPatch("cash-flow-audit/{id:int}/reject")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<object>> RejectCashFlowAuditEntry(int id, CancellationToken cancellationToken = default)
+    {
+        var cid = GetCompanyId();
+        if (!cid.HasValue) return BadRequest(new { message = "Company is required." });
+        var entity = await _db.AccountingTransactions.FirstOrDefaultAsync(t => t.TransactionId == id && t.CompanyId == cid, cancellationToken).ConfigureAwait(false);
+        if (entity == null) return NotFound(new { message = "Entry not found." });
+        entity.Status = "rejected";
+        await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return Ok(new { ok = true });
+    }
+
+    [HttpPatch("expenses/{id:int}/approve")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<object>> ApproveExpense(int id, CancellationToken cancellationToken = default)
+    {
+        var cid = GetCompanyId();
+        if (!cid.HasValue) return BadRequest(new { message = "Company is required." });
+        var entity = await _db.Expenses.FirstOrDefaultAsync(e => e.ExpenseId == id && e.CompanyId == cid, cancellationToken).ConfigureAwait(false);
+        if (entity == null) return NotFound(new { message = "Expense not found." });
+        entity.Status = "paid";
+        await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return Ok(new { ok = true });
+    }
+
+    [HttpPatch("expenses/{id:int}/decline")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<object>> DeclineExpense(int id, CancellationToken cancellationToken = default)
+    {
+        var cid = GetCompanyId();
+        if (!cid.HasValue) return BadRequest(new { message = "Company is required." });
+        var entity = await _db.Expenses.FirstOrDefaultAsync(e => e.ExpenseId == id && e.CompanyId == cid, cancellationToken).ConfigureAwait(false);
+        if (entity == null) return NotFound(new { message = "Expense not found." });
+        entity.Status = "cancelled";
+        await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return Ok(new { ok = true });
     }
 
@@ -1562,7 +1906,7 @@ public class ManagerController : ControllerBase
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<ActionResult<object>> GetPettyCash(CancellationToken cancellationToken = default)
     {
-        var cid = GetCompanyId();
+        var cid = await GetCompanyIdForReportsAsync(cancellationToken);
         if (!cid.HasValue) return Ok(Array.Empty<object>());
         var list = await _db.PettyCashTransactions
             .AsNoTracking()
@@ -1573,11 +1917,13 @@ public class ManagerController : ControllerBase
             .Select(p => new
             {
                 id = "PC-" + p.PettyCashId,
+                petty_cash_id = p.PettyCashId,
                 type = p.Type,
                 amount = p.Amount,
                 description = p.Description,
                 date = p.TransactionDate,
                 status = p.Status,
+                receipt_url = p.ReceiptUrl,
                 requested_by = p.RequestedByNavigation != null ? p.RequestedByNavigation.FullName : null,
                 approved_by = p.ApprovedByNavigation != null ? p.ApprovedByNavigation.FullName : null,
                 created_at = p.CreatedAt,
@@ -1590,11 +1936,24 @@ public class ManagerController : ControllerBase
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<ActionResult<object>> GetPettyCashBalance(CancellationToken cancellationToken = default)
     {
-        var cid = GetCompanyId();
+        var cid = await GetCompanyIdForReportsAsync(cancellationToken);
         if (!cid.HasValue) return Ok(new { balance = 0m, ceiling = 5000m });
+        // Compute balance dynamically from approved transactions (no fund row required)
+        var replenished = await _db.PettyCashTransactions
+            .Where(p => p.CompanyId == cid &&
+                p.Status.ToLower() == "approved" &&
+                p.Type.ToLower() == "replenished")
+            .SumAsync(p => p.Amount, cancellationToken).ConfigureAwait(false);
+        var expensed = await _db.PettyCashTransactions
+            .Where(p => p.CompanyId == cid &&
+                p.Status.ToLower() == "approved" &&
+                (p.Type.ToLower() == "expense" ||
+                 p.Type.ToLower() == "out"))
+            .SumAsync(p => p.Amount, cancellationToken).ConfigureAwait(false);
+        var balance = replenished - expensed;
         var fund = await _db.PettyCashFunds.FirstOrDefaultAsync(f => f.CompanyId == cid, cancellationToken).ConfigureAwait(false);
-        if (fund == null) return Ok(new { balance = 0m, ceiling = 5000m });
-        return Ok(new { balance = fund.CurrentBalance, ceiling = fund.FundCeiling });
+        var ceiling = fund?.FundCeiling ?? 5000m;
+        return Ok(new { balance, ceiling });
     }
 
     [HttpPost("petty-cash")]
@@ -1615,11 +1974,29 @@ public class ManagerController : ControllerBase
             Type = request.type ?? "out",
             RequestedBy = uid,
             Status = "pending",
+            ReceiptUrl = request.receipt_url,
             CreatedAt = DateTime.UtcNow,
         };
         _db.PettyCashTransactions.Add(entity);
         await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return StatusCode(StatusCodes.Status201Created, new { id = "PC-" + entity.PettyCashId, ok = true });
+    }
+
+    [HttpPut("petty-cash/{id:int}")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<object>> UpdatePettyCashEntry(int id, [FromBody] UpdatePettyCashRequest? request, CancellationToken cancellationToken = default)
+    {
+        var cid = GetCompanyId();
+        if (!cid.HasValue) return BadRequest(new { message = "Company is required." });
+        if (request == null) return BadRequest(new { message = "Body is required." });
+        var entity = await _db.PettyCashTransactions.FirstOrDefaultAsync(p => p.PettyCashId == id && p.CompanyId == cid, cancellationToken).ConfigureAwait(false);
+        if (entity == null) return NotFound(new { message = "Petty cash entry not found." });
+        if (!string.IsNullOrWhiteSpace(request.description)) entity.Description = request.description;
+        if (request.amount > 0) entity.Amount = request.amount;
+        entity.ReceiptUrl = request.receipt_url ?? entity.ReceiptUrl;
+        await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return Ok(new { ok = true });
     }
 
     [HttpPatch("petty-cash/{id:int}/approve")]
@@ -1634,6 +2011,35 @@ public class ManagerController : ControllerBase
         if (entity == null) return NotFound(new { message = "Petty cash entry not found." });
         entity.Status = "approved";
         entity.ApprovedBy = uid;
+
+        // Upsert fund row and update balance
+        var fund = await _db.PettyCashFunds.FirstOrDefaultAsync(f => f.CompanyId == cid, cancellationToken).ConfigureAwait(false);
+        if (fund == null)
+        {
+            fund = new PettyCashFund { CompanyId = cid.Value, CurrentBalance = 0m, FundCeiling = 5000m, UpdatedAt = DateTime.UtcNow };
+            _db.PettyCashFunds.Add(fund);
+        }
+        if (string.Equals(entity.Type, "Replenished", StringComparison.OrdinalIgnoreCase))
+            fund.CurrentBalance += entity.Amount;
+        else if (string.Equals(entity.Type, "Expense", StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(entity.Type, "out", StringComparison.OrdinalIgnoreCase))
+            fund.CurrentBalance -= entity.Amount;
+        fund.UpdatedAt = DateTime.UtcNow;
+
+        await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return Ok(new { ok = true });
+    }
+
+    [HttpPatch("petty-cash/{id:int}/reject")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<object>> RejectPettyCashEntry(int id, CancellationToken cancellationToken = default)
+    {
+        var cid = GetCompanyId();
+        if (!cid.HasValue) return BadRequest(new { message = "Company is required." });
+        var entity = await _db.PettyCashTransactions.FirstOrDefaultAsync(p => p.PettyCashId == id && p.CompanyId == cid, cancellationToken).ConfigureAwait(false);
+        if (entity == null) return NotFound(new { message = "Petty cash entry not found." });
+        entity.Status = "rejected";
         await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return Ok(new { ok = true });
     }
@@ -1697,6 +2103,7 @@ public class CreateExpenseRequest
     public bool? receipt_attached { get; set; }
     public string? status { get; set; }
     public DateOnly? expense_date { get; set; }
+    public string? receipt_url { get; set; }
 }
 
 public class UpdateExpenseRequest
@@ -1708,6 +2115,7 @@ public class UpdateExpenseRequest
     public bool? receipt_attached { get; set; }
     public string? status { get; set; }
     public DateOnly? expense_date { get; set; }
+    public string? receipt_url { get; set; }
 }
 
 public class CreateCashFlowAuditRequest
@@ -1716,6 +2124,7 @@ public class CreateCashFlowAuditRequest
     public decimal amount { get; set; }
     public string? description { get; set; }
     public string? justification { get; set; }
+    public string? authorized_by { get; set; }
 }
 
 public class CreatePettyCashRequest
@@ -1725,6 +2134,14 @@ public class CreatePettyCashRequest
     public string? description { get; set; }
     public string? receipt { get; set; }
     public bool? receipt_available { get; set; }
+    public string? receipt_url { get; set; }
     public string? source { get; set; }
     public string? note { get; set; }
+}
+
+public class UpdatePettyCashRequest
+{
+    public string? description { get; set; }
+    public decimal amount { get; set; }
+    public string? receipt_url { get; set; }
 }

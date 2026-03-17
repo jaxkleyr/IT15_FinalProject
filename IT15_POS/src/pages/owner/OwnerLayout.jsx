@@ -29,8 +29,13 @@ import {
   Loader2,
   AlertCircle,
 } from 'lucide-react'
+// Branding assets
+import poseraLogo from '../../assets/posera-logo.png'
+import poseraDark from '../../assets/posera-dark.png'
+
 // Auth and theme helpers for logging out and clearing user-specific theme
 import { authService } from '../../services/authService'
+import { poseraApiService } from '../../services/poseraApiService'
 import { themeService } from '../../services/themeService'
 import { notificationsService } from '../../services/notificationsService'
 import { useBackendHealth } from '../../hooks/useBackendHealth'
@@ -209,10 +214,25 @@ export function OwnerLayout() {
   // the sidebar is collapsed (especially important on mobile).
   const [expandedGroup, setExpandedGroup] = useState(null)
   const [collapsed, setCollapsed] = useState(() => window.innerWidth <= 768)
+  const [theme, setTheme] = useState(() =>
+    document.documentElement.getAttribute('data-theme') || themeService.getTheme()
+  )
 
   // Subscription-based module access: list of enabled module keys for
   // the current company (e.g. "user_mgmt", "inventory", "reports").
   const [allowedModules, setAllowedModules] = useState(null)
+
+  // Free-plan welcome modal: shown once per account when the owner is on
+  // the Free plan. Suppressed permanently after dismissal or upgrade.
+  const [showFreeModal, setShowFreeModal] = useState(false)
+
+  function dismissFreeModal() {
+    setShowFreeModal(false)
+    try {
+      const companyId = authService.getCompanyId()
+      window.localStorage.setItem(`posera_free_modal_seen_${companyId}`, '1')
+    } catch { /* ignore */ }
+  }
 
   // Logout confirmation dialog states
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false)
@@ -223,6 +243,13 @@ export function OwnerLayout() {
   const [profileMenuOpen, setProfileMenuOpen] = useState(false)
 
   const { serverUnavailable, retryHealth } = useBackendHealth()
+
+  // Keep logo in sync when user toggles light/dark theme
+  useEffect(() => {
+    const handler = () => setTheme(themeService.getTheme())
+    window.addEventListener('posera-theme-changed', handler)
+    return () => window.removeEventListener('posera-theme-changed', handler)
+  }, [])
 
   // Prompt to change default password when flagged on login (any role)
   const [showDefaultPwPrompt, setShowDefaultPwPrompt] = useState(false)
@@ -258,12 +285,11 @@ export function OwnerLayout() {
   // Notifications: load from API and filter by notification preferences
   const [notifications, setNotifications] = useState([])
   const [notificationsLoading, setNotificationsLoading] = useState(false)
-  useEffect(() => {
-    let isMounted = true
+
+  function loadNotifications() {
     setNotificationsLoading(true)
     notificationsService.fetchNotifications()
       .then((list) => {
-        if (!isMounted) return
         setNotifications(list.map((n) => ({
           id: n.id,
           title: n.title,
@@ -273,13 +299,49 @@ export function OwnerLayout() {
           read: !!n.read,
         })))
       })
-      .catch(() => { if (isMounted) setNotifications([]) })
-      .finally(() => { if (isMounted) setNotificationsLoading(false) })
-    return () => { isMounted = false }
+      .catch(() => { setNotifications([]) })
+      .finally(() => { setNotificationsLoading(false) })
+  }
+
+  useEffect(() => {
+    loadNotifications()
+    window.addEventListener('posera_notification_prefs_updated', loadNotifications)
+    return () => window.removeEventListener('posera_notification_prefs_updated', loadNotifications)
   }, [])
 
   const email = user?.email || 'Admin'
-  const initial = email.charAt(0).toUpperCase()
+  const username = email.split('@')[0]
+  const initial = username.charAt(0).toUpperCase()
+
+  const [profileImageUrl, setProfileImageUrl] = useState(() => {
+    try {
+      const uid = authService.getUserId()
+      return uid ? window.localStorage.getItem(`posera_profile_image_${uid}`) || null : null
+    } catch { return null }
+  })
+  useEffect(() => {
+    const handler = () => {
+      try {
+        const uid = authService.getUserId()
+        setProfileImageUrl(uid ? window.localStorage.getItem(`posera_profile_image_${uid}`) || null : null)
+      } catch { /* ignore */ }
+    }
+    window.addEventListener('posera_profile_image_updated', handler)
+    return () => window.removeEventListener('posera_profile_image_updated', handler)
+  }, [])
+
+  // Fetch profile image from backend on mount so it shows on any device
+  useEffect(() => {
+    const uid = authService.getUserId()
+    if (!uid) return
+    poseraApiService.get(`/api/users/${uid}`).then((res) => {
+      if (res.ok && res.data?.profileImageUrl) {
+        const url = res.data.profileImageUrl
+        try { window.localStorage.setItem(`posera_profile_image_${uid}`, url) } catch { /* ignore */ }
+        setProfileImageUrl(url)
+      }
+    }).catch(() => {})
+  }, [])
 
   // When opening the notifications dropdown, mark all notifications as read
   function toggleNotifications() {
@@ -388,6 +450,21 @@ export function OwnerLayout() {
         } else {
           setAllowedModules(null)
         }
+        // Show free-plan welcome modal once per account
+        try {
+          const planName = (res && res.data && res.data.planName) ? String(res.data.planName) : ''
+          const planStatus = (res && res.data && res.data.status) ? String(res.data.status) : ''
+          const companyId = authService.getCompanyId()
+          const freeModalKey = `posera_free_modal_seen_${companyId}`
+          if (planName.toLowerCase() === 'free' && planStatus.toLowerCase() === 'active') {
+            if (!window.localStorage.getItem(freeModalKey)) {
+              setShowFreeModal(true)
+            }
+          } else if (planName && planName.toLowerCase() !== 'free') {
+            // Already on a paid plan — permanently suppress the modal
+            window.localStorage.setItem(freeModalKey, '1')
+          }
+        } catch { /* ignore */ }
       } catch {
         if (!isMounted) return
         setAllowedModules(null)
@@ -409,6 +486,20 @@ export function OwnerLayout() {
   // global overlays such as logout confirmation.
   return (
     <div className="admin-layout">
+      {showFreeModal && (
+        <div className="admin-default-pw-overlay" onClick={(e) => e.target === e.currentTarget && dismissFreeModal()}>
+          <div className="admin-free-plan-card" onClick={(e) => e.stopPropagation()}>
+            <h3 className="admin-free-plan-title">You're on the Free Trial</h3>
+            <p className="admin-free-plan-body">
+              You have full access to POSERA during your free trial period. Upgrade to a paid plan anytime to keep uninterrupted access after your trial ends.
+            </p>
+            <div className="admin-default-pw-actions">
+              <button type="button" className="admin-btn admin-btn-secondary" onClick={dismissFreeModal}>Maybe Later</button>
+              <button type="button" className="admin-btn admin-btn-primary" onClick={() => { dismissFreeModal(); navigate('/owner/billing/current-plan') }}>View Plans</button>
+            </div>
+          </div>
+        </div>
+      )}
       {showDefaultPwPrompt && (
         <div className="admin-default-pw-overlay" onClick={(e) => e.target === e.currentTarget && dismissDefaultPwPrompt()}>
           <div className="admin-default-pw-card" onClick={(e) => e.stopPropagation()}>
@@ -432,9 +523,11 @@ export function OwnerLayout() {
       {/* Left navigation sidebar with owner‑specific sections */}
       <aside className={`admin-sidebar ${collapsed ? 'collapsed' : ''}`}>
         <div className="admin-sidebar-brand">
-          <span className="admin-sidebar-logo">POSÉRA</span>
-          <span className="admin-sidebar-logo-mini">P</span>
-          <span className="admin-sidebar-role">Admin</span>
+          <img
+            src={theme === 'dark' ? poseraDark : poseraLogo}
+            alt="POSÉRA logo"
+            className="admin-sidebar-logo-image"
+          />
         </div>
 
         {/* Primary navigation tree (groups and leaf links).
@@ -527,6 +620,12 @@ export function OwnerLayout() {
             )
           })}
         </nav>
+
+        {/* Role indicator */}
+        <div className="sidebar-role-badge">
+          <div className="sidebar-role-dot" />
+          <span className="sidebar-role-label">Store Owner</span>
+        </div>
       </aside>
 
       {/* Main content wrapper: top navbar + page content */}
@@ -552,6 +651,9 @@ export function OwnerLayout() {
                 onClick={toggleNotifications}
               >
                 <Bell size={20} />
+                {notifications.filter((n) => !n.read).length > 0 && (
+                  <span className="admin-navbar-notif-badge">{notifications.filter((n) => !n.read).length}</span>
+                )}
               </button>
               {notificationsOpen && (
                 <>
@@ -596,10 +698,10 @@ export function OwnerLayout() {
                 aria-haspopup="true"
                 title="Account menu"
               >
-                <div className="admin-navbar-user-avatar">
-                  {initial}
+                <div className="admin-navbar-user-avatar" style={profileImageUrl ? { padding: 0, overflow: 'hidden' } : {}}>
+                  {profileImageUrl ? <img src={profileImageUrl} alt="Profile" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }} /> : initial}
                 </div>
-                <span className="admin-navbar-user-email">{email}</span>
+                <span className="admin-navbar-user-email">{username}</span>
                 <ChevronDown size={16} className="admin-navbar-user-chevron" />
               </button>
               {profileMenuOpen && (

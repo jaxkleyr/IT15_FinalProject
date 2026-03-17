@@ -91,7 +91,7 @@ function toExpiryRow(row) {
   let category = '30days'
   if (daysLeft <= 0) category = 'expired'
   else if (daysLeft <= 7) category = '7days'
-  const suggested_action = daysLeft <= 0 ? 'Dispose' : (daysLeft <= 7 ? 'Dispose' : 'Discount')
+  const suggested_action = daysLeft <= 0 ? 'Dispose' : (daysLeft <= 7 ? 'Dispose' : (daysLeft <= 30 ? 'Discount' : 'Normal'))
   return {
     product_id: row.id ? parseInt(String(row.id).replace('EXP-', ''), 10) : row.productId ?? row.product_id,
     product_name: (row.product ?? row.productName ?? '').replace(/\s*\(Batch\)\s*$/, ''),
@@ -106,28 +106,35 @@ function toExpiryRow(row) {
   }
 }
 
-// Purchase order list: backend returns PurchaseOrderId, PoNumber, SupplierName, ItemsCount, TotalAmount, Status, CreatedAt
+// Purchase order list: backend returns PurchaseOrderId, PoNumber, SupplierName, ItemsCount, TotalAmount, Status, CreatedAt, ReceivedAt, PaymentDueDate
 function toPurchaseOrder(po) {
   const id = po.purchaseOrderId ?? po.purchase_order_id
+  const status = (po.status ?? 'pending').toString().toLowerCase()
+  const itemsCount = po.itemsCount ?? po.items_count ?? (Array.isArray(po.items) ? po.items.length : 0)
   return {
     purchase_order_id: 'PO-' + id,
     supplier_name: po.supplierName ?? po.supplier_name,
     total_amount: po.totalAmount ?? po.total_amount,
-    status: (po.status ?? 'pending').charAt(0).toUpperCase() + (po.status ?? '').slice(1).toLowerCase(),
+    status: status.charAt(0).toUpperCase() + status.slice(1),
     created_at: po.createdAt ?? po.created_at,
+    received_at: po.receivedAt ?? po.received_at ?? null,
+    payment_due_date: po.paymentDueDate ?? po.payment_due_date ?? null,
+    items_count: itemsCount,
     items: po.items ?? [],
   }
 }
 
-// Supplier: backend returns SupplierId, SupplierName, ContactPerson, Email, Phone, Address, Status
+// Supplier: backend returns SupplierId, SupplierName, ContactPerson, Email, ContactNumber, Address, Status
 function toSupplier(s) {
-  const contact = [s.contactPerson, s.email, s.phone].filter(Boolean).join(' | ') || (s.contactInfo ?? s.contact_info ?? '')
   return {
     supplier_id: s.supplierId ?? s.supplier_id,
     supplier_name: s.supplierName ?? s.supplier_name,
-    contact_info: contact,
+    contact_person: s.contactPerson ?? s.contact_person ?? '',
+    email: s.email ?? '',
+    contact_number: s.contactNumber ?? s.contact_number ?? s.phone ?? '',
+    contact_info: s.contactInfo ?? s.contact_info ?? '',
     address: s.address ?? '',
-    status: (s.status ?? 'active') === 'active',
+    status: (s.status ?? 'active').toLowerCase() === 'active',
     total_orders: s.totalOrders ?? s.total_orders ?? 0,
   }
 }
@@ -222,7 +229,7 @@ export const managerApi = {
     }
   },
   createAdjustment: async (data) => {
-    const res = await post('/api/manager/inventory/adjustments', {
+    const res = await post(`/api/manager/inventory/adjustments${qs()}`, {
       productId: data.product_id,
       quantityChange: Number(data.quantity_change) || 0,
       type: data.type || 'Correction',
@@ -300,26 +307,34 @@ export const managerApi = {
     }
   },
   createSupplierRequest: async (data) => {
-    return post('/api/manager/supplier-requests', {
+    const contactInfo = [data.contact_person || '', data.email || '', data.contact_number || ''].join('||')
+    return post(`/api/manager/supplier-requests${qs()}`, {
       supplier_name: data.supplier_name,
-      contact_info: data.contact_info || '',
-      contact_number: data.contact_number || '',
+      contact_info: contactInfo,
       address: data.address || '',
       reason: data.reason || '',
     })
   },
 
-  getPurchaseOrders: async () => {
-    const data = await get(`/api/purchaseorders${qs()}`)
+  getPurchaseOrders: async (from, to) => {
+    const data = await get(`/api/purchaseorders${qs({ from, to })}`)
     const list = Array.isArray(data) ? data : (data?.items ?? [])
     return list.map(toPurchaseOrder)
   },
+  getPurchaseOrderById: async (id) => {
+    // id may be "PO-123" or a raw number
+    const numId = typeof id === 'string' ? id.replace(/^PO-/, '') : id
+    const data = await get(`/api/purchaseorders/${numId}${qs()}`)
+    return toPurchaseOrder(data)
+  },
   createPurchaseOrder: async (data) => {
     const cid = authService.getCompanyId()
+    const uid = authService.getUserId()
     const body = {
       companyId: cid ?? 0,
       supplierId: data.supplier_id || null,
       supplierName: data.supplier_name || null,
+      createdBy: uid ?? 0,
       items: Array.isArray(data.items) ? data.items.map((i) => ({ product: i.product ?? i.product_name, quantity: Number(i.quantity) || 0, unitCost: Number(i.cost_price) || 0 })) : [],
     }
     const res = await post('/api/purchaseorders', body)
@@ -336,13 +351,9 @@ export const managerApi = {
     return { ok: true }
   },
 
-  getRefundVoidRequests: async () => {
-    try {
-      const data = await get(`/api/manager/refund-void-requests${qs()}`)
-      return Array.isArray(data) ? data : (data?.items ?? [])
-    } catch {
-      return []
-    }
+  getRefundVoidRequests: async (cashierId = null, from = null, to = null) => {
+    const data = await get(`/api/manager/refund-void-requests${qs({ cashierId, from, to })}`)
+    return Array.isArray(data) ? data : (data?.items ?? [])
   },
   createRefundRequest: async (data) => {
     return post('/api/manager/refund-void-requests', {
@@ -374,6 +385,10 @@ export const managerApi = {
     await patch(`/api/manager/daily-sales-verification/${encodeURIComponent(String(date).slice(0, 10))}/verify`, {})
     return { ok: true }
   },
+  rejectDailySales: async (date) => {
+    await patch(`/api/manager/daily-sales-verification/${encodeURIComponent(String(date).slice(0, 10))}/reject`, {})
+    return { ok: true }
+  },
   getExpenses: async () => {
     const data = await get(`/api/manager/expenses${qs()}`)
     return Array.isArray(data) ? data : []
@@ -385,8 +400,9 @@ export const managerApi = {
       amount: body.amount,
       payment_method: body.paymentMethod ?? body.payment_method,
       receipt: body.receipt,
-      receipt_attached: body.receipt === 'Yes',
+      receipt_attached: body.receipt === 'Yes' || !!body.receipt_url,
       status: body.status,
+      receipt_url: body.receipt_url ?? null,
     })
   },
   updateExpense: async (id, body) => {
@@ -397,8 +413,9 @@ export const managerApi = {
       amount: body.amount,
       payment_method: body.paymentMethod ?? body.payment_method,
       receipt: body.receipt,
-      receipt_attached: body.receipt === 'Yes',
+      receipt_attached: body.receipt === 'Yes' || !!body.receipt_url,
       status: body.status,
+      receipt_url: body.receipt_url ?? null,
     })
     return { ok: true }
   },
@@ -407,8 +424,8 @@ export const managerApi = {
     await poseraApiService.delete(`/api/manager/expenses/${numId}`)
     return { ok: true }
   },
-  getSupplierPayments: async () => {
-    const data = await get(`/api/manager/supplier-payments${qs()}`)
+  getSupplierPayments: async (from = null, to = null) => {
+    const data = await get(`/api/manager/supplier-payments${qs({ from, to })}`)
     const list = Array.isArray(data) ? data : []
     return list.map((sp) => {
       const amountNumber = Number(sp.amount) || 0
@@ -423,15 +440,16 @@ export const managerApi = {
         poRef: sp.purchaseOrderId ? `PO-${sp.purchaseOrderId}` : '—',
         date: sp.paymentDate || sp.dueDate,
         amount,
+        amountRaw: amountNumber,
         method: sp.paymentMethod || '—',
         dueDate: sp.dueDate,
         status,
       }
     })
   },
-  markSupplierPaymentPaid: async (id) => {
+  markSupplierPaymentPaid: async (id, reference) => {
     const numId = typeof id === 'string' ? id.replace(/^SP-/, '') : id
-    await patch(`/api/manager/supplier-payments/${numId}/paid`, {})
+    await patch(`/api/manager/supplier-payments/${numId}/paid`, reference ? { reference } : {})
     return { ok: true }
   },
   getIncomeBreakdown: async (from, to) => {
@@ -469,6 +487,12 @@ export const managerApi = {
     const data = await get(`/api/manager/reports/tax${qs({ from: fromStr, to: toStr })}`)
     return data || { taxableSales: 0, outputVat: 0, inputVat: 0, netVatPayable: 0, taxRate: 12 }
   },
+  getPettyCashReport: async (from, to) => {
+    const fromStr = from ? String(from).slice(0, 10) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+    const toStr = to ? String(to).slice(0, 10) : new Date().toISOString().slice(0, 10)
+    const data = await get(`/api/manager/reports/petty-cash${qs({ from: fromStr, to: toStr })}`)
+    return data || { totalReplenished: 0, totalExpenses: 0, netBalance: 0, pendingCount: 0, entries: [] }
+  },
 
   getCashFlowAudit: async () => {
     const data = await get(`/api/manager/cash-flow-audit${qs()}`)
@@ -485,8 +509,8 @@ export const managerApi = {
         justification: t.justification || '',
         date: created ? created.toISOString().slice(0, 10) : '',
         time: created ? created.toLocaleTimeString() : '',
-        authorizedBy: t.authorizedBy || '—',
-        status: 'Approved',
+        authorizedBy: t.authorizedBy || t.authorized_by || '—',
+        status: t.status ? (t.status.charAt(0).toUpperCase() + t.status.slice(1).toLowerCase()) : 'Approved',
       }
     })
   },
@@ -496,11 +520,27 @@ export const managerApi = {
       amount: body.amount,
       description: body.description,
       justification: body.justification,
+      authorized_by: body.authorizedBy ?? body.authorized_by ?? null,
     })
   },
   approveCashFlowAuditEntry: async (id) => {
     const numId = typeof id === 'string' ? id.replace(/^CA-/, '') : id
     await patch(`/api/manager/cash-flow-audit/${numId}/approve`, {})
+    return { ok: true }
+  },
+  rejectCashFlowAuditEntry: async (id) => {
+    const numId = typeof id === 'string' ? id.replace(/^CA-/, '') : id
+    await patch(`/api/manager/cash-flow-audit/${numId}/reject`, {})
+    return { ok: true }
+  },
+  approveExpense: async (id) => {
+    const numId = typeof id === 'string' ? id.replace(/^EXP-/, '') : id
+    await patch(`/api/manager/expenses/${numId}/approve`, {})
+    return { ok: true }
+  },
+  declineExpense: async (id) => {
+    const numId = typeof id === 'string' ? id.replace(/^EXP-/, '') : id
+    await patch(`/api/manager/expenses/${numId}/decline`, {})
     return { ok: true }
   },
   getPettyCash: async () => {
@@ -515,13 +555,16 @@ export const managerApi = {
       const status = rawStatus.charAt(0).toUpperCase() + rawStatus.slice(1).toLowerCase()
       return {
         id: p.id,
+        pettyCashId: p.petty_cash_id,
         type: p.type === 'Replenished' || p.type === 'replenished' ? 'Replenished' : 'Expense',
         amount,
+        amountNum: amountNumber,
         description: p.description,
         date,
         requestedBy: p.requested_by || '—',
         approvedBy: p.approved_by || '—',
         status,
+        receiptUrl: p.receipt_url ?? null,
       }
     })
   },
@@ -534,20 +577,40 @@ export const managerApi = {
       type: body.type,
       amount: body.amount,
       description: body.description,
-      receipt_available: body.receipt === 'Yes',
+      receipt_available: body.receipt === 'Yes' || !!body.receipt_url,
       receipt: body.receipt,
+      receipt_url: body.receipt_url ?? null,
       source: body.source,
       note: body.note,
     })
+  },
+  updatePettyCashEntry: async (id, body) => {
+    const numId = typeof id === 'string' ? id.replace(/^PC-/, '') : id
+    await put(`/api/manager/petty-cash/${numId}`, {
+      description: body.description,
+      amount: body.amount,
+      receipt_url: body.receipt_url ?? null,
+    })
+    return { ok: true }
   },
   approvePettyCashEntry: async (id) => {
     const numId = typeof id === 'string' ? id.replace(/^PC-/, '') : id
     await patch(`/api/manager/petty-cash/${numId}/approve`, {})
     return { ok: true }
   },
+  rejectPettyCashEntry: async (id) => {
+    const numId = typeof id === 'string' ? id.replace(/^PC-/, '') : id
+    await patch(`/api/manager/petty-cash/${numId}/reject`, {})
+    return { ok: true }
+  },
 
-  getDashboard: async () => {
-    const today = new Date().toISOString().slice(0, 10)
+  getDashboard: async (from, to, period) => {
+    const todayDate = to ? (typeof to === 'string' ? new Date(to) : new Date(to)) : new Date()
+    const today = todayDate.toISOString().slice(0, 10)
+    const fromTx = typeof from === 'string' && from ? from : today
+    const toTx = typeof to === 'string' && to ? to : today
+    const defaultMovementsFrom = new Date(todayDate.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+    const fromMovements = typeof from === 'string' && from ? from : defaultMovementsFrom
     const [
       stats,
       charts,
@@ -558,14 +621,14 @@ export const managerApi = {
       movementsList,
       todayTransactions,
     ] = await Promise.all([
-      get(`/api/dashboard/stats${qs()}`).catch(() => ({ monthlyRevenue: 0, systemAlertsCount: 0 })),
-      get(`/api/dashboard/charts${qs({ period: 'weekly' })}`).catch(() => ({ revenueLabels: [], revenueSeries: [] })),
+      get(`/api/dashboard/stats${qs({ from: fromTx, to: toTx })}`).catch(() => ({ monthlyRevenue: 0, systemAlertsCount: 0 })),
+      get(`/api/dashboard/charts${qs({ period: period && period !== 'annual' ? period : 'monthly', from: fromTx, to: toTx })}`).catch(() => ({ revenueLabels: [], revenueSeries: [] })),
       get(`/api/reports/owner/stock-overview${qs()}`).catch(() => []),
       get(`/api/manager/price-requests${qs()}`).catch(() => []),
       get(`/api/purchaseorders${qs()}`).then((d) => (Array.isArray(d) ? d : (d?.items ?? [])).map(toPurchaseOrder)).catch(() => []),
       get(`/api/manager/analytics/waste-prediction${qs()}`).then((d) => (Array.isArray(d) ? d : (d?.items ?? [])).map((i) => ({ product_name: i.product_name ?? i.product, days_left: i.days_left ?? 0, stock_remaining: i.stock_remaining ?? i.quantity ?? 0, cost_price: i.cost_price ?? 0 }))).catch(() => []),
-      get(`/api/manager/reports/inventory-movements${qs({ from: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10), to: today })}`).then((d) => (Array.isArray(d) ? d : []).map((m) => ({ product_name: m.product_name ?? '—', movement_type: m.movement_type ?? 'OUT', quantity_change: m.quantity_change ?? 0, reference: m.reference ?? '', created_at: m.created_at ?? m.createdAt }))).catch(() => []),
-      get(`/api/reports/owner/transaction-oversight${qs({ from: today, to: today })}`).catch(() => []),
+      get(`/api/manager/reports/inventory-movements${qs({ from: fromMovements, to: toTx })}`).then((d) => (Array.isArray(d) ? d : []).map((m) => ({ product_name: m.product_name ?? '—', movement_type: m.movement_type ?? 'OUT', quantity_change: m.quantity_change ?? 0, reference: m.reference ?? '', created_at: m.created_at ?? m.createdAt }))).catch(() => []),
+      get(`/api/reports/owner/transaction-oversight${qs({ from: fromTx, to: toTx })}`).catch(() => []),
     ])
     const inventory = (Array.isArray(stockRaw) ? stockRaw : (stockRaw?.items ?? [])).map(toInventoryItem)
     const salesChart = (charts.revenueLabels ?? charts.revenueSeries ?? []).map((label, i) => ({
@@ -599,9 +662,9 @@ export const managerApi = {
     }
   },
 
-  getSalesTrend: async (period) => {
+  getSalesTrend: async (period, from, to) => {
     try {
-      const data = await get(`/api/manager/analytics/sales-trend${qs({ period: period || 'weekly' })}`)
+      const data = await get(`/api/manager/analytics/sales-trend${qs({ period: period || 'weekly', from, to })}`)
       return data
     } catch {
       return { categories: [], series: [], totalRevenue: 0, transactionCount: 0, bestSelling: [] }
@@ -615,9 +678,9 @@ export const managerApi = {
       return {}
     }
   },
-  getWasteRisk: async () => {
+  getWasteRisk: async (from, to) => {
     try {
-      const data = await get(`/api/manager/analytics/waste-prediction${qs()}`)
+      const data = await get(`/api/manager/analytics/waste-prediction${qs({ from, to })}`)
       const list = Array.isArray(data) ? data : (data?.items ?? [])
       return list.map((i) => ({
         product_id: i.product_id,
@@ -633,15 +696,29 @@ export const managerApi = {
       return []
     }
   },
-  getTransactionsReport: async () => {
-    const data = await get(`/api/reports/owner/transaction-oversight${qs({ from: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10), to: new Date().toISOString().slice(0, 10) })}`)
-    return Array.isArray(data) ? data : (data?.items ?? [])
+  getTransactionsReport: async (from, to) => {
+    const fromStr = from || new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+    const toStr = to || new Date().toISOString().slice(0, 10)
+    const data = await get(`/api/reports/owner/transaction-oversight${qs({ from: fromStr, to: toStr })}`)
+    const list = Array.isArray(data) ? data : (data?.items ?? [])
+    return list.map((tx) => ({
+      sale_id: tx.sale_id ?? tx.saleId,
+      sale_date: tx.sale_date ?? tx.saleDate,
+      cashier: tx.cashier ?? '—',
+      total_amount: tx.total_amount ?? tx.totalAmount,
+      payment_method: tx.payment_method ?? tx.paymentMethod ?? 'Cash',
+      status: tx.status ?? 'Completed',
+      items_count: tx.items_count ?? tx.itemsCount ?? (tx.items?.length ?? 0),
+      items: tx.items ?? [],
+    }))
   },
   /** Cashier/manager: fetch transactions (sales) with optional date range. Uses backend transaction-oversight. */
-  getTransactions: async (from, to) => {
+  getTransactions: async (from, to, cashierId = null) => {
     const fromStr = from ? (typeof from === 'string' ? from : new Date(from).toISOString().slice(0, 10)) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
     const toStr = to ? (typeof to === 'string' ? to : new Date(to).toISOString().slice(0, 10)) : new Date().toISOString().slice(0, 10)
-    const data = await get(`/api/reports/owner/transaction-oversight${qs({ from: fromStr, to: toStr })}`)
+    const params = { from: fromStr, to: toStr }
+    if (cashierId) params.cashierId = cashierId
+    const data = await get(`/api/reports/owner/transaction-oversight${qs(params)}`)
     return Array.isArray(data) ? data : (data?.items ?? [])
   },
   /** Cashier POS: create a sale (checkout). Deducts inventory on backend. */
@@ -663,10 +740,23 @@ export const managerApi = {
     }
     return post('/api/sales', body)
   },
-  getCashierSessionsReport: async () => {
+  getCashierSessionsReport: async (from, to) => {
     try {
-      const data = await get(`/api/manager/reports/cashier-sessions${qs()}`)
-      return Array.isArray(data) ? data : []
+      const data = await get(`/api/manager/reports/cashier-sessions${qs({ from, to })}`)
+      const list = Array.isArray(data) ? data : []
+      return list.map((s) => ({
+        session_id: s.session_id ?? s.sessionId,
+        cashier: s.cashier ?? '—',
+        opened_at: s.opened_at ?? s.openedAt,
+        closed_at: s.closed_at ?? s.closedAt,
+        opening_cash: s.opening_cash ?? s.openingCash ?? 0,
+        status: s.status ?? 'Closed',
+        variance: s.variance ?? 0,
+        transactions: s.transactions ?? 0,
+        total_sales: s.total_sales ?? s.totalSales ?? 0,
+        returns: s.returns ?? 0,
+        return_amount: s.return_amount ?? s.returnAmount ?? 0,
+      }))
     } catch {
       return []
     }
@@ -700,7 +790,18 @@ export const managerApi = {
   getSupplierReport: async () => {
     try {
       const data = await get(`/api/manager/reports/supplier${qs()}`)
-      return Array.isArray(data) ? data : []
+      const list = Array.isArray(data) ? data : []
+      return list.map((s) => ({
+        supplier_id: s.supplier_id ?? s.supplierId,
+        supplier_name: s.supplier_name ?? s.supplierName ?? '—',
+        status: s.status ?? 'active',
+        total_orders: s.total_orders ?? s.totalOrders ?? 0,
+        received_orders: s.received_orders ?? s.receivedOrders ?? 0,
+        fulfillment_rate: s.fulfillment_rate ?? s.fulfillmentRate ?? 0,
+        total_spending: s.total_spending ?? s.totalSpending ?? 0,
+        avg_order_value: s.avg_order_value ?? s.avgOrderValue ?? 0,
+        last_order_date: s.last_order_date != null ? (typeof s.last_order_date === 'string' ? s.last_order_date : String(s.last_order_date)) : (s.last_order_date ?? null),
+      }))
     } catch {
       return []
     }
@@ -708,9 +809,10 @@ export const managerApi = {
   getStoreSalesReport: async () => {
     try {
       const data = await get(`/api/manager/reports/store-sales${qs()}`)
-      return Array.isArray(data) ? data : []
+      if (data && typeof data === 'object' && !Array.isArray(data)) return data
+      return { totalRevenue: 0, totalTransactions: 0, weeklySales: [], categorySales: [], topProducts: [] }
     } catch {
-      return []
+      return { totalRevenue: 0, totalTransactions: 0, weeklySales: [], categorySales: [], topProducts: [] }
     }
   },
   getAuditLogs: async (opts = {}) => {

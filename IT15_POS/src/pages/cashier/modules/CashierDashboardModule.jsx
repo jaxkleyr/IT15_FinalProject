@@ -4,7 +4,7 @@
             today's KPIs, sales trend, best sellers, recent transactions.
    ============================================================ */
 import React, { useState, useEffect, useCallback, useRef } from 'react'
-import { Zap, ArrowRight, DollarSign, ShoppingCart, Package, RotateCcw, Star, TrendingUp, Loader2, RefreshCcw } from 'lucide-react'
+import { Zap, ArrowRight, DollarSign, ShoppingCart, Package, RotateCcw, Star, TrendingUp, Loader2, RefreshCcw, Filter } from 'lucide-react'
 import { Card, SectionHeader } from '../../admin/AdminComponents'
 import { usePagination, PaginationBar } from '../../admin/Pagination'
 import { useNavigate, NavLink } from 'react-router-dom'
@@ -14,6 +14,8 @@ import { ExportPdfButton } from '../../../components/ExportPdfButton'
 import { exportTableToPdf } from '../../../utils/exportPdf'
 import { managerApi } from '../../../services/managerApi'
 import { authService } from '../../../services/authService'
+import { DateRangePicker } from '../../admin/DateRangePicker'
+import { useDashboardRefresh, POS_SALE_COMPLETED_EVENT } from '../../../hooks/useDashboardRefresh'
 import '../../admin/admin-ui.css'
 
 function getTodayRange() {
@@ -47,6 +49,20 @@ export function CashierDashboardModule() {
   const [dataLoading, setDataLoading] = useState(true)
   const chartRef = useRef(null)
 
+  const getDefaultDashboardRange = () => {
+    const { from, to } = getLast7DaysRange()
+    return {
+      start: new Date(from),
+      end: new Date(to),
+    }
+  }
+
+  const [dateRange, setDateRange] = useState(() => getDefaultDashboardRange())
+  const [appliedRange, setAppliedRange] = useState(() => getLast7DaysRange())
+
+  const [sortFilter, setSortFilter] = useState('monthly')
+  const [sortOpen, setSortOpen] = useState(false)
+
   const isSessionOpen = session != null && (session.session_id != null || session.sessionId != null)
 
   const fetchSessionAndStats = useCallback(() => {
@@ -72,11 +88,13 @@ export function CashierDashboardModule() {
       return
     }
     setDataLoading(true)
-    const { from, to } = getTodayRange()
-    const { from: from7, to: to7 } = getLast7DaysRange()
+    const fallback = getLast7DaysRange()
+    const from = appliedRange.from || fallback.from
+    const to = appliedRange.to || fallback.to
+    const period = sortFilter === 'daily' ? 'daily' : 'monthly'
     Promise.all([
-      managerApi.getTransactions(from, to),
-      managerApi.getSalesTrend('weekly').catch(() => ({ categories: [], series: [], totalRevenue: 0, transactionCount: 0, bestSelling: [], averageOrderValue: 0 })),
+      managerApi.getTransactions(from, to, userId),
+      managerApi.getSalesTrend(period, from, to).catch(() => ({ categories: [], series: [], totalRevenue: 0, transactionCount: 0, bestSelling: [], averageOrderValue: 0 })),
     ])
       .then(([txList, trendData]) => {
         const list = Array.isArray(txList) ? txList : []
@@ -88,14 +106,46 @@ export function CashierDashboardModule() {
         setTrend(null)
       })
       .finally(() => setDataLoading(false))
-  }, [])
+  }, [appliedRange.from, appliedRange.to, sortFilter, userId])
 
   useEffect(() => { fetchSessionAndStats() }, [fetchSessionAndStats])
   useEffect(() => { fetchDashboardData() }, [fetchDashboardData])
 
-  const totalSales = todayTransactions.reduce((sum, t) => sum + (Number(t.total_amount) || 0), 0)
-  const transactionCount = todayTransactions.length
-  const itemsSold = todayTransactions.reduce((sum, t) => sum + (t.items_count ?? (Array.isArray(t.items) ? t.items.length : 0) ?? 0), 0)
+  // Refetch when user returns to tab and when a new sale is completed (from POS)
+  const refetchAll = useCallback(() => {
+    fetchSessionAndStats()
+    fetchDashboardData()
+  }, [fetchSessionAndStats, fetchDashboardData])
+  useDashboardRefresh(refetchAll, { pollIntervalMs: 30000 })
+  useEffect(() => {
+    const onSaleCompleted = () => refetchAll()
+    window.addEventListener(POS_SALE_COMPLETED_EVENT, onSaleCompleted)
+    return () => window.removeEventListener(POS_SALE_COMPLETED_EVENT, onSaleCompleted)
+  }, [refetchAll])
+
+  const applyFilters = (range) => {
+    const r = range || dateRange
+    setAppliedRange({
+      from: r.start ? r.start.toISOString().slice(0, 10) : '',
+      to: r.end ? r.end.toISOString().slice(0, 10) : '',
+    })
+  }
+
+  const resetFilters = () => {
+    const def = getDefaultDashboardRange()
+    setDateRange(def)
+    const str = getLast7DaysRange()
+    setAppliedRange(str)
+  }
+
+  // Only count completed (non-refunded) transactions in summary stats
+  const completedTransactions = todayTransactions.filter((t) => {
+    const s = (t.status || '').toLowerCase()
+    return s !== 'refunded' && s !== 'voided'
+  })
+  const totalSales = completedTransactions.reduce((sum, t) => sum + (Number(t.total_amount) || 0), 0)
+  const transactionCount = completedTransactions.length
+  const itemsSold = completedTransactions.reduce((sum, t) => sum + (t.items_count ?? (Array.isArray(t.items) ? t.items.length : 0) ?? 0), 0)
   const avgOrder = transactionCount > 0 ? totalSales / transactionCount : 0
   const bestSelling = trend?.bestSelling ?? []
   const chartCategories = trend?.categories ?? []
@@ -134,9 +184,60 @@ export function CashierDashboardModule() {
     <div className="admin-module admin-dashboard-module admin-animate-fade-in">
       <SectionHeader
         title="Dashboard"
-        subtitle="Today's sales performance and insights from the database. Factors: session status, transaction volume, and product mix."
+        subtitle="Sales performance and insights for the selected date range. Factors: session status, transaction volume, and product mix."
         actions={<ExportPdfButton onClick={handleExportDashboard} />}
       />
+
+      <div className="admin-dashboard-toolbar" style={{ marginBottom: 20 }}>
+        <div className="admin-dashboard-filter-group">
+          <label className="admin-dashboard-filter-label">Date range</label>
+          <div className="admin-dashboard-date-row">
+            <DateRangePicker
+              value={dateRange}
+              onChange={(range) => setDateRange(range)}
+              onApply={applyFilters}
+              placeholder="Select date range"
+            />
+            <button
+              type="button"
+              className="admin-btn admin-btn-secondary admin-toolbar-reset admin-toolbar-reset--icon"
+              onClick={resetFilters}
+              title="Reset date"
+              aria-label="Reset date"
+            >
+              <RefreshCcw size={18} />
+            </button>
+            <div className="admin-dashboard-sort-dropdown-wrap">
+              <button
+                type="button"
+                className="admin-btn admin-btn-apply-filter admin-btn-apply-filter--icon-only admin-dashboard-sort-btn"
+                onClick={() => setSortOpen((o) => !o)}
+                aria-label="Filter (Daily, Monthly, Annual)"
+                aria-expanded={sortOpen}
+              >
+                <Filter size={18} />
+              </button>
+              {sortOpen && (
+                <div className="admin-dashboard-sort-dropdown">
+                  {['daily', 'monthly', 'annual'].map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      className={sortFilter === mode ? 'active' : ''}
+                      onClick={() => {
+                        setSortFilter(mode)
+                        setSortOpen(false)
+                      }}
+                    >
+                      {mode.charAt(0).toUpperCase() + mode.slice(1)}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
 
       {/* Quick Action Bar: session status + POS / Session shortcuts */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24, padding: '14px 20px', background: isSessionOpen ? 'rgba(34,197,94,0.08)' : 'rgba(239,68,68,0.08)', border: `1px solid ${isSessionOpen ? 'rgba(34,197,94,0.2)' : 'rgba(239,68,68,0.2)'}`, borderRadius: 12 }}>
@@ -170,12 +271,12 @@ export function CashierDashboardModule() {
           onClick={() => navigate('/cashier/reports/sales')}
         >
           <div className="admin-stat-card-row admin-stat-card-row--top">
-            <p className="admin-stat-label">Today&apos;s Sales</p>
+            <p className="admin-stat-label">Total Sales</p>
             <div className="admin-stat-icon admin-stat-icon--emerald"><DollarSign size={20} /></div>
           </div>
           <div className="admin-stat-card-row admin-stat-card-row--bottom">
             <h3 className="admin-stat-value">₱{totalSales.toLocaleString(undefined, { minimumFractionDigits: 2 })}</h3>
-            <p style={{ margin: 0, fontSize: 11, color: 'rgba(255,255,255,0.5)' }}>All payments today</p>
+            <p style={{ margin: 0, fontSize: 11, color: 'rgba(255,255,255,0.5)' }}>Selected period</p>
           </div>
         </Card>
         <Card
@@ -189,7 +290,7 @@ export function CashierDashboardModule() {
           </div>
           <div className="admin-stat-card-row admin-stat-card-row--bottom">
             <h3 className="admin-stat-value">{transactionCount}</h3>
-            <p style={{ margin: 0, fontSize: 11, color: 'rgba(255,255,255,0.5)' }}>Today</p>
+            <p style={{ margin: 0, fontSize: 11, color: 'rgba(255,255,255,0.5)' }}>Selected period</p>
           </div>
         </Card>
         <Card
@@ -203,7 +304,7 @@ export function CashierDashboardModule() {
           </div>
           <div className="admin-stat-card-row admin-stat-card-row--bottom">
             <h3 className="admin-stat-value">₱{avgOrder.toLocaleString(undefined, { minimumFractionDigits: 2 })}</h3>
-            <p style={{ margin: 0, fontSize: 11, color: 'rgba(255,255,255,0.5)' }}>Today</p>
+            <p style={{ margin: 0, fontSize: 11, color: 'rgba(255,255,255,0.5)' }}>Selected period</p>
           </div>
         </Card>
         <Card
@@ -217,7 +318,7 @@ export function CashierDashboardModule() {
           </div>
           <div className="admin-stat-card-row admin-stat-card-row--bottom">
             <h3 className="admin-stat-value">{itemsSold}</h3>
-            <p style={{ margin: 0, fontSize: 11, color: 'rgba(255,255,255,0.5)' }}>Today</p>
+            <p style={{ margin: 0, fontSize: 11, color: 'rgba(255,255,255,0.5)' }}>Selected period</p>
           </div>
         </Card>
         <Card

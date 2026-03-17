@@ -25,6 +25,8 @@ public partial class PettyCashTransaction
 
     public DateTime CreatedAt { get; set; }
 
+    public string? ReceiptUrl { get; set; }
+
     public virtual User? ApprovedByNavigation { get; set; }
 
     public virtual Company Company { get; set; } = null!;

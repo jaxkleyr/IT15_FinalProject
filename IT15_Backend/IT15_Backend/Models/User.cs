@@ -21,6 +21,8 @@ public partial class User
 
     public bool IsActive { get; set; }
 
+    public string? ProfileImageUrl { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     public virtual ICollection<AuditLog> AuditLogs { get; set; } = new List<AuditLog>();

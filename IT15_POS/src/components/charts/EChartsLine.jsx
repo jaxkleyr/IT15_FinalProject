@@ -6,7 +6,7 @@
 
 import React, { useMemo, forwardRef } from 'react'
 import ReactECharts from 'echarts-for-react'
-import { getChartTheme } from './chartTheme'
+import { getChartTheme, useResolvedTheme } from './chartTheme'
 
 /**
  * @param {string[]} categories - X-axis labels
@@ -18,7 +18,8 @@ import { getChartTheme } from './chartTheme'
  * @param {React.Ref} ref - Optional ref for getEchartsInstance().getDataURL() (PDF export)
  */
 export const EChartsLine = forwardRef(function EChartsLine({ categories = [], series = [], height = 220, area = true, theme = null, lineColor }, ref) {
-  const th = useMemo(() => getChartTheme(theme), [theme])
+  const resolvedTheme = useResolvedTheme()
+  const th = useMemo(() => getChartTheme(theme || resolvedTheme), [theme, resolvedTheme])
   const color = lineColor || th.primary
 
   const option = useMemo(() => ({

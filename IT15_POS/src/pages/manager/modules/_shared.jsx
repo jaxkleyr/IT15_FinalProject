@@ -213,9 +213,10 @@ export function useTableToolbar(statusOptions = ['All']) {
   }
 
   /* Apply current date range and status filter, close dropdown */
-  const applyFilters = () => {
-    setAppliedFrom(dateRange.start ? dateRange.start.toISOString().slice(0, 10) : '')
-    setAppliedTo(dateRange.end ? dateRange.end.toISOString().slice(0, 10) : '')
+  const applyFilters = (range) => {
+    const r = range || dateRange
+    setAppliedFrom(r.start ? r.start.toISOString().slice(0, 10) : '')
+    setAppliedTo(r.end ? r.end.toISOString().slice(0, 10) : '')
     setFilterOpen(false)
   }
 

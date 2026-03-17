@@ -46,12 +46,31 @@ export function RegisterPage() {
   const [barangay, setBarangay] = useState('')
   const [city, setCity] = useState('')
   const [province, setProvince] = useState('')
+  const [region, setRegion] = useState('')
   const [country, setCountry] = useState('')
   const [zipCode, setZipCode] = useState('')
 
   // Business contact details
   const [storeContactNumber, setStoreContactNumber] = useState('')
   const [storeEmail, setStoreEmail] = useState('')
+
+  // PSGC location catalogues (cascading: region → province → city → barangay)
+  // Calls https://psgc.cloud/api/v2 directly (public API, CORS enabled, no auth)
+  const PSGC = 'https://psgc.cloud/api/v2'
+  const [regions, setRegions] = useState([])
+  const [regionsLoading, setRegionsLoading] = useState(false)
+  const [regionsError, setRegionsError] = useState('')
+
+  const [provinces, setProvinces] = useState([])
+  const [provincesLoading, setProvincesLoading] = useState(false)
+
+  const [cities, setCities] = useState([])
+  const [citiesLoading, setCitiesLoading] = useState(false)
+
+  // Barangay catalogue (per province / city)
+  const [barangayOptions, setBarangayOptions] = useState([])
+  const [barangaysLoading, setBarangaysLoading] = useState(false)
+  const [barangaysError, setBarangaysError] = useState('')
 
   // Branding
   const [profilePhotoUrl, setProfilePhotoUrl] = useState('')
@@ -61,7 +80,10 @@ export function RegisterPage() {
   const [receiptDisplayName, setReceiptDisplayName] = useState('')
 
   // Subscription selection
-  const [subscriptionPlan, setSubscriptionPlan] = useState('trial')
+  const [subscriptionPlan, setSubscriptionPlan] = useState('')
+  const [availablePlans, setAvailablePlans] = useState([])
+  const [plansLoading, setPlansLoading] = useState(false)
+  const [plansError, setPlansError] = useState('')
 
   // Legal & consent
   const [acceptTerms, setAcceptTerms] = useState(false)
@@ -75,6 +97,8 @@ export function RegisterPage() {
     businessEmail: false,
     phone: false,
     ownerName: false,
+    province: false,
+    city: false,
     password: false,
     confirmPassword: false,
     agree: false,
@@ -86,10 +110,155 @@ export function RegisterPage() {
   const isMountedRef = useRef(true)
 
   useEffect(() => {
+    if (!country) {
+      setCountry('Philippines')
+    }
     return () => {
       isMountedRef.current = false
     }
   }, [])
+
+  // Load subscription plans (managed by Superadmin)
+
+  useEffect(() => {
+    let cancelled = false
+    async function loadPlans() {
+      setPlansError('')
+      setPlansLoading(true)
+      // Fallback plans used when backend subscriptionplans endpoint fails.
+      const FALLBACK_PLANS = [
+        { planId: -1, planName: 'Free', price: 0, durationDays: 14, enabledModules: null, isActive: true },
+        { planId: -2, planName: 'Basic', price: 29, durationDays: 30, enabledModules: null, isActive: true },
+        { planId: -3, planName: 'Premium', price: 79, durationDays: 30, enabledModules: null, isActive: true },
+        { planId: -4, planName: 'Enterprise', price: 199, durationDays: 30, enabledModules: null, isActive: true },
+      ]
+
+      try {
+        // Fetch all subscription plans from backend (same endpoint Superadmin uses).
+        // We filter to active plans on the frontend so registration sees exactly
+        // what Superadmin has configured.
+        const response = await poseraApiService.get('/api/subscriptionplans', { skipAuth: true })
+        if (cancelled || !isMountedRef.current) return
+        if (!response.ok) {
+          // Backend failed (e.g. 500). Use fallback plans so registration still works.
+          setAvailablePlans(FALLBACK_PLANS)
+          setPlansError('')
+        } else {
+          const data = response.data
+          const list = Array.isArray(data) ? data : (data?.items ?? [])
+          // Only show active plans (same behavior as ?activeOnly=true on backend)
+          const activePlans = list.filter((p) => p.isActive !== false)
+          const source = activePlans.length > 0 ? activePlans : FALLBACK_PLANS
+          setAvailablePlans(source)
+          const freePlan = source.find((p) => typeof p.planName === 'string' && p.planName.toLowerCase() === 'free')
+          const firstPlanName = source[0]?.planName
+          setSubscriptionPlan((prev) => prev || (freePlan?.planName || firstPlanName || ''))
+        }
+      } catch (err) {
+        if (cancelled || !isMountedRef.current) return
+        // Network/other error – fall back to built-in plans.
+        setAvailablePlans(FALLBACK_PLANS)
+        setPlansError('')
+      } finally {
+        if (!cancelled && isMountedRef.current) setPlansLoading(false)
+      }
+    }
+    loadPlans()
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  // Helper: fetch from PSGC Cloud API (returns the data array, or [] on error)
+  async function psgcFetch(path) {
+    const resp = await fetch(`${PSGC}${path}`, { headers: { Accept: 'application/json' } })
+    if (!resp.ok) return []
+    const json = await resp.json()
+    return Array.isArray(json?.data) ? json.data : []
+  }
+
+  // Load PSGC regions on mount
+  useEffect(() => {
+    let cancelled = false
+    setRegionsLoading(true)
+    setRegionsError('')
+    psgcFetch('/regions')
+      .then((data) => {
+        if (cancelled) return
+        if (data.length > 0) {
+          setRegions(data.sort((a, b) => a.name.localeCompare(b.name)))
+        } else {
+          setRegionsError('Unable to load regions.')
+        }
+      })
+      .catch(() => { if (!cancelled) setRegionsError('Unable to load regions.') })
+      .finally(() => { if (!cancelled) setRegionsLoading(false) })
+    return () => { cancelled = true }
+  }, [])
+
+  // Load provinces when region changes (NCR has none → load cities directly)
+  useEffect(() => {
+    let cancelled = false
+    if (!region) { setProvinces([]); setCities([]); setBarangayOptions([]); return }
+
+    setProvincesLoading(true)
+    setCities([])
+    setBarangayOptions([])
+
+    psgcFetch(`/regions/${encodeURIComponent(region)}/provinces`)
+      .then((provs) => {
+        if (cancelled) return
+        if (provs.length > 0) {
+          setProvinces(provs.sort((a, b) => a.name.localeCompare(b.name)))
+          setProvincesLoading(false)
+        } else {
+          // Region has no provinces (e.g. NCR) — load cities directly
+          setProvinces([])
+          setProvincesLoading(false)
+          setCitiesLoading(true)
+          return psgcFetch(`/regions/${encodeURIComponent(region)}/cities-municipalities`)
+            .then((c) => { if (!cancelled) setCities(c.sort((a, b) => a.name.localeCompare(b.name))) })
+            .finally(() => { if (!cancelled) setCitiesLoading(false) })
+        }
+      })
+      .catch(() => { if (!cancelled) { setProvinces([]); setProvincesLoading(false) } })
+    return () => { cancelled = true }
+  }, [region])
+
+  // Load cities when province changes
+  useEffect(() => {
+    let cancelled = false
+    if (!province) {
+      if (provinces.length > 0) setCities([])
+      setBarangayOptions([])
+      return
+    }
+    setCitiesLoading(true)
+    setBarangayOptions([])
+    psgcFetch(`/provinces/${encodeURIComponent(province)}/cities-municipalities`)
+      .then((c) => { if (!cancelled) setCities(c.sort((a, b) => a.name.localeCompare(b.name))) })
+      .catch(() => { if (!cancelled) setCities([]) })
+      .finally(() => { if (!cancelled) setCitiesLoading(false) })
+    return () => { cancelled = true }
+  }, [province])
+
+  // Load barangays when city changes
+  useEffect(() => {
+    let cancelled = false
+    if (!city) { setBarangayOptions([]); setBarangaysError(''); return }
+
+    setBarangaysLoading(true)
+    setBarangaysError('')
+    psgcFetch(`/cities-municipalities/${encodeURIComponent(city)}/barangays`)
+      .then((b) => {
+        if (cancelled) return
+        setBarangayOptions(b.sort((a, b2) => a.name.localeCompare(b2.name)))
+        if (!b.some((x) => x.name === barangay)) setBarangay('')
+      })
+      .catch(() => { if (!cancelled) { setBarangayOptions([]); setBarangaysError('Unable to load barangays.') } })
+      .finally(() => { if (!cancelled) setBarangaysLoading(false) })
+    return () => { cancelled = true }
+  }, [city])
 
   const emailTrimmed = useMemo(() => businessEmail.trim(), [businessEmail])
   const emailIsValid = useMemo(
@@ -133,6 +302,12 @@ export function RegisterPage() {
   const ownerNameError =
     !touched.ownerName || ownerName.trim().length > 0 ? '' : 'Contact person is required.'
 
+  const provinceError =
+    !touched.province || province.trim().length > 0 ? '' : 'Province is required.'
+
+  const cityError =
+    !touched.city || city.trim().length > 0 ? '' : 'City / municipality is required.'
+
   const passwordError =
     !touched.password || passwordIsValid
       ? ''
@@ -151,6 +326,8 @@ export function RegisterPage() {
       storeName.trim().length > 0 &&
       emailIsValid &&
       ownerName.trim().length > 0 &&
+      province.trim().length > 0 &&
+      city.trim().length > 0 &&
       passwordIsValid &&
       passwordsMatch &&
       acceptTerms &&
@@ -161,6 +338,8 @@ export function RegisterPage() {
     storeName,
     emailIsValid,
     ownerName,
+    province,
+    city,
     passwordIsValid,
     passwordsMatch,
     acceptTerms,
@@ -170,7 +349,7 @@ export function RegisterPage() {
 
   const canGoNextFromStep1 = emailIsValid && passwordIsValid && passwordsMatch
   const canGoNextFromStep2 = ownerName.trim().length > 0
-  const canGoNextFromStep3 = storeName.trim().length > 0
+  const canGoNextFromStep3 = storeName.trim().length > 0 && province.trim().length > 0 && city.trim().length > 0
 
   const trialStart = useMemo(() => {
     const d = new Date()
@@ -245,6 +424,8 @@ export function RegisterPage() {
       businessEmail: true,
       phone: true,
       ownerName: true,
+      province: true,
+      city: true,
       password: true,
       confirmPassword: true,
       agree: true,
@@ -265,6 +446,7 @@ export function RegisterPage() {
         businessEmail: validationService.sanitizeText(businessEmail),
         phone: validationService.sanitizeText(phone),
         ownerName: validationService.sanitizeText(ownerName),
+        region: validationService.sanitizeText(region),
         street: validationService.sanitizeText(street),
         barangay: validationService.sanitizeText(barangay),
         city: validationService.sanitizeText(city),
@@ -293,6 +475,7 @@ export function RegisterPage() {
         phone: sanitizedData.phone || null,
         ownerName: sanitizedData.ownerName,
         password,
+        region: sanitizedData.region || null,
         street: sanitizedData.street || null,
         barangay: sanitizedData.barangay || null,
         city: sanitizedData.city || null,
@@ -302,27 +485,21 @@ export function RegisterPage() {
         storeContactNumber: sanitizedData.storeContactNumber || null,
         storeEmail: sanitizedData.storeEmail || null,
         receiptDisplayName: sanitizedData.receiptDisplayName || null,
-        subscriptionPlan: sanitizedData.subscriptionPlan || 'trial',
+        subscriptionPlan: sanitizedData.subscriptionPlan || null,
         logoUrl: storeLogoUrl || null,
       }
 
-      const res = await poseraApiService.post('/api/auth/register', payload, { skipAuth: true, timeout: 20000 })
-      if (!isMountedRef.current) return
+      const res = await poseraApiService.post('/api/auth/register', payload, { skipAuth: true, timeout: 30000 })
 
       if (res.ok) {
+        setIsSubmitting(false)
         if (storeLogoUrl) {
-          try {
-            window.sessionStorage.setItem('it15pos_store_logo_url', storeLogoUrl)
-          } catch {
-            // non-fatal; logo will still be saved in DB
-          }
+          try { window.sessionStorage.setItem('it15pos_store_logo_url', storeLogoUrl) } catch { /* non-fatal */ }
         }
-        activityLogger.logAuth('REGISTRATION_SUCCESS', `New account registered: ${sanitizedData.storeName} (${sanitizedData.businessEmail})`)
-        setMessage(res.data?.message || 'Your POSÉRA account has been created successfully.')
-        setMessageKind('success')
-        setTimeout(() => {
-          if (isMountedRef.current) navigate('/login', { replace: true })
-        }, 1200)
+        try { activityLogger.logAuth('REGISTRATION_SUCCESS', `New account registered: ${sanitizedData.storeName} (${sanitizedData.businessEmail})`) } catch { /* non-fatal */ }
+        const successMsg = res.data?.message || 'Your POSÉRA account has been created successfully.'
+        navigate('/login', { replace: true, state: { registrationSuccess: true, message: successMsg } })
+        return
       } else {
         const isNetworkError = res.status === 0
         const apiMsg = isNetworkError
@@ -330,7 +507,7 @@ export function RegisterPage() {
           : (res.data?.message || res.message || 'Registration failed. Please try again.')
         setMessage(apiMsg)
         setMessageKind('danger')
-        activityLogger.logAuth('REGISTRATION_FAILED', `Registration failed for ${sanitizedData.businessEmail}: ${apiMsg}`)
+        try { activityLogger.logAuth('REGISTRATION_FAILED', `Registration failed for ${sanitizedData.businessEmail}: ${apiMsg}`) } catch { /* non-fatal */ }
       }
     } catch (err) {
       const msg = err?.message?.includes('fetch') || err?.message?.includes('network') || err?.message?.includes('Failed')
@@ -338,9 +515,9 @@ export function RegisterPage() {
         : (err instanceof Error ? err.message : 'Registration failed. Please try again.')
       setMessage(msg)
       setMessageKind('danger')
-      activityLogger.logAuth('REGISTRATION_FAILED', `Registration failed for ${validationService.sanitizeText(businessEmail)}`)
+      try { activityLogger.logAuth('REGISTRATION_FAILED', `Registration failed for ${validationService.sanitizeText(businessEmail)}`) } catch { /* non-fatal */ }
     } finally {
-      if (isMountedRef.current) setIsSubmitting(false)
+      setIsSubmitting(false)
     }
   }
 
@@ -351,6 +528,14 @@ export function RegisterPage() {
 
   function goNext() {
     // simple "auto-save" style UX: keep values in memory and move to next step
+    if (step === 3) {
+      setTouched((t) => ({ ...t, storeName: true, province: true, city: true }))
+      if (!canGoNextFromStep3) {
+        setMessage('Please complete the required store details before continuing.')
+        setMessageKind('danger')
+        return
+      }
+    }
     setStep((s) => Math.min(TOTAL_STEPS, s + 1))
   }
 
@@ -373,12 +558,12 @@ export function RegisterPage() {
   return (
     <div className="login-page register-page">
       <div className="login-shell" role="presentation">
-        <main className="login-panel" aria-label="Registration form" ref={panelRef}>
+        <main className="login-panel" aria-label="Company registration form" ref={panelRef}>
           <header className="panel-header">
-            <h1 className="panel-title">Register your store and admin</h1>
+            <h1 className="panel-title">Register company and owner account</h1>
             <p className="panel-subtitle">
-              This will create a new company record and an Owner/Admin user in the database. The Superadmin
-              can see this under Store Management and Admin Accounts as soon as you finish registration.
+              This creates a new company record and an Owner (admin) user in the database. The Superadmin
+              will immediately see this under Store Management and Admin Accounts after successful registration.
             </p>
           </header>
 
@@ -437,56 +622,61 @@ export function RegisterPage() {
             {step === 1 && (
               <>
                 {/* 1️⃣ Account credentials */}
-                <h2 className="panel-section-title">Account setup</h2>
+                <h2 className="panel-section-title">Account login (database user)</h2>
                 <p className="panel-section-caption">
-                  Create the primary Owner/Admin login for this store. These credentials are saved to the
-                  Users table and will appear in the Superadmin&apos;s Admin Accounts list.
+                  Specify the business email and password for the Owner account. These values map to the
+                  Users table (Email, PasswordHash) and will appear in the Superadmin&apos;s Admin Accounts list.
                 </p>
                 <div className="panel-section">
-            <label className="field">
-                    <span className="field-label">Email address</span>
-              <input
-                className={`field-input ${
-                  touched.businessEmail && businessEmailError
-                    ? 'invalid'
-                    : touched.businessEmail && emailIsValid
-                      ? 'valid'
-                      : ''
-                }`}
-                type="email"
-                autoComplete="email"
-                inputMode="email"
-                      placeholder="e.g. admin@yourstore.com"
-                value={businessEmail}
-                onChange={(e) => {
-                  setBusinessEmail(e.target.value)
-                  setMessage('')
-                  setMessageKind('')
-                }}
-                onBlur={() => setTouched((t) => ({ ...t, businessEmail: true }))}
-              />
-              {businessEmailError && <div className="field-error">{businessEmailError}</div>}
-            </label>
+                  <label className="field">
+                    <span className="field-label">Business email (used for login)</span>
+                    <input
+                      id="register-business-email"
+                      name="businessEmail"
+                      className={`field-input ${
+                        touched.businessEmail && businessEmailError
+                          ? 'invalid'
+                          : touched.businessEmail && emailIsValid
+                            ? 'valid'
+                            : ''
+                      }`}
+                      type="email"
+                      autoComplete="email"
+                      inputMode="email"
+                      maxLength={80}
+                      placeholder="e.g. owner@company.com"
+                      value={businessEmail}
+                      onChange={(e) => {
+                        setBusinessEmail(e.target.value)
+                        setMessage('')
+                        setMessageKind('')
+                      }}
+                      onBlur={() => setTouched((t) => ({ ...t, businessEmail: true }))}
+                    />
+                    {businessEmailError && <div className="field-error">{businessEmailError}</div>}
+                  </label>
 
-            <label className="field">
-              <span className="field-label">Password</span>
+                  <label className="field">
+                    <span className="field-label">Password for admin account</span>
                     <div className="input-with-icon has-icon">
-              <input
+                      <input
+                        id="register-password"
+                        name="password"
                         className={`field-input ${
                           touched.password && passwordError ? 'invalid' : ''
                         }`}
                         type={showPassword ? 'text' : 'password'}
-                autoComplete="new-password"
-                minLength={12}
-                        placeholder="e.g. MyStore@2024Secure!"
-                value={password}
-                onChange={(e) => {
-                  setPassword(e.target.value)
-                  setMessage('')
-                  setMessageKind('')
-                }}
-                onBlur={() => setTouched((t) => ({ ...t, password: true }))}
-              />
+                        autoComplete="new-password"
+                        minLength={12}
+                        placeholder="At least 8 characters, mixed case, number & symbol"
+                        value={password}
+                        onChange={(e) => {
+                          setPassword(e.target.value)
+                          setMessage('')
+                          setMessageKind('')
+                        }}
+                        onBlur={() => setTouched((t) => ({ ...t, password: true }))}
+                      />
                       <button
                         type="button"
                         className="icon-btn"
@@ -496,28 +686,30 @@ export function RegisterPage() {
                         👁
                       </button>
                     </div>
-              {passwordError && <div className="field-error">{passwordError}</div>}
-            </label>
+                    {passwordError && <div className="field-error">{passwordError}</div>}
+                  </label>
 
-            <label className="field">
-              <span className="field-label">Confirm password</span>
+                  <label className="field">
+                    <span className="field-label">Confirm password</span>
                     <div className="input-with-icon has-icon">
-              <input
-                className={`field-input ${
-                  touched.confirmPassword && confirmPasswordError ? 'invalid' : ''
-                }`}
+                      <input
+                        id="register-confirm-password"
+                        name="confirmPassword"
+                        className={`field-input ${
+                          touched.confirmPassword && confirmPasswordError ? 'invalid' : ''
+                        }`}
                         type={showConfirmPassword ? 'text' : 'password'}
-                autoComplete="new-password"
-                minLength={12}
-                placeholder="e.g. MyStore@2024Secure!"
-                value={confirmPassword}
-                onChange={(e) => {
-                  setConfirmPassword(e.target.value)
-                  setMessage('')
-                  setMessageKind('')
-                }}
-                onBlur={() => setTouched((t) => ({ ...t, confirmPassword: true }))}
-              />
+                        autoComplete="new-password"
+                        minLength={12}
+                        placeholder="Re-enter password exactly as above"
+                        value={confirmPassword}
+                        onChange={(e) => {
+                          setConfirmPassword(e.target.value)
+                          setMessage('')
+                          setMessageKind('')
+                        }}
+                        onBlur={() => setTouched((t) => ({ ...t, confirmPassword: true }))}
+                      />
                       <button
                         type="button"
                         className="icon-btn"
@@ -548,19 +740,23 @@ export function RegisterPage() {
             {step === 2 && (
               <>
                 {/* 2️⃣ Admin profile */}
-                <h2 className="panel-section-title">Admin profile</h2>
+                <h2 className="panel-section-title">Owner / admin details</h2>
                 <p className="panel-section-caption">
-                  This contact person will be the default administrator for this company and will show as
-                  the main admin account linked to the new store.
+                  Enter the full name and contact details of the Owner. The full name maps to the Users
+                  table (FullName) and is what the Superadmin will see in the Admin Accounts submodule.
                 </p>
                 <div className="panel-section">
                   <label className="field">
-                    <span className="field-label">Admin / contact person</span>
+                    <span className="field-label">Owner / admin full name</span>
                     <input
+                      id="register-owner-name"
+                      name="ownerName"
                       className={`field-input ${
                         touched.ownerName && ownerNameError ? 'invalid' : ''
                       }`}
                       type="text"
+                      autoComplete="name"
+                      maxLength={60}
                       placeholder="e.g. Jane Dela Cruz"
                       value={ownerName}
                       onChange={(e) => {
@@ -576,9 +772,13 @@ export function RegisterPage() {
                   <label className="field">
                     <span className="field-label">Contact number (optional)</span>
                     <input
+                      id="register-phone"
+                      name="phone"
                       className={`field-input ${touched.phone && phoneError ? 'invalid' : ''}`}
                       type="tel"
+                      autoComplete="tel"
                       inputMode="tel"
+                      maxLength={20}
                       placeholder="e.g. +63 917 123 4567"
                       value={phone}
                       onChange={(e) => {
@@ -592,6 +792,8 @@ export function RegisterPage() {
                   <label className="field">
                     <span className="field-label">Profile photo URL (optional)</span>
                     <input
+                      id="register-profile-photo-url"
+                      name="profilePhotoUrl"
                       className="field-input"
                       type="url"
                       placeholder="https://cdn.yourstore.com/admin-photo.jpg"
@@ -610,16 +812,20 @@ export function RegisterPage() {
             {step === 3 && (
               <>
                 {/* 3️⃣ Company / store information */}
-                <h2 className="panel-section-title">Company / store information</h2>
+                <h2 className="panel-section-title">Company / store profile (database)</h2>
                 <div className="panel-section">
                   <label className="field">
-                    <span className="field-label">Store / business name</span>
+                    <span className="field-label">Store / business name (CompanyName)</span>
                     <input
+                      id="register-store-name"
+                      name="storeName"
                       className={`field-input ${
                         touched.storeName && storeNameError ? 'invalid' : ''
                       }`}
                       type="text"
-                      placeholder="e.g. Glow Studio – Uptown Branch"
+                      autoComplete="organization"
+                      maxLength={50}
+                      placeholder="Registered business name as it should appear in reports"
                       value={storeName}
                       onChange={(e) => {
                         setStoreName(e.target.value)
@@ -638,61 +844,169 @@ export function RegisterPage() {
                   Used on receipts, reports, and tax documents.
                 </p>
                 <div className="panel-section">
+                  {regionsError && (
+                    <p className="field-error">
+                      {regionsError} You can type your address manually below.
+                    </p>
+                  )}
+
                   <label className="field">
                     <span className="field-label">Street</span>
                     <input
+                      id="register-street"
+                      name="street"
                       className="field-input"
                       type="text"
+                      autoComplete="street-address"
+                      maxLength={60}
                       placeholder="Street / Building / Unit"
                       value={street}
                       onChange={(e) => setStreet(e.target.value)}
                     />
                   </label>
+
+                  {/* ── Region ── */}
                   <label className="field">
-                    <span className="field-label">Barangay</span>
-                    <input
-                      className="field-input"
-                      type="text"
-                      placeholder="e.g. Brgy. San Isidro"
-                      value={barangay}
-                      onChange={(e) => setBarangay(e.target.value)}
-                    />
+                    <span className="field-label">Region</span>
+                    <select
+                      id="register-region"
+                      name="region"
+                      className="field-input select-input"
+                      value={region}
+                      onChange={(e) => {
+                        const v = e.target.value
+                        setRegion(v)
+                        setProvince('')
+                        setCity('')
+                        setBarangay('')
+                        setZipCode('')
+                        setMessage('')
+                        setMessageKind('')
+                        if (!country) setCountry('Philippines')
+                      }}
+                      disabled={regionsLoading || isSubmitting}
+                    >
+                      <option value="">{regionsLoading ? 'Loading regions…' : 'Select region…'}</option>
+                      {regions.map((r) => (
+                        <option key={r.code} value={r.name}>{r.name}</option>
+                      ))}
+                    </select>
                   </label>
+
+                  {/* ── Province (hidden for NCR / regions with no provinces) ── */}
+                  {region && (provinces.length > 0 || provincesLoading) && (
+                    <label className="field">
+                      <span className="field-label">Province</span>
+                      {provinces.length > 0 ? (
+                        <select
+                          id="register-province"
+                          name="province"
+                          className={`field-input select-input ${touched.province && provinceError ? 'invalid' : ''}`}
+                          value={province}
+                          onChange={(e) => {
+                            const v = e.target.value
+                            setProvince(v)
+                            setCity('')
+                            setBarangay('')
+                            setZipCode('')
+                            setTouched((t) => ({ ...t, province: true }))
+                            setMessage('')
+                            setMessageKind('')
+                            if (!country) setCountry('Philippines')
+                          }}
+                          onBlur={() => setTouched((t) => ({ ...t, province: true }))}
+                          disabled={provincesLoading || isSubmitting}
+                        >
+                          <option value="">Select province…</option>
+                          {provinces.map((p) => (
+                            <option key={p.code} value={p.name}>{p.name}</option>
+                          ))}
+                        </select>
+                      ) : (
+                        <span className="panel-section-caption">Loading provinces…</span>
+                      )}
+                      {provinceError && <div className="field-error">{provinceError}</div>}
+                    </label>
+                  )}
+
+                  {/* ── City / Municipality ── */}
                   <label className="field">
                     <span className="field-label">City / Municipality</span>
-                    <input
-                      className="field-input"
-                      type="text"
-                      placeholder="e.g. Quezon City"
+                    <select
+                      id="register-city"
+                      name="city"
+                      className={`field-input select-input ${touched.city && cityError ? 'invalid' : ''}`}
                       value={city}
-                      onChange={(e) => setCity(e.target.value)}
-                    />
+                      onChange={(e) => {
+                        const v = e.target.value
+                        setCity(v)
+                        setBarangay('')
+                        setTouched((t) => ({ ...t, city: true }))
+                        setMessage('')
+                        setMessageKind('')
+                        // Auto-fill ZIP from PSGC data
+                        const match = cities.find((c) => c.name === v)
+                        if (match?.zip_code) setZipCode(match.zip_code)
+                      }}
+                      onBlur={() => setTouched((t) => ({ ...t, city: true }))}
+                      disabled={citiesLoading || isSubmitting}
+                    >
+                      <option value="">{citiesLoading ? 'Loading cities…' : 'Select city / municipality…'}</option>
+                      {cities.map((c) => (
+                        <option key={c.code} value={c.name}>{c.name}</option>
+                      ))}
+                    </select>
+                    {cityError && <div className="field-error">{cityError}</div>}
                   </label>
+
+                  {/* ── Barangay ── */}
                   <label className="field">
-                    <span className="field-label">Province</span>
-                    <input
-                      className="field-input"
-                      type="text"
-                      placeholder="e.g. Metro Manila"
-                      value={province}
-                      onChange={(e) => setProvince(e.target.value)}
-                    />
+                    <span className="field-label">Barangay</span>
+                    <select
+                      id="register-barangay"
+                      name="barangay"
+                      className="field-input select-input"
+                      value={barangay}
+                      onChange={(e) => {
+                        const v = e.target.value
+                        setBarangay(v)
+                        setMessage('')
+                        setMessageKind('')
+                        const match = barangayOptions.find((b) => b?.name === v)
+                        if (match?.zip_code) setZipCode(match.zip_code)
+                        if (!country) setCountry('Philippines')
+                      }}
+                      disabled={barangaysLoading || isSubmitting}
+                    >
+                      <option value="">{barangaysLoading ? 'Loading barangays…' : 'Select barangay…'}</option>
+                      {barangayOptions.map((b) => (
+                        <option key={b.code || b.name} value={b.name}>{b.name}</option>
+                      ))}
+                    </select>
                   </label>
                   <label className="field">
                     <span className="field-label">Country</span>
-                    <input
-                      className="field-input"
-                      type="text"
-                      placeholder="e.g. Philippines"
-                      value={country}
+                    <select
+                      id="register-country"
+                      name="country"
+                      className="field-input select-input"
+                      value={country || 'Philippines'}
                       onChange={(e) => setCountry(e.target.value)}
-                    />
+                      autoComplete="country-name"
+                      disabled={isSubmitting}
+                    >
+                      <option value="Philippines">Philippines</option>
+                    </select>
                   </label>
                   <label className="field">
                     <span className="field-label">ZIP code</span>
                     <input
+                      id="register-zip-code"
+                      name="zipCode"
                       className="field-input"
                       type="text"
+                      autoComplete="postal-code"
+                      maxLength={20}
                       placeholder="e.g. 1100"
                       value={zipCode}
                       onChange={(e) => setZipCode(e.target.value)}
@@ -709,9 +1023,13 @@ export function RegisterPage() {
                   <label className="field">
                     <span className="field-label">Store contact number</span>
                     <input
+                      id="register-store-contact-number"
+                      name="storeContactNumber"
                       className="field-input"
                       type="tel"
+                      autoComplete="off"
                       inputMode="tel"
+                      maxLength={20}
                       placeholder="e.g. +63 2 8123 4567"
                       value={storeContactNumber}
                       onChange={(e) => setStoreContactNumber(e.target.value)}
@@ -720,9 +1038,13 @@ export function RegisterPage() {
                   <label className="field">
                     <span className="field-label">Store email</span>
                     <input
+                      id="register-store-email"
+                      name="storeEmail"
                       className="field-input"
                       type="email"
+                      autoComplete="off"
                       inputMode="email"
+                      maxLength={80}
                       placeholder="Defaults to account email if left blank"
                       value={storeEmail}
                       onChange={(e) => setStoreEmail(e.target.value)}
@@ -745,6 +1067,7 @@ export function RegisterPage() {
                     <div className="field-upload">
                       <input
                         id="register-store-logo"
+                        name="storeLogo"
                         type="file"
                         accept="image/*"
                         onChange={handleStoreLogoChange}
@@ -765,6 +1088,8 @@ export function RegisterPage() {
                   <label className="field">
                     <span className="field-label">Receipt display name (optional)</span>
                     <input
+                      id="register-receipt-display-name"
+                      name="receiptDisplayName"
                       className="field-input"
                       type="text"
                       placeholder="Overrides store name on receipts"
@@ -781,46 +1106,30 @@ export function RegisterPage() {
                   locked until payment is confirmed.
                 </p>
                 <div className="panel-section">
-                  <div className="row-between">
-                    <label className="checkbox">
-                      <input
-                        type="radio"
-                        name="plan"
-                        value="trial"
-                        checked={subscriptionPlan === 'trial'}
-                        onChange={() => setSubscriptionPlan('trial')}
-                      />
-                      <span>
-                        Trial — 14 days (recommended)
-                      </span>
-                    </label>
-                  </div>
-                  <div className="row-between">
-                    <label className="checkbox">
-                      <input
-                        type="radio"
-                        name="plan"
-                        value="basic"
-                        checked={subscriptionPlan === 'basic'}
-                        onChange={() => setSubscriptionPlan('basic')}
-                      />
-                      <span>Basic</span>
-                    </label>
-                  </div>
-                  <div className="row-between">
-                    <label className="checkbox">
-                      <input
-                        type="radio"
-                        name="plan"
-                        value="premium"
-                        checked={subscriptionPlan === 'premium'}
-                        onChange={() => setSubscriptionPlan('premium')}
-                      />
-                      <span>Premium</span>
-                    </label>
-                  </div>
+                  {plansError && <p className="field-error">{plansError}</p>}
+                  {availablePlans.length > 0 ? (
+                    availablePlans.map((p) => (
+                      <div className="row-between" key={p.planId}>
+                        <label className="checkbox">
+                          <input
+                            id={`register-plan-${p.planId}`}
+                            type="radio"
+                            name="plan"
+                            value={p.planName}
+                            checked={subscriptionPlan === p.planName}
+                            onChange={() => setSubscriptionPlan(p.planName)}
+                          />
+                          <span>
+                            {p.planName} — {Number(p.price).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })} / {p.durationDays} days
+                          </span>
+                        </label>
+                      </div>
+                    ))
+                  ) : (
+                    <p className="panel-section-caption">No active plans found. Ask the Superadmin to create at least one plan.</p>
+                  )}
 
-                  {subscriptionPlan === 'trial' && (
+                  {subscriptionPlan && subscriptionPlan.toLowerCase() === 'free' && (
                     <p className="panel-section-caption">
                       Trial starts on <strong>{trialStart}</strong> and ends on{' '}
                       <strong>{trialEnd}</strong>. You&apos;ll get 14 days of full access before
@@ -834,6 +1143,8 @@ export function RegisterPage() {
                 <div className="panel-section">
                   <label className="checkbox">
                     <input
+                      id="register-accept-terms"
+                      name="acceptTerms"
                       type="checkbox"
                       checked={acceptTerms}
                       onChange={(e) => {
@@ -844,46 +1155,92 @@ export function RegisterPage() {
                       }}
                     />
                     <span>
-                      I agree to the{' '}
-                      <a
-                        className="text-link"
-                        href="/terms"
-                        target="_blank"
-                        rel="noreferrer"
+                      I confirm that I have read and agree to the{' '}
+                      <button
+                        type="button"
+                        className="link-button"
+                        onClick={() => {
+                          const el = document.getElementById('register-terms')
+                          if (el) {
+                            el.open = !el.open
+                            el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                          }
+                        }}
                       >
-                        Terms of Service
-                      </a>
+                        Terms of Service (tap to expand/close)
+                      </button>
                       .
                     </span>
-            </label>
+                  </label>
 
-            <label className="checkbox">
-              <input
-                type="checkbox"
+                  <label className="checkbox">
+                    <input
+                      id="register-accept-privacy"
+                      name="acceptPrivacy"
+                      type="checkbox"
                       checked={acceptPrivacy}
-                onChange={(e) => {
+                      onChange={(e) => {
                         setAcceptPrivacy(e.target.checked)
-                  setTouched((t) => ({ ...t, agree: true }))
-                  setMessage('')
-                  setMessageKind('')
-                }}
-              />
-              <span>
-                      I agree to the{' '}
-                      <a
-                        className="text-link"
-                        href="/privacy"
-                        target="_blank"
-                        rel="noreferrer"
+                        setTouched((t) => ({ ...t, agree: true }))
+                        setMessage('')
+                        setMessageKind('')
+                      }}
+                    />
+                    <span>
+                      I confirm that I have read and agree to the{' '}
+                      <button
+                        type="button"
+                        className="link-button"
+                        onClick={() => {
+                          const el = document.getElementById('register-privacy')
+                          if (el) {
+                            el.open = !el.open
+                            el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                          }
+                        }}
                       >
-                        Privacy Policy
-                      </a>
+                        Privacy Policy (tap to expand/close)
+                      </button>
                       .
-              </span>
-            </label>
+                    </span>
+                  </label>
 
-            {agreeError && <div className="field-error">{agreeError}</div>}
+                  {agreeError && <div className="field-error">{agreeError}</div>}
                 </div>
+
+                {/* 9️⃣ Terms of Service summary */}
+                <details id="register-terms" className="panel-section legal-section" aria-label="Summary of the Terms of Service">
+                  <summary className="legal-summary">Key points – Terms of Service</summary>
+                  <div className="legal-box">
+                    <ul className="legal-list">
+                      <li>You are responsible for keeping your login credentials confidential and controlling who can access this POSÉRA account.</li>
+                      <li>The system is intended for lawful business use only. You must not use it to store or process illegal content.</li>
+                      <li>Superadmins and owners can change or remove access for users in your company at any time.</li>
+                      <li>We may perform maintenance and updates that can cause temporary downtime; we aim to schedule these outside of peak hours where possible.</li>
+                      <li>You are responsible for the accuracy of all business data you enter (products, prices, taxes, discounts, and financial reports).</li>
+                    </ul>
+                    <p className="legal-note">
+                      This is a human‑readable summary to help you understand the main rules. Your institution or deployment owner may provide a longer, legally binding Terms of Service document based on this system.
+                    </p>
+                  </div>
+                </details>
+
+                {/* 🔟 Privacy Policy summary */}
+                <details id="register-privacy" className="panel-section legal-section" aria-label="Summary of the Privacy Policy">
+                  <summary className="legal-summary">Key points – Privacy Policy</summary>
+                  <div className="legal-box">
+                    <ul className="legal-list">
+                      <li>We store business and account information (such as company name, contact details, and transaction data) in the POSÉRA database.</li>
+                      <li>Access to your data is role‑based: Superadmins can see all tenants; owners and their staff only see data for their own company.</li>
+                      <li>Passwords are never stored in plain text; they are saved as secure password hashes.</li>
+                      <li>Operational logs (such as logins, configuration changes, and critical actions) are recorded to support auditing and security investigations.</li>
+                      <li>You can request that your data be reviewed, corrected, or removed according to your organization’s data‑retention policies.</li>
+                    </ul>
+                    <p className="legal-note">
+                      This summary explains how your information is handled in this system. For deployment‑specific details (such as retention periods and backup policies), please refer to your organization&apos;s full privacy policy.
+                    </p>
+                  </div>
+                </details>
               </>
             )}
 
@@ -915,8 +1272,7 @@ export function RegisterPage() {
                     onClick={goNext}
                     disabled={
                       (step === 1 && !canGoNextFromStep1) ||
-                      (step === 2 && !canGoNextFromStep2) ||
-                      (step === 3 && !canGoNextFromStep3)
+                      (step === 2 && !canGoNextFromStep2)
                     }
                   >
                     <span className="btn-label">Continue</span>

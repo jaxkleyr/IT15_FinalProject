@@ -5,21 +5,44 @@
    ---------------------------------------------------------- */
 
 import React, { useState, useEffect, useCallback } from 'react'
-import { FileSearch, X, CheckCircle2, DollarSign, RefreshCcw, Loader2 } from 'lucide-react'
+import { FileSearch, X, CheckCircle2, XCircle, DollarSign, RefreshCcw, Loader2 } from 'lucide-react'
 import { AccountingBadge, TableToolbar, useTableToolbar, Pagination } from './_shared'
 import { Card, SectionHeader } from '../../admin/AdminComponents'
 import { managerApi } from '../../../services/managerApi'
+import { exportTableToPdf } from '../../../utils/exportPdf'
 import '../../admin/admin-ui.css'
+
+function formatAmt(n) {
+  if (n == null) return '₱0.00'
+  const num = typeof n === 'number' ? n : parseFloat(String(n).replace(/[^0-9.-]/g, ''))
+  return Number.isFinite(num) ? `₱${num.toLocaleString('en-PH', { minimumFractionDigits: 2 })}` : '₱0.00'
+}
+
+function mapSpRow(sp) {
+  return {
+    id: sp.id ?? '',
+    supplier: sp.supplier ?? '—',
+    poRef: sp.poRef ?? sp.po_ref ?? (sp.purchaseOrderId ? `PO-${sp.purchaseOrderId}` : '—'),
+    date: (sp.date ?? sp.paymentDate ?? sp.payment_date ?? '').toString().slice(0, 10) || '—',
+    amount: typeof sp.amount === 'number' ? formatAmt(sp.amount) : (sp.amount ?? '₱0.00'),
+    amountRaw: Number(sp.amount) || 0,
+    method: sp.method ?? sp.paymentMethod ?? sp.payment_method ?? '—',
+    dueDate: (sp.dueDate ?? sp.due_date ?? '').toString().slice(0, 10) || '—',
+    status: sp.status ?? 'Unpaid',
+  }
+}
 
 export function SupplierPaymentsModule() {
   const toolbar = useTableToolbar(['All', 'Paid', 'Unpaid', 'Overdue'])
   const [viewItem, setViewItem] = useState(null)
   const [payModal, setPayModal] = useState(null)
   const [payConfirm, setPayConfirm] = useState(null)
+  const [payRef, setPayRef] = useState('')
   const [paymentData, setPaymentData] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [payToast, setPayToast] = useState(null)
+  const [payToastIsError, setPayToastIsError] = useState(false)
   const perPage = 10
 
   const fetchPayments = useCallback(async () => {
@@ -27,7 +50,7 @@ export function SupplierPaymentsModule() {
     setError(null)
     try {
       const list = await managerApi.getSupplierPayments()
-      setPaymentData(Array.isArray(list) ? list : [])
+      setPaymentData(Array.isArray(list) ? list.map(mapSpRow) : [])
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load supplier payments.')
       setPaymentData([])
@@ -40,15 +63,18 @@ export function SupplierPaymentsModule() {
     fetchPayments()
   }, [fetchPayments])
 
-  const filtered = paymentData.filter((sp) => {
-    if (!toolbar.matchesDateRange(sp.date)) return false
-    if (toolbar.statusFilter !== 'All' && sp.status !== toolbar.statusFilter) return false
-    if (toolbar.searchTerm) {
-      const s = toolbar.searchTerm.toLowerCase()
-      if (!sp.id.toLowerCase().includes(s) && !sp.supplier.toLowerCase().includes(s) && !sp.poRef.toLowerCase().includes(s)) return false
-    }
-    return true
-  })
+  const statusOrder = { Overdue: 0, Unpaid: 1, Paid: 2 }
+  const filtered = paymentData
+    .filter((sp) => {
+      if (!toolbar.matchesDateRange(sp.date)) return false
+      if (toolbar.statusFilter !== 'All' && sp.status !== toolbar.statusFilter) return false
+      if (toolbar.searchTerm) {
+        const s = toolbar.searchTerm.toLowerCase()
+        if (!(sp.id || '').toLowerCase().includes(s) && !(sp.supplier || '').toLowerCase().includes(s) && !(sp.poRef || '').toLowerCase().includes(s)) return false
+      }
+      return true
+    })
+    .sort((a, b) => (statusOrder[a.status] ?? 2) - (statusOrder[b.status] ?? 2))
   const totalPages = Math.ceil(filtered.length / perPage)
   const pageData = filtered.slice((toolbar.page - 1) * perPage, toolbar.page * perPage)
 
@@ -60,7 +86,7 @@ export function SupplierPaymentsModule() {
       />
       {error && <div className="admin-alert admin-alert-danger" style={{ marginBottom: 16 }}>{error}</div>}
       <Card className="admin-table-card">
-        <TableToolbar searchTerm={toolbar.searchTerm} onSearchChange={toolbar.setSearchTerm} searchPlaceholder="Search payments..." dateRange={toolbar.dateRange} onDateRangeChange={toolbar.setDateRange} filterOpen={toolbar.filterOpen} onFilterToggle={() => toolbar.setFilterOpen((o) => !o)} filterRef={toolbar.filterRef} filterOptions={toolbar.statusOptions} filterValue={toolbar.statusFilter} onFilterSelect={toolbar.setStatusFilter} onApplyFilter={toolbar.applyFilter} onResetAll={toolbar.resetAll} />
+        <TableToolbar searchTerm={toolbar.searchTerm} onSearchChange={toolbar.setSearchTerm} searchPlaceholder="Search payments..." dateRange={toolbar.dateRange} onDateRangeChange={toolbar.setDateRange} filterOpen={toolbar.filterOpen} onFilterToggle={() => toolbar.setFilterOpen((o) => !o)} filterRef={toolbar.filterRef} filterOptions={toolbar.statusOptions} filterValue={toolbar.statusFilter} onFilterSelect={toolbar.setStatusFilter} onApplyFilter={toolbar.applyFilter} onResetAll={toolbar.resetAll} onExportPdf={async () => { const columns = ['Payment ID', 'Supplier', 'PO Ref', 'Date', 'Amount', 'Method', 'Due Date', 'Status']; const rows = filtered.map((sp) => [sp.id, sp.supplier, sp.poRef, sp.date, sp.amount, sp.method, sp.dueDate, sp.status]); await exportTableToPdf({ title: 'Supplier Payments', subtitle: `Exported ${new Date().toLocaleString()} • ${filtered.length} payment(s)`, columns, rows, filename: 'accounting-supplier-payments.pdf' }); }} />
         <div className="admin-table-wrap">
           <table className="admin-table">
             <thead>
@@ -94,9 +120,7 @@ export function SupplierPaymentsModule() {
                   <td>
                     <div className="admin-table-actions">
                       <button type="button" className="admin-icon-btn admin-btn-view" title="View" onClick={() => setViewItem(sp)}><FileSearch size={18} /></button>
-                      {(sp.status === 'Unpaid' || sp.status === 'Overdue') && (
-                        <button type="button" className="admin-icon-btn admin-btn-approve" title="Mark as Paid" onClick={() => setPayModal(sp)}><CheckCircle2 size={18} /></button>
-                      )}
+                      <button type="button" className={`admin-icon-btn admin-btn-approve ${sp.status === 'Paid' ? 'admin-btn-action-done' : ''}`} title={sp.status === 'Paid' ? 'Already paid' : 'Mark as Paid'} onClick={() => sp.status !== 'Paid' && setPayModal(sp)} disabled={sp.status === 'Paid'}><CheckCircle2 size={18} /></button>
                     </div>
                   </td>
                 </tr>
@@ -136,11 +160,11 @@ export function SupplierPaymentsModule() {
             </div>
             <div className="admin-modal-body">
               <p style={{ color: 'rgba(255,255,255,0.8)', fontSize: '0.9rem', marginBottom: 16 }}>Mark payment of <strong>{payModal.amount}</strong> to <strong>{payModal.supplier}</strong> as paid?</p>
-              <div className="admin-modal-field"><label>Payment Reference / Note</label><input className="admin-input" type="text" placeholder="e.g., Bank ref #12345" /></div>
+              <div className="admin-modal-field"><label>Payment Reference / Note</label><input className="admin-input" type="text" placeholder="e.g., Bank ref #12345" value={payRef} onChange={(e) => setPayRef(e.target.value)} /></div>
             </div>
             <div className="admin-modal-actions">
               <button type="button" className="admin-btn admin-btn-secondary" onClick={() => setPayModal(null)}>Cancel</button>
-              <button type="button" className="admin-btn admin-btn-primary" onClick={() => setPayConfirm(payModal)}><DollarSign size={16} /> Mark as Paid</button>
+              <button type="button" className="admin-btn admin-btn-primary" onClick={() => { setPayConfirm({ ...payModal, ref: payRef }); }}><DollarSign size={16} /> Mark as Paid</button>
             </div>
           </div>
         </div>
@@ -158,12 +182,15 @@ export function SupplierPaymentsModule() {
               <button type="button" className="admin-btn admin-btn-secondary" onClick={() => setPayConfirm(null)}>Cancel</button>
               <button type="button" className="admin-btn admin-btn-primary" onClick={async () => {
                 try {
-                  await managerApi.markSupplierPaymentPaid(payConfirm.id)
+                  await managerApi.markSupplierPaymentPaid(payConfirm.id, payConfirm.ref)
+                  setPayToastIsError(false)
                   setPayToast(`Payment ${payConfirm.id} marked as paid.`)
                   setPayConfirm(null)
                   setPayModal(null)
+                  setPayRef('')
                   await fetchPayments()
                 } catch (e) {
+                  setPayToastIsError(true)
                   setPayToast(e instanceof Error ? e.message : 'Failed to mark as paid.')
                 }
                 setTimeout(() => setPayToast(null), 4000)
@@ -174,8 +201,11 @@ export function SupplierPaymentsModule() {
       )}
 
       {payToast && (
-        <div className="admin-toast">
-          <div className="admin-toast__content"><CheckCircle2 size={18} /> {payToast}</div>
+        <div className={`admin-toast ${payToastIsError ? 'admin-toast--error' : 'admin-toast--success'}`}>
+          <div className="admin-toast__content">
+            {payToastIsError ? <XCircle size={18} /> : <CheckCircle2 size={18} />}
+            <span>{payToast}</span>
+          </div>
         </div>
       )}
     </div>
