@@ -48,29 +48,41 @@ builder.Services.AddCors(options =>
     options.AddPolicy("AllowReactApp",
         policy =>
         {
-            policy.WithOrigins(
-                    "http://localhost:3000",              // Local React
-                    "http://localhost:5173",             // Vite default
-                    "http://localhost:5174",             // Vite (alternate port)
-                    "http://localhost:5175",
-                    "http://127.0.0.1:3000",
-                    "http://127.0.0.1:5173",
-                    "http://127.0.0.1:5174",
-                    "https://posera.runasp.net",
-                    "https://posera-backend.runasp.net",
-                    "https://your-react-app.web.app"     // Deployed frontend (add your real URL when you deploy)
-                )
-                // Allow localhost/127.0.0.1 on any port for local frontend dev and previews.
-                // This avoids CORS failures when Vite chooses a different port.
-                .SetIsOriginAllowed(origin =>
+            // PRODUCTION: Secure CORS with dynamic origin checking
+            // This approach works reliably with both WithOrigins and SetIsOriginAllowed
+            policy.SetIsOriginAllowed(origin =>
                 {
-                    if (!Uri.TryCreate(origin, UriKind.Absolute, out var uri)) return false;
-                    if (!(uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)) return false;
+                    if (string.IsNullOrWhiteSpace(origin))
+                        return false;
+
+                    // Parse the origin URL
+                    if (!Uri.TryCreate(origin, UriKind.Absolute, out var uri))
+                        return false;
+
+                    // Only allow HTTP and HTTPS
+                    if (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
+                        return false;
+
                     var host = uri.Host.ToLowerInvariant();
-                    return host == "localhost" || host == "127.0.0.1";
+
+                    // Allow localhost and 127.0.0.1 on any port (for development)
+                    if (host == "localhost" || host == "127.0.0.1")
+                        return true;
+
+                    // Allow production frontend
+                    if (origin == "https://posera.runasp.net")
+                        return true;
+
+                    // Allow backend (for same-origin calls)
+                    if (origin == "https://posera-backend.runasp.net")
+                        return true;
+
+                    // Deny all other origins
+                    return false;
                 })
                 .AllowAnyHeader()
-                .AllowAnyMethod();
+                .AllowAnyMethod()
+                .AllowCredentials();
         });
 });
 

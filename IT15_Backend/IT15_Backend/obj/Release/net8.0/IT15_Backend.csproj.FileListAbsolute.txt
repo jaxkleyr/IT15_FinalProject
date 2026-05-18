@@ -69,7 +69,6 @@ C:\IT15_FinalProject\IT15_Backend\IT15_Backend\bin\Release\net8.0\System.Composi
 C:\IT15_FinalProject\IT15_Backend\IT15_Backend\bin\Release\net8.0\System.Composition.TypedParts.dll
 C:\IT15_FinalProject\IT15_Backend\IT15_Backend\bin\Release\net8.0\System.Configuration.ConfigurationManager.dll
 C:\IT15_FinalProject\IT15_Backend\IT15_Backend\bin\Release\net8.0\System.Drawing.Common.dll
-C:\IT15_FinalProject\IT15_Backend\IT15_Backend\bin\Release\net8.0\System.Formats.Asn1.dll
 C:\IT15_FinalProject\IT15_Backend\IT15_Backend\bin\Release\net8.0\System.IdentityModel.Tokens.Jwt.dll
 C:\IT15_FinalProject\IT15_Backend\IT15_Backend\bin\Release\net8.0\System.Management.dll
 C:\IT15_FinalProject\IT15_Backend\IT15_Backend\bin\Release\net8.0\System.Memory.Data.dll
@@ -172,11 +171,6 @@ C:\IT15_FinalProject\IT15_Backend\IT15_Backend\obj\Release\net8.0\IT15_Backend.M
 C:\IT15_FinalProject\IT15_Backend\IT15_Backend\obj\Release\net8.0\IT15_Backend.sourcelink.json
 C:\IT15_FinalProject\IT15_Backend\IT15_Backend\obj\Release\net8.0\staticwebassets.build.json
 C:\IT15_FinalProject\IT15_Backend\IT15_Backend\obj\Release\net8.0\staticwebassets.development.json
-C:\IT15_FinalProject\IT15_Backend\IT15_Backend\obj\Release\net8.0\staticwebassets\msbuild.IT15_Backend.Microsoft.AspNetCore.StaticWebAssets.props
-C:\IT15_FinalProject\IT15_Backend\IT15_Backend\obj\Release\net8.0\staticwebassets\msbuild.build.IT15_Backend.props
-C:\IT15_FinalProject\IT15_Backend\IT15_Backend\obj\Release\net8.0\staticwebassets\msbuild.buildMultiTargeting.IT15_Backend.props
-C:\IT15_FinalProject\IT15_Backend\IT15_Backend\obj\Release\net8.0\staticwebassets\msbuild.buildTransitive.IT15_Backend.props
-C:\IT15_FinalProject\IT15_Backend\IT15_Backend\obj\Release\net8.0\staticwebassets.pack.json
 C:\IT15_FinalProject\IT15_Backend\IT15_Backend\obj\Release\net8.0\scopedcss\bundle\IT15_Backend.styles.css
 C:\IT15_FinalProject\IT15_Backend\IT15_Backend\obj\Release\net8.0\IT15_Bac.1A834D85.Up2Date
 C:\IT15_FinalProject\IT15_Backend\IT15_Backend\obj\Release\net8.0\IT15_Backend.dll
@@ -184,3 +178,9 @@ C:\IT15_FinalProject\IT15_Backend\IT15_Backend\obj\Release\net8.0\refint\IT15_Ba
 C:\IT15_FinalProject\IT15_Backend\IT15_Backend\obj\Release\net8.0\IT15_Backend.pdb
 C:\IT15_FinalProject\IT15_Backend\IT15_Backend\obj\Release\net8.0\IT15_Backend.genruntimeconfig.cache
 C:\IT15_FinalProject\IT15_Backend\IT15_Backend\obj\Release\net8.0\ref\IT15_Backend.dll
+C:\IT15_FinalProject\IT15_Backend\IT15_Backend\bin\Release\net8.0\System.Formats.Asn1.dll
+C:\IT15_FinalProject\IT15_Backend\IT15_Backend\obj\Release\net8.0\staticwebassets\msbuild.IT15_Backend.Microsoft.AspNetCore.StaticWebAssets.props
+C:\IT15_FinalProject\IT15_Backend\IT15_Backend\obj\Release\net8.0\staticwebassets\msbuild.build.IT15_Backend.props
+C:\IT15_FinalProject\IT15_Backend\IT15_Backend\obj\Release\net8.0\staticwebassets\msbuild.buildMultiTargeting.IT15_Backend.props
+C:\IT15_FinalProject\IT15_Backend\IT15_Backend\obj\Release\net8.0\staticwebassets\msbuild.buildTransitive.IT15_Backend.props
+C:\IT15_FinalProject\IT15_Backend\IT15_Backend\obj\Release\net8.0\staticwebassets.pack.json
