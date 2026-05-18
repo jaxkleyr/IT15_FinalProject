@@ -14,6 +14,7 @@ import { managerApi } from '../../../services/managerApi'
 import { exportReportToPdf } from '../../../utils/exportPdf'
 import { useDashboardRefresh, POS_SALE_COMPLETED_EVENT } from '../../../hooks/useDashboardRefresh'
 import '../../admin/admin-ui.css'
+import { toLocalDateString } from '../../../utils/dateUtils'
 
 /* ----------------------------------------------------------
    COMPONENT: AccountingDashboardModule
@@ -24,7 +25,7 @@ export function AccountingDashboardModule() {
   // Date range used to scope dashboard metrics (defaults to current month)
   const getDefaultRange = () => {
     const now = new Date()
-    const start = new Date(now.getFullYear(), now.getMonth(), 1)
+    const start = new Date(now.getFullYear(), 0, 1)
     return { start, end: now }
   }
   const [dateRange, setDateRange] = useState(() => getDefaultRange())
@@ -32,8 +33,8 @@ export function AccountingDashboardModule() {
   const [appliedRange, setAppliedRange] = useState(() => {
     const def = getDefaultRange()
     return {
-      from: def.start.toISOString().slice(0, 10),
-      to: def.end.toISOString().slice(0, 10),
+      from: toLocalDateString(def.start),
+      to: toLocalDateString(def.end),
     }
   })
 
@@ -76,8 +77,8 @@ export function AccountingDashboardModule() {
   const getMtdRange = () => {
     const now = new Date()
     return {
-      from: new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10),
-      to: now.toISOString().slice(0, 10),
+      from: new Date(now.getFullYear(), 0, 1).toISOString().slice(0, 10),
+      to: toLocalDateString(now),
     }
   }
 
@@ -96,8 +97,8 @@ export function AccountingDashboardModule() {
   const applyFilters = (range) => {
     const r = range || dateRange
     setAppliedRange({
-      from: r.start ? r.start.toISOString().slice(0, 10) : '',
-      to: r.end ? r.end.toISOString().slice(0, 10) : '',
+      from: r.start ? toLocalDateString(r.start) : '',
+      to: r.end ? toLocalDateString(r.end) : '',
     })
   }
 
@@ -161,8 +162,8 @@ export function AccountingDashboardModule() {
     const def = getDefaultRange()
     setDateRange(def)
     setAppliedRange({
-      from: def.start.toISOString().slice(0, 10),
-      to: def.end.toISOString().slice(0, 10),
+      from: toLocalDateString(def.start),
+      to: toLocalDateString(def.end),
     })
     setSortFilter('monthly')
   }

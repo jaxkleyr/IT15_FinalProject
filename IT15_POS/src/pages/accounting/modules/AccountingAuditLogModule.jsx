@@ -94,7 +94,7 @@ export function AccountingAuditLogModule() {
                 <tr><td colSpan={4} style={{ textAlign: 'center', padding: 32, color: 'rgba(255,255,255,0.5)' }}>No audit logs found.</td></tr>
               ) : paged.map((l) => (
                 <tr key={l.audit_log_id ?? l.auditLogId ?? l.created_at}>
-                  <td style={{ fontSize: '0.8rem', color: 'rgba(255,255,255,0.7)' }}>{formatTs(l.created_at)}</td>
+                  <td className="admin-audit-ts">{formatTs(l.created_at)}</td>
                   <td style={{ fontWeight: 600 }}>{l.module_name ?? '—'}</td>
                   <td>{l.action_type ?? '—'}</td>
                   <td style={{ fontSize: '0.85rem', color: 'rgba(255,255,255,0.7)' }}>{l.details ?? '—'}</td>

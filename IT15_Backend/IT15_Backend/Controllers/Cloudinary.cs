@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using CloudinaryDotNet;
 using CloudinaryDotNet.Actions;
+using Microsoft.Extensions.Logging;
 
 namespace IT15_Backend.Controllers
 {
@@ -46,6 +47,40 @@ namespace IT15_Backend.Controllers
         }
 
         [AllowAnonymous]
+        [HttpGet("test-config")]
+        public IActionResult TestConfig([FromServices] IConfiguration config)
+        {
+            var cloudName =
+                config["Cloudinary:CloudName"] ??
+                config["CloudinarySettings:CloudName"] ??
+                config["Logging:CloudinarySettings:CloudName"];
+
+            var apiKey =
+                config["Cloudinary:ApiKey"] ??
+                config["CloudinarySettings:ApiKey"] ??
+                config["Logging:CloudinarySettings:ApiKey"];
+
+            var apiSecret =
+                config["Cloudinary:ApiSecret"] ??
+                config["CloudinarySettings:ApiSecret"] ??
+                config["Logging:CloudinarySettings:ApiSecret"];
+
+            return Ok(new
+            {
+                cloudinaryConfigured = _cloudinary != null,
+                cloudNameFound = !string.IsNullOrWhiteSpace(cloudName),
+                apiKeyFound = !string.IsNullOrWhiteSpace(apiKey),
+                apiSecretFound = !string.IsNullOrWhiteSpace(apiSecret),
+                cloudNameLength = cloudName?.Length ?? 0,
+                apiKeyLength = apiKey?.Length ?? 0,
+                // Don't expose actual values for security
+                message = _cloudinary == null 
+                    ? "Cloudinary is NOT configured. Check environment variables or appsettings.json" 
+                    : "Cloudinary is configured and ready!"
+            });
+        }
+
+        [AllowAnonymous]
         [HttpPost("upload")]
         public async Task<IActionResult> UploadImage(IFormFile file)
         {
@@ -80,7 +115,6 @@ namespace IT15_Backend.Controllers
                     return StatusCode(StatusCodes.Status500InternalServerError, new
                     {
                         message = "Image upload failed.",
-                        detail = uploadResult.Error.Message,
                     });
                 }
 
@@ -93,10 +127,13 @@ namespace IT15_Backend.Controllers
             }
             catch (Exception ex)
             {
+                // Log server-side; never return exception details to clients.
+                HttpContext.RequestServices.GetRequiredService<ILogger<CloudinaryController>>()
+                    .LogError(ex, "Cloudinary upload failed.");
+
                 return StatusCode(StatusCodes.Status500InternalServerError, new
                 {
                     message = "Image upload failed due to a server error.",
-                    detail = ex.Message,
                 });
             }
         }

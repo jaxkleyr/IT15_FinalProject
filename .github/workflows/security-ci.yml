@@ -1,0 +1,199 @@
+name: Security CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  build-and-lint:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v3
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore NuGet
+        run: dotnet restore IT15_Backend/IT15_Backend.sln
+
+      - name: Build Backend (with tests)
+        run: dotnet build IT15_Backend/IT15_Backend.sln --configuration Release --no-restore
+
+      - name: Run Backend Integration Tests
+        run: dotnet test tests/IT15_Backend.IntegrationTests/IT15_Backend.IntegrationTests.csproj --verbosity normal
+        continue-on-error: true
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v3
+        with:
+          node-version: '18'
+
+      - name: Run ESLint (frontend)
+        working-directory: IT15_POS
+        run: |
+          if (Test-Path package.json) {
+            npm install
+            npx eslint "src/**/*.{js,jsx,ts,tsx}" || $true
+          } else {
+            Write-Host "No frontend package.json"
+          }
+        shell: pwsh
+        continue-on-error: true
+
+      - name: Dependency Audit (npm)
+        working-directory: IT15_POS
+        run: |
+          if (Test-Path package.json) {
+            npx npm-audit || $true
+          } else {
+            Write-Host "No frontend package.json"
+          }
+        shell: pwsh
+        continue-on-error: true
+
+      - name: SonarCloud Scan (optional)
+        if: env.SONAR_TOKEN != ''
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          echo "SonarCloud token configured; running scanner..."
+          # Placeholder: configure SonarCloud or SonarQube scanner here.
+          # For SonarCloud, set the SONAR_TOKEN secret and configure organization/project settings.
+          # Example with SonarScanner for .NET (requires setup):
+          # dotnet tool install --global dotnet-sonarscanner
+          # export PATH="$PATH:$HOME/.dotnet/tools"
+          # dotnet sonarscanner begin /k:"YourProjectKey" /o:"YourOrg" /d:sonar.login="$SONAR_TOKEN"
+          # dotnet build IT15_Backend/IT15_Backend.sln
+          # dotnet sonarscanner end /d:sonar.login="$SONAR_TOKEN"
+
+      - name: Upload Logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: ${{ github.workspace }}
+name: Security CI
+
+on:
+  push:
+    branches: [ main, master, develop ]
+  pull_request:
+    branches: [ main, master, develop ]
+  workflow_dispatch:
+
+env:
+  DOTNET_VERSION: 8.0.x
+  NODE_VERSION: 20.x
+
+jobs:
+  codeql:
+    name: SAST - CodeQL
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [ csharp, javascript ]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: ${{ matrix.language }}
+
+      - name: Setup .NET
+        if: matrix.language == 'csharp'
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Build backend for CodeQL
+        if: matrix.language == 'csharp'
+        working-directory: IT15_Backend/IT15_Backend
+        run: dotnet build --configuration Release
+
+      - name: Setup Node
+        if: matrix.language == 'javascript'
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install frontend deps for CodeQL
+        if: matrix.language == 'javascript'
+        working-directory: IT15_POS
+        run: npm ci
+
+      - name: Analyze
+        uses: github/codeql-action/analyze@v3
+
+  backend-security:
+    name: Backend SCA + Build Checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Restore backend
+        working-directory: IT15_Backend/IT15_Backend
+        run: dotnet restore
+
+      - name: Build backend
+        working-directory: IT15_Backend/IT15_Backend
+        run: dotnet build --configuration Release --no-restore
+
+      - name: Check vulnerable NuGet packages
+        working-directory: IT15_Backend/IT15_Backend
+        run: dotnet list package --vulnerable --include-transitive
+
+      - name: Check outdated NuGet packages
+        working-directory: IT15_Backend/IT15_Backend
+        run: dotnet list package --outdated
+
+  frontend-security:
+    name: Frontend Lint + SCA
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install frontend dependencies
+        working-directory: IT15_POS
+        run: npm ci
+
+      - name: Run frontend lint
+        working-directory: IT15_POS
+        run: npm run lint
+
+      - name: Audit frontend dependencies
+        working-directory: IT15_POS
+        run: npm audit --audit-level=high
+
+  dast-zap-baseline:
+    name: DAST - OWASP ZAP Baseline (optional)
+    runs-on: ubuntu-latest
+    if: ${{ vars.DAST_TARGET_URL != '' }}
+    steps:
+      - name: Baseline scan against deployed environment
+        uses: zaproxy/action-baseline@v0.12.0
+        with:
+          target: ${{ vars.DAST_TARGET_URL }}
+          allow_issue_writing: false

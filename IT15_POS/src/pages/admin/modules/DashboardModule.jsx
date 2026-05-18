@@ -27,6 +27,7 @@ import { useDashboardRefresh } from '../../../hooks/useDashboardRefresh'
 import '../admin-ui.css'
 
 import { DASHBOARD_DAILY_LABELS, DASHBOARD_MONTHLY_LABELS } from './_shared'
+import { toLocalDateString } from '../../../utils/dateUtils'
 
 /* ----------------------------------------------------------
    COMPONENT: DashboardModule
@@ -40,7 +41,7 @@ export function DashboardModule() {
   // Returns date range for current month (1st of month to today)
   const getDefaultRange = () => {
     const now = new Date()
-    const start = new Date(now.getFullYear(), now.getMonth(), 1)
+    const start = new Date(now.getFullYear(), 0, 1)
     return { start, end: now }
   }
   // Date range state for filtering dashboard data
@@ -51,8 +52,8 @@ export function DashboardModule() {
   const [appliedRange, setAppliedRange] = useState(() => {
     const def = getDefaultRange()
     return {
-      from: def.start.toISOString().slice(0, 10),
-      to: def.end.toISOString().slice(0, 10),
+      from: toLocalDateString(def.start),
+      to: toLocalDateString(def.end),
     }
   })
   // Dropdown visibility for filter (daily/monthly/annual)
@@ -76,8 +77,8 @@ export function DashboardModule() {
   const applyFilters = (range) => {
     const r = range || dateRange
     setAppliedRange({
-      from: r.start ? r.start.toISOString().slice(0, 10) : '',
-      to: r.end ? r.end.toISOString().slice(0, 10) : '',
+      from: r.start ? toLocalDateString(r.start) : '',
+      to: r.end ? toLocalDateString(r.end) : '',
     })
   }
   // Reset date range and filter to default (current month)
@@ -85,8 +86,8 @@ export function DashboardModule() {
     const def = getDefaultRange()
     setDateRange(def)
     setAppliedRange({
-      from: def.start.toISOString().slice(0, 10),
-      to: def.end.toISOString().slice(0, 10),
+      from: toLocalDateString(def.start),
+      to: toLocalDateString(def.end),
     })
     setSortFilter('monthly')
   }
@@ -174,8 +175,8 @@ export function DashboardModule() {
               onChange={(range) => {
                 setDateRange(range)
                 setAppliedRange({
-                  from: range.start ? range.start.toISOString().slice(0, 10) : '',
-                  to: range.end ? range.end.toISOString().slice(0, 10) : '',
+                  from: range.start ? toLocalDateString(range.start) : '',
+                  to: range.end ? toLocalDateString(range.end) : '',
                 })
               }}
               onApply={applyFilters}

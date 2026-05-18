@@ -62,6 +62,8 @@ import {
   Palette,
   Eye,
   EyeOff,
+  Link2,
+  Unlink2,
 } from 'lucide-react'
 
 // Reusable user preferences panel shared with other admin areas
@@ -90,6 +92,7 @@ import { uploadImageToCloudinary } from '../../services/cloudinaryService'
 import { exportTableToPdf, exportReportToPdf } from '../../utils/exportPdf'
 // Global admin styling for accounting pages
 import '../admin/admin-ui.css'
+import { toLocalDateString } from '../../utils/dateUtils'
 
 // ====== Badge Component ======
 // Map of semantic status labels to CSS badge class names for consistent status styling
@@ -232,7 +235,7 @@ function useTableToolbar(statusOptions = ['All'], periodOpts = null, defaultPeri
   // Compute initial date range (first day of current month to today)
   const getDefaultRange = () => {
     const now = new Date()
-    const start = new Date(now.getFullYear(), now.getMonth(), 1)
+    const start = new Date(now.getFullYear(), 0, 1)
     return { start, end: now }
   }
 
@@ -344,10 +347,10 @@ function formatCurrency(num) {
 
 function getMonthRange() {
   const now = new Date()
-  const start = new Date(now.getFullYear(), now.getMonth(), 1)
+  const start = new Date(now.getFullYear(), 0, 1)
   const y = start.getFullYear()
   const m = String(start.getMonth() + 1).padStart(2, '0')
-  const endStr = now.toISOString().slice(0, 10)
+  const endStr = toLocalDateString(now)
   const startStr = `${y}-${m}-01`
   return { startStr, endStr }
 }
@@ -359,7 +362,7 @@ function getMonthRange() {
 export function AccountingDashboardModule() {
   const getDefaultRange = () => {
     const now = new Date()
-    const start = new Date(now.getFullYear(), now.getMonth(), 1)
+    const start = new Date(now.getFullYear(), 0, 1)
     return { start, end: now }
   }
   const [dateRange, setDateRange] = useState(() => getDefaultRange())
@@ -2981,6 +2984,9 @@ export function AccountingSettingsModule() {
     } catch { return null }
   })
   const [profileUploading, setProfileUploading] = useState(false)
+  const [googleLinked, setGoogleLinked] = useState(false)
+  const [googleEmail, setGoogleEmail] = useState('')
+  const [googleLinkLoading, setGoogleLinkLoading] = useState(false)
 
   // Profile form state (Personal Information) — submitted as permission request for Admin approval
   const [profile, setProfile] = useState({ first: '', last: '', middlename: '', email: '', contactNumber: '', username: '' })
@@ -3009,6 +3015,8 @@ export function AccountingSettingsModule() {
           const first = parts[0] || 'Accountant'
           const last = parts.length >= 2 ? parts.slice(1).join(' ') : 'User'
           setProfile((p) => ({ ...p, first, last, email: me.email || p.email, contactNumber: me.contactNumber || '' }))
+          setGoogleLinked(Boolean(me.googleLinked))
+          setGoogleEmail(me.googleEmail || '')
           if (me.profileImageUrl) {
             setProfileImageUrl(me.profileImageUrl)
             try { window.localStorage.setItem(`posera_profile_image_${userId}`, me.profileImageUrl) } catch { /* ignore */ }
@@ -3153,6 +3161,34 @@ export function AccountingSettingsModule() {
     setSettingsToast('Account deactivation request submitted. An administrator will process it.')
   }
 
+  const handleLinkGoogle = async () => {
+    setGoogleLinkLoading(true)
+    try {
+      const data = await authService.linkGoogleAccount()
+      setGoogleLinked(true)
+      setGoogleEmail(data.googleEmail || googleEmail)
+      setSettingsToast(data.message || 'Google account linked successfully.')
+    } catch (err) {
+      setSettingsToast(err instanceof Error ? err.message : 'Failed to link Google account.')
+    } finally {
+      setGoogleLinkLoading(false)
+    }
+  }
+
+  const handleUnlinkGoogle = async () => {
+    setGoogleLinkLoading(true)
+    try {
+      const data = await authService.unlinkGoogleAccount()
+      setGoogleLinked(false)
+      setGoogleEmail('')
+      setSettingsToast(data.message || 'Google account unlinked successfully.')
+    } catch (err) {
+      setSettingsToast(err instanceof Error ? err.message : 'Failed to unlink Google account.')
+    } finally {
+      setGoogleLinkLoading(false)
+    }
+  }
+
   return (
     <div className="admin-module admin-settings admin-animate-fade-in">
       {/* Toast banner for cross-tab settings feedback (profile/security/notifications/status) */}
@@ -3273,6 +3309,32 @@ export function AccountingSettingsModule() {
                 <button type="button" className="admin-btn admin-btn-primary admin-btn--loading-wrap" onClick={() => setSettingsConfirm('saveProfile')} disabled={profileSaving}>
                   {profileSaving ? (<><Loader2 size={18} className="admin-btn-loading-spinner" /> Saving...</>) : (<><Save size={16} /> Save Changes</>)}
                 </button>
+              </div>
+            </Card>
+          )}
+          {activeTab === 'profile' && (
+            <Card className="admin-settings-card">
+              <h3 className="admin-settings-card-title"><Mail size={20} className="admin-settings-title-icon" /> Google Account</h3>
+              <p className="admin-settings-card-desc">Link your Google account to sign in with Google on this accounting profile.</p>
+              <div className="admin-settings-form">
+                <div className="admin-settings-field">
+                  <label className="admin-field-label">Status</label>
+                  <div className="admin-input-with-icon">
+                    <Mail size={16} className="admin-input-icon-left" />
+                    <input type="text" value={googleLinked ? `Linked: ${googleEmail || 'Google account'}` : 'Not linked'} readOnly className="admin-input" />
+                  </div>
+                </div>
+              </div>
+              <div className="admin-settings-card-actions">
+                {!googleLinked ? (
+                  <button type="button" className="admin-btn admin-btn-primary admin-btn--loading-wrap" onClick={handleLinkGoogle} disabled={googleLinkLoading}>
+                    {googleLinkLoading ? (<><Loader2 size={18} className="admin-btn-loading-spinner" /> Linking...</>) : (<><Link2 size={16} /> Link Google</>)}
+                  </button>
+                ) : (
+                  <button type="button" className="admin-btn admin-btn-danger-outline admin-btn--loading-wrap" onClick={handleUnlinkGoogle} disabled={googleLinkLoading}>
+                    {googleLinkLoading ? (<><Loader2 size={18} className="admin-btn-loading-spinner" /> Unlinking...</>) : (<><Unlink2 size={16} /> Unlink Google</>)}
+                  </button>
+                )}
               </div>
             </Card>
           )}
@@ -3547,7 +3609,7 @@ export function AccountingAuditLogModule() {
               ) : pageData.map((l) => (
                 <tr key={l.id}>
                   <td style={{ color: 'rgba(255,255,255,0.5)' }}>{l.id}</td>
-                  <td style={{ fontSize: '0.8rem', color: 'rgba(255,255,255,0.7)' }}>{l.timestamp}</td>
+                  <td className="admin-audit-ts">{l.timestamp}</td>
                   <td style={{ fontWeight: 600 }}>{l.action}</td>
                   <td>{l.target}</td>
                   <td style={{ fontSize: '0.85rem', color: 'rgba(255,255,255,0.7)' }}>{l.details}</td>

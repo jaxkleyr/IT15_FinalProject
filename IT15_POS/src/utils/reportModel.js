@@ -1,6 +1,8 @@
 // Shared helpers for building report models that power both on-screen
 // dashboards/reports and PDF exports.
 
+import { toLocalDateString } from './dateUtils'
+
 /**
  * Format a number as Philippine Peso currency, matching UI usage.
  * Falls back safely if value is null/undefined/non-numeric.
@@ -23,14 +25,14 @@ export function fmtDate(value) {
   if (!value) return '—'
   if (value instanceof Date) {
     if (Number.isNaN(value.getTime())) return '—'
-    return value.toISOString().slice(0, 10)
+    return toLocalDateString(value)
   }
   const s = String(value)
   // Common case: backend already sends ISO-like string; keep first 10 chars.
   if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10)
   const d = new Date(s)
   if (Number.isNaN(d.getTime())) return s
-  return d.toISOString().slice(0, 10)
+  return toLocalDateString(d)
 }
 
 /**

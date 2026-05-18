@@ -17,18 +17,19 @@ import { authService } from '../../../services/authService'
 import { DateRangePicker } from '../../admin/DateRangePicker'
 import { useDashboardRefresh, POS_SALE_COMPLETED_EVENT } from '../../../hooks/useDashboardRefresh'
 import '../../admin/admin-ui.css'
+import { toLocalDateString } from '../../../utils/dateUtils'
 
 function getTodayRange() {
   const now = new Date()
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-  return { from: start.toISOString().slice(0, 10), to: now.toISOString().slice(0, 10) }
+  return { from: toLocalDateString(start), to: toLocalDateString(now) }
 }
 
 function getLast7DaysRange() {
   const to = new Date()
   const from = new Date(to)
   from.setDate(from.getDate() - 6)
-  return { from: from.toISOString().slice(0, 10), to: to.toISOString().slice(0, 10) }
+  return { from: toLocalDateString(from), to: toLocalDateString(to) }
 }
 
 /* ----------------------------------------------------------
@@ -126,8 +127,8 @@ export function CashierDashboardModule() {
   const applyFilters = (range) => {
     const r = range || dateRange
     setAppliedRange({
-      from: r.start ? r.start.toISOString().slice(0, 10) : '',
-      to: r.end ? r.end.toISOString().slice(0, 10) : '',
+      from: r.start ? toLocalDateString(r.start) : '',
+      to: r.end ? toLocalDateString(r.end) : '',
     })
   }
 

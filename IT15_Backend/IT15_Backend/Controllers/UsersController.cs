@@ -4,10 +4,13 @@ using IT15_Backend.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using System.Text.RegularExpressions;
 
 namespace IT15_Backend.Controllers;
 
-[Authorize]
+[Authorize(Policy = "StoreOrSuperAdmin")]
 [ApiController]
 [Route("api/users")]
 public class UsersController : ControllerBase
@@ -17,6 +20,33 @@ public class UsersController : ControllerBase
     public UsersController(AppDbContext db)
     {
         _db = db;
+    }
+
+    private sealed record ActorContext(int UserId, string Role, int? CompanyId)
+    {
+        public bool IsSuperAdmin => Role == "superadmin";
+        public bool IsOwnerOrAdmin => Role == "owner" || Role == "admin";
+    }
+
+    private ActorContext? GetActor()
+    {
+        var sub = User.FindFirstValue(JwtRegisteredClaimNames.Sub) ?? User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(sub, out var userId) || userId <= 0)
+            return null;
+
+        var role = (User.FindFirstValue(ClaimTypes.Role) ?? string.Empty).Trim().ToLowerInvariant();
+        var companyClaim = User.FindFirstValue("companyId");
+        int? companyId = int.TryParse(companyClaim, out var cid) && cid > 0 ? cid : null;
+
+        return new ActorContext(userId, role, companyId);
+    }
+
+    private static bool HasStrongPassword(string password)
+    {
+        if (string.IsNullOrWhiteSpace(password) || password.Length < 12)
+            return false;
+
+        return Regex.IsMatch(password, @"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^\w\s]).{12,}$");
     }
 
     /// <summary>
@@ -29,9 +59,29 @@ public class UsersController : ControllerBase
         [FromQuery] int? companyId,
         CancellationToken cancellationToken = default)
     {
+        var actor = GetActor();
+        if (actor == null)
+            return Unauthorized(new { message = "Invalid authentication context." });
+
         try
         {
             var query = _db.Users.AsNoTracking();
+
+            if (!actor.IsSuperAdmin)
+            {
+                if (actor.IsOwnerOrAdmin)
+                {
+                    if (!actor.CompanyId.HasValue)
+                        return Forbid();
+
+                    query = query.Where(u => u.CompanyId == actor.CompanyId.Value && (u.Role == null || u.Role.ToLower() != "superadmin"));
+                }
+                else
+                {
+                    query = query.Where(u => u.UserId == actor.UserId);
+                }
+            }
+
             if (!string.IsNullOrWhiteSpace(role))
             {
                 var roleNorm = role.Trim().ToLowerInvariant();
@@ -62,7 +112,14 @@ public class UsersController : ControllerBase
             // When companyId is provided, show only users belonging to that store (no mixing with other stores or global admins)
             var roleNormForFilter = role?.Trim().ToLowerInvariant();
             if (companyId.HasValue && roleNormForFilter != "superadmin")
+            {
+                if (!actor.IsSuperAdmin)
+                {
+                    if (!actor.CompanyId.HasValue || actor.CompanyId.Value != companyId.Value)
+                        return Forbid();
+                }
                 query = query.Where(u => u.CompanyId == companyId.Value);
+            }
             var users = await query
                 .OrderByDescending(u => u.CreatedAt)
                 .Select(u => new UserListItemDto
@@ -74,6 +131,9 @@ public class UsersController : ControllerBase
                     Role = u.Role ?? "",
                     IsActive = u.IsActive,
                     ProfileImageUrl = u.ProfileImageUrl,
+                    GoogleLinked = u.GoogleSubject != null,
+                    GoogleEmail = u.GoogleEmail,
+                    GoogleLinkedAt = u.GoogleLinkedAt,
                     CreatedAt = u.CreatedAt,
                 })
                 .ToListAsync(cancellationToken)
@@ -81,9 +141,9 @@ public class UsersController : ControllerBase
 
             return Ok(users);
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            return StatusCode(StatusCodes.Status500InternalServerError, new { message = "Error loading users.", detail = ex.Message });
+            return StatusCode(StatusCodes.Status500InternalServerError, new { message = "Error loading users." });
         }
     }
 
@@ -96,6 +156,13 @@ public class UsersController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<UserListItemDto>> Create([FromBody] CreateUserRequest request, CancellationToken cancellationToken = default)
     {
+        var actor = GetActor();
+        if (actor == null)
+            return Unauthorized(new { message = "Invalid authentication context." });
+
+        if (!actor.IsSuperAdmin && !actor.IsOwnerOrAdmin)
+            return Forbid();
+
         if (request == null)
             return BadRequest(new { message = "Request body is required." });
         if (string.IsNullOrWhiteSpace(request.FullName))
@@ -104,8 +171,8 @@ public class UsersController : ControllerBase
             return BadRequest(new { message = "Email is required." });
         if (string.IsNullOrWhiteSpace(request.ContactNumber))
             return BadRequest(new { message = "Contact number is required." });
-        if (string.IsNullOrWhiteSpace(request.Password) || request.Password.Length < 12)
-            return BadRequest(new { message = "Password must be at least 12 characters." });
+        if (!HasStrongPassword(request.Password))
+            return BadRequest(new { message = "Password must be at least 12 characters and include uppercase, lowercase, number, and symbol." });
         if (string.IsNullOrWhiteSpace(request.Role))
             return BadRequest(new { message = "Role is required." });
         if ((request.ContactNumber ?? "").Trim().Length > 20)
@@ -124,6 +191,22 @@ public class UsersController : ControllerBase
         {
             if (Request.Headers.TryGetValue("X-Company-Id", out var headerVal) && int.TryParse(headerVal.ToString(), out var parsed) && parsed > 0)
                 companyIdForUser = parsed;
+        }
+
+        if (!actor.IsSuperAdmin)
+        {
+            if (!actor.CompanyId.HasValue)
+                return Forbid();
+
+            if (!companyIdForUser.HasValue)
+                companyIdForUser = actor.CompanyId;
+
+            if (companyIdForUser != actor.CompanyId)
+                return Forbid();
+
+            var requestedRole = request.Role.Trim().ToLowerInvariant();
+            if (requestedRole == "superadmin" || requestedRole == "admin" || requestedRole == "owner")
+                return Forbid();
         }
 
         var passwordHash = BCrypt.Net.BCrypt.HashPassword(request.Password, workFactor: 10);
@@ -151,6 +234,9 @@ public class UsersController : ControllerBase
             Role = user.Role,
             IsActive = user.IsActive,
             ProfileImageUrl = user.ProfileImageUrl,
+            GoogleLinked = user.GoogleSubject != null,
+            GoogleEmail = user.GoogleEmail,
+            GoogleLinkedAt = user.GoogleLinkedAt,
             CreatedAt = user.CreatedAt,
         });
     }
@@ -164,9 +250,43 @@ public class UsersController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<UserListItemDto>> Update(int id, [FromBody] UpdateUserRequest request, CancellationToken cancellationToken = default)
     {
+        var actor = GetActor();
+        if (actor == null)
+            return Unauthorized(new { message = "Invalid authentication context." });
+
         var user = await _db.Users.FindAsync([id], cancellationToken).ConfigureAwait(false);
         if (user == null)
             return NotFound();
+
+        var isSelf = actor.UserId == id;
+        var sameCompany = actor.CompanyId.HasValue && user.CompanyId == actor.CompanyId.Value;
+
+        if (!actor.IsSuperAdmin)
+        {
+            if (actor.IsOwnerOrAdmin)
+            {
+                if (!sameCompany)
+                    return Forbid();
+            }
+            else if (!isSelf)
+            {
+                return Forbid();
+            }
+        }
+
+        // Non-admin users can only update limited self-profile fields.
+        if (!actor.IsSuperAdmin && !actor.IsOwnerOrAdmin && isSelf)
+        {
+            if (request.Role != null || request.IsActive.HasValue)
+                return Forbid();
+        }
+
+        if (!actor.IsSuperAdmin && request.Role != null)
+        {
+            var requestedRole = request.Role.Trim().ToLowerInvariant();
+            if (requestedRole == "superadmin" || requestedRole == "owner" || requestedRole == "admin")
+                return Forbid();
+        }
 
         if (request.FullName != null)
             user.FullName = request.FullName.Trim();
@@ -220,6 +340,9 @@ public class UsersController : ControllerBase
             Role = user.Role,
             IsActive = user.IsActive,
             ProfileImageUrl = user.ProfileImageUrl,
+            GoogleLinked = user.GoogleSubject != null,
+            GoogleEmail = user.GoogleEmail,
+            GoogleLinkedAt = user.GoogleLinkedAt,
             CreatedAt = user.CreatedAt,
         });
     }
@@ -232,9 +355,19 @@ public class UsersController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<UserListItemDto>> SetStatus(int id, [FromBody] SetUserStatusRequest body, CancellationToken cancellationToken = default)
     {
+        var actor = GetActor();
+        if (actor == null)
+            return Unauthorized(new { message = "Invalid authentication context." });
+
+        if (!actor.IsSuperAdmin && !actor.IsOwnerOrAdmin)
+            return Forbid();
+
         var user = await _db.Users.FindAsync([id], cancellationToken).ConfigureAwait(false);
         if (user == null)
             return NotFound();
+
+        if (!actor.IsSuperAdmin && (!actor.CompanyId.HasValue || user.CompanyId != actor.CompanyId.Value))
+            return Forbid();
 
         user.IsActive = body.IsActive;
         await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
@@ -248,6 +381,9 @@ public class UsersController : ControllerBase
             Role = user.Role,
             IsActive = user.IsActive,
             ProfileImageUrl = user.ProfileImageUrl,
+            GoogleLinked = user.GoogleSubject != null,
+            GoogleEmail = user.GoogleEmail,
+            GoogleLinkedAt = user.GoogleLinkedAt,
             CreatedAt = user.CreatedAt,
         });
     }
@@ -260,11 +396,28 @@ public class UsersController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<UserListItemDto>> GetById(int id, CancellationToken cancellationToken = default)
     {
+        var actor = GetActor();
+        if (actor == null)
+            return Unauthorized(new { message = "Invalid authentication context." });
+
         var user = await _db.Users
             .AsNoTracking()
             .FirstOrDefaultAsync(u => u.UserId == id, cancellationToken)
             .ConfigureAwait(false);
         if (user == null) return NotFound();
+
+        if (!actor.IsSuperAdmin)
+        {
+            if (actor.IsOwnerOrAdmin)
+            {
+                if (!actor.CompanyId.HasValue || user.CompanyId != actor.CompanyId.Value)
+                    return Forbid();
+            }
+            else if (actor.UserId != id)
+            {
+                return Forbid();
+            }
+        }
 
         return Ok(new UserListItemDto
         {
@@ -275,6 +428,9 @@ public class UsersController : ControllerBase
             Role = user.Role,
             IsActive = user.IsActive,
             ProfileImageUrl = user.ProfileImageUrl,
+            GoogleLinked = user.GoogleSubject != null,
+            GoogleEmail = user.GoogleEmail,
+            GoogleLinkedAt = user.GoogleLinkedAt,
             CreatedAt = user.CreatedAt,
         });
     }

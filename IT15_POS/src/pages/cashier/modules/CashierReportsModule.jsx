@@ -27,6 +27,7 @@ import { exportTableToPdf } from '../../../utils/exportPdf'
 import { TransactionsModule } from './TransactionsModule'
 import { POS_SALE_COMPLETED_EVENT } from '../../../hooks/useDashboardRefresh'
 import '../../admin/admin-ui.css'
+import { toLocalDateString } from '../../../utils/dateUtils'
 
 /* ----------------------------------------------------------
    COMPONENT: CashierReportsModule
@@ -47,8 +48,8 @@ export function CashierReportsModule({ initialTab }) {
   const [dateRange, setDateRange] = useState(getDefaultRange)
   const defaultRange = getDefaultRange()
   const [appliedRange, setAppliedRange] = useState(() => ({
-    from: defaultRange.start ? defaultRange.start.toISOString().slice(0, 10) : '',
-    to: defaultRange.end ? defaultRange.end.toISOString().slice(0, 10) : '',
+    from: defaultRange.start ? toLocalDateString(defaultRange.start) : '',
+    to: defaultRange.end ? toLocalDateString(defaultRange.end) : '',
   }))
   const [paymentFilter, setPaymentFilter] = useState('All')
   const [returnsStatusFilter, setReturnsStatusFilter] = useState('All')
@@ -62,8 +63,8 @@ export function CashierReportsModule({ initialTab }) {
   const applyFilters = (range) => {
     const r = range || dateRange
     setAppliedRange({
-      from: r.start ? r.start.toISOString().slice(0, 10) : '',
-      to: r.end ? r.end.toISOString().slice(0, 10) : '',
+      from: r.start ? toLocalDateString(r.start) : '',
+      to: r.end ? toLocalDateString(r.end) : '',
     })
   }
 
@@ -74,8 +75,8 @@ export function CashierReportsModule({ initialTab }) {
     const def = getDefaultRange()
     setDateRange(def)
     setAppliedRange({
-      from: def.start ? def.start.toISOString().slice(0, 10) : '',
-      to: def.end ? def.end.toISOString().slice(0, 10) : '',
+      from: def.start ? toLocalDateString(def.start) : '',
+      to: def.end ? toLocalDateString(def.end) : '',
     })
   }
 
@@ -92,8 +93,8 @@ export function CashierReportsModule({ initialTab }) {
     if (authService.getCompanyId() == null) return
     setSalesLoading(true)
     const def = getDefaultRange()
-    const from = appliedRange.from || (def.start ? def.start.toISOString().slice(0, 10) : '')
-    const to = appliedRange.to || (def.end ? def.end.toISOString().slice(0, 10) : '')
+    const from = appliedRange.from || (def.start ? toLocalDateString(def.start) : '')
+    const to = appliedRange.to || (def.end ? toLocalDateString(def.end) : '')
     const userId = authService.getUserId()
     managerApi.getTransactions(from, to, userId)
       .then((list) => {
@@ -254,7 +255,7 @@ export function CashierReportsModule({ initialTab }) {
                   </div>
                   <div className="admin-date-filters admin-date-filters--drp">
                     <div className="admin-drp-and-reset">
-                      <DateRangePicker value={dateRange} onChange={(range) => { setDateRange(range); setAppliedRange({ from: range.start ? range.start.toISOString().slice(0, 10) : '', to: range.end ? range.end.toISOString().slice(0, 10) : '' }) }} onApply={applyFilters} placeholder="Select date range" />
+                      <DateRangePicker value={dateRange} onChange={(range) => { setDateRange(range); setAppliedRange({ from: range.start ? toLocalDateString(range.start) : '', to: range.end ? toLocalDateString(range.end) : '' }) }} onApply={applyFilters} placeholder="Select date range" />
                       <button type="button" className="admin-btn admin-btn-secondary admin-toolbar-reset admin-toolbar-reset--icon" onClick={resetFilters} title="Reset" aria-label="Reset"><RefreshCcw size={18} /></button>
                       <select className="admin-select" value={paymentFilter} onChange={(e) => setPaymentFilter(e.target.value)} style={{ height: 40, minWidth: 150 }} aria-label="Filter by payment">
                         <option value="All">All Payments</option>
@@ -382,7 +383,7 @@ export function CashierReportsModule({ initialTab }) {
                   </div>
                   <div className="admin-date-filters admin-date-filters--drp">
                     <div className="admin-drp-and-reset">
-                      <DateRangePicker value={dateRange} onChange={(range) => { setDateRange(range); setAppliedRange({ from: range.start ? range.start.toISOString().slice(0, 10) : '', to: range.end ? range.end.toISOString().slice(0, 10) : '' }) }} onApply={applyFilters} placeholder="Select date range" />
+                      <DateRangePicker value={dateRange} onChange={(range) => { setDateRange(range); setAppliedRange({ from: range.start ? toLocalDateString(range.start) : '', to: range.end ? toLocalDateString(range.end) : '' }) }} onApply={applyFilters} placeholder="Select date range" />
                       <button type="button" className="admin-btn admin-btn-secondary admin-toolbar-reset admin-toolbar-reset--icon" onClick={resetFilters} title="Reset" aria-label="Reset"><RefreshCcw size={18} /></button>
                       <select className="admin-select" value={returnsStatusFilter} onChange={(e) => setReturnsStatusFilter(e.target.value)} style={{ height: 40, minWidth: 150 }} aria-label="Filter by status">
                         <option value="All">All Statuses</option>

@@ -28,6 +28,7 @@ import { exportTableToPdf, exportReportToPdf } from '../../utils/exportPdf'
 // Admin/owner base styles and report‑specific styles
 import '../admin/admin-ui.css'
 import '../admin/Reports.css'
+import { toLocalDateString } from '../../utils/dateUtils'
 
 // Constant: generic page size used by all report tables
 const TABLE_PAGE_SIZE = 10
@@ -71,7 +72,7 @@ export function OwnerReports() {
   const isTransactions = path === 'transactions'
 
   // Global filters: date range, applied date window, status, and sub‑tabs
-  const getDefaultRange = () => { const now = new Date(); return { start: new Date(now.getFullYear(), now.getMonth(), 1), end: now } }
+  const getDefaultRange = () => { const now = new Date(); return { start: new Date(now.getFullYear(), 0, 1), end: now } }
   const [dateRange, setDateRange] = useState(() => getDefaultRange())
   const [appliedRange, setAppliedRange] = useState({ from: '', to: '' })
   const [statusFilter, setStatusFilter] = useState('All')
@@ -160,8 +161,8 @@ export function OwnerReports() {
 
   // Fetch DB-backed reports when path, subTab, or date range changes
   useEffect(() => {
-    const from = appliedRange.from || (dateRange.start ? dateRange.start.toISOString().slice(0, 10) : null)
-    const to = appliedRange.to || (dateRange.end ? dateRange.end.toISOString().slice(0, 10) : null)
+    const from = appliedRange.from || (dateRange.start ? toLocalDateString(dateRange.start) : null)
+    const to = appliedRange.to || (dateRange.end ? toLocalDateString(dateRange.end) : null)
     const fromDt = from ? new Date(from + 'T00:00:00') : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
     const toDt = to ? new Date(to + 'T23:59:59') : new Date()
     const tab = effectiveSubTab
@@ -382,7 +383,7 @@ export function OwnerReports() {
       if (!dateField) return true
       const parsed = new Date(dateField)
       if (isNaN(parsed.getTime())) return true
-      const ds = parsed.toISOString().slice(0, 10)
+      const ds = toLocalDateString(parsed)
       if (appliedRange.from && ds < appliedRange.from) return false
       if (appliedRange.to && ds > appliedRange.to) return false
       return true
@@ -751,7 +752,7 @@ export function OwnerReports() {
                   <div className="admin-drp-and-reset">
                     <DateRangePicker
                       value={dateRange}
-                      onChange={(range) => { setDateRange(range); setAppliedRange({ from: range.start ? range.start.toISOString().slice(0, 10) : '', to: range.end ? range.end.toISOString().slice(0, 10) : '' }) }}
+                      onChange={(range) => { setDateRange(range); setAppliedRange({ from: range.start ? toLocalDateString(range.start) : '', to: range.end ? toLocalDateString(range.end) : '' }) }}
                       onApply={() => {}}
                       placeholder="Select date range"
                     />
@@ -894,17 +895,17 @@ export function OwnerReports() {
                   {pageData.length > 0 ? pageData.map((item, idx) => (
                     <tr key={idx}>
                       {/* Manager: Stock In */}
-                      {isManager && subTab === 'stockIn' && (<><td><div className="admin-table-user"><div className="admin-table-avatar">{item.product.charAt(0)}</div><div><div className="admin-table-name">{item.product}</div><div className="admin-table-muted">{item.id}</div></div></div></td><td>{item.supplier}</td><td>{item.quantity}</td><td>{item.date}</td></>)}
+                      {isManager && subTab === 'stockIn' && (<><td><div className="admin-table-user"><div className="admin-table-avatar">{item.product.charAt(0)}</div><div><div className="admin-table-name">{item.product}</div><div className="admin-table-muted">#{(page - 1) * TABLE_PAGE_SIZE + idx + 1}</div></div></div></td><td>{item.supplier}</td><td>{item.quantity}</td><td>{item.date}</td></>)}
                       {/* Manager: Stock Out */}
-                      {isManager && subTab === 'stockOut' && (<><td><div className="admin-table-user"><div className="admin-table-avatar">{item.product.charAt(0)}</div><div><div className="admin-table-name">{item.product}</div><div className="admin-table-muted">{item.id}</div></div></div></td><td>{item.reason}</td><td>{item.quantity}</td><td>{item.date}</td></>)}
+                      {isManager && subTab === 'stockOut' && (<><td><div className="admin-table-user"><div className="admin-table-avatar">{item.product.charAt(0)}</div><div><div className="admin-table-name">{item.product}</div><div className="admin-table-muted">#{(page - 1) * TABLE_PAGE_SIZE + idx + 1}</div></div></div></td><td>{item.reason}</td><td>{item.quantity}</td><td>{item.date}</td></>)}
                       {/* Manager: Supplier Report */}
                       {isManager && subTab === 'supplierReport' && (<><td><div className="admin-table-user"><div className="admin-table-avatar">{(item.supplier_name || 'S').charAt(0)}</div><div><div className="admin-table-name">{item.supplier_name}</div><div className="admin-table-muted">{item.status}</div></div></div></td><td>{item.total_orders}</td><td>{item.fulfillment_rate}</td><td>{item.total_spending}</td><td>{item.avg_order_value}</td><td>{item.last_order_date}</td></>)}
                       {/* Manager: Store Sales */}
                       {isManager && subTab === 'storeSales' && (<><td>{item.period}</td><td>{item.revenue}</td><td>{item.transactions}</td><td>{item.avg_transaction}</td><td>{item.units_sold}</td><td>{item.growth}</td></>)}
                       {/* Cashier: Transactions */}
-                      {isCashier && subTab === 'transactions' && (<><td><div className="admin-table-user"><div className="admin-table-avatar">T</div><div><div className="admin-table-name">{item.id}</div><div className="admin-table-muted">{item.date} {item.time}</div></div></div></td><td>{item.cashier}</td><td>{item.total}</td><td>{item.paymentMethod}</td></>)}
+                      {isCashier && subTab === 'transactions' && (<><td><div className="admin-table-user"><div className="admin-table-avatar">T</div><div><div className="admin-table-name">{item.id}</div><div className="admin-table-muted">#{(page - 1) * TABLE_PAGE_SIZE + idx + 1}</div></div></div></td><td>{item.cashier}</td><td>{item.total}</td><td>{item.paymentMethod}</td></>)}
                       {/* Cashier: Refunds */}
-                      {isCashier && subTab === 'refunds' && (<><td><div className="admin-table-user"><div className="admin-table-avatar">R</div><div><div className="admin-table-name">{item.id}</div><div className="admin-table-muted">{item.transaction}</div></div></div></td><td>{item.cashier}</td><td>{item.amount}</td><td>{item.date}</td></>)}
+                      {isCashier && subTab === 'refunds' && (<><td><div className="admin-table-user"><div className="admin-table-avatar">R</div><div><div className="admin-table-name">{item.id}</div><div className="admin-table-muted">#{(page - 1) * TABLE_PAGE_SIZE + idx + 1}</div></div></div></td><td>{item.cashier}</td><td>{item.amount}</td><td>{item.date}</td></>)}
                       {/* Accounting: Daily Sales */}
                       {isAccounting && subTab === 'dailySales' && (<><td>{item.date}</td><td>{item.transactions}</td><td>{item.totalSales}</td><td>{item.netSales}</td></>)}
                       {/* Accounting: Tax */}
@@ -919,9 +920,9 @@ export function OwnerReports() {
                         return (<><td style={{ fontWeight: isHighlight ? 700 : 400, color: netColor }}>{item.category}</td><td style={{ color: 'rgba(255,255,255,0.5)' }}>{item.subcategory}</td><td style={{ fontWeight: isHighlight ? 700 : 400, color: netColor }}>{item.amount}</td><td></td></>)
                       })()}
                       {/* Accounting: Expenses */}
-                      {isAccounting && subTab === 'expenses' && (<><td><div className="admin-table-user"><div className="admin-table-avatar">E</div><div><div className="admin-table-name">{item.description}</div><div className="admin-table-muted">{item.id}</div></div></div></td><td>{item.category}</td><td>{item.amount}</td><td>{item.date}</td></>)}
+                      {isAccounting && subTab === 'expenses' && (<><td><div className="admin-table-user"><div className="admin-table-avatar">E</div><div><div className="admin-table-name">{item.description}</div><div className="admin-table-muted">#{(page - 1) * TABLE_PAGE_SIZE + idx + 1}</div></div></div></td><td>{item.category}</td><td>{item.amount}</td><td>{item.date}</td></>)}
                       {/* Analytics: Best/Worst Sellers */}
-                      {isAnalytics && (subTab === 'bestSellers' || subTab === 'worstSellers') && (<><td style={{ fontWeight: 700, color: 'rgba(167,139,250,0.9)' }}>#{item.rank}</td><td><div className="admin-table-user"><div className="admin-table-avatar">{item.product.charAt(0)}</div><div><div className="admin-table-name">{item.product}</div><div className="admin-table-muted">{item.category}</div></div></div></td><td>{item.unitsSold}</td><td>{item.revenue}</td></>)}
+                      {isAnalytics && (subTab === 'bestSellers' || subTab === 'worstSellers') && (<><td style={{ fontWeight: 700, color: 'rgba(167,139,250,0.9)' }}>#{item.rank}</td><td><div className="admin-table-user"><div className="admin-table-avatar">{item.product.charAt(0)}</div><div><div className="admin-table-name">{item.product}</div><div className="admin-table-muted">#{(page - 1) * TABLE_PAGE_SIZE + idx + 1}</div></div></div></td><td>{item.unitsSold}</td><td>{item.revenue}</td></>)}
                       {/* Analytics: Sales Trend (best selling table) */}
                       {isAnalytics && subTab === 'salesTrend' && (<><td style={{ fontWeight: 700, color: 'rgba(167,139,250,0.9)' }}>#{item.rank}</td><td><div className="admin-table-user"><div className="admin-table-avatar">{(item.product || 'P').charAt(0)}</div><div><div className="admin-table-name">{item.product}</div></div></div></td><td>{item.sold}</td><td>{item.revenue}</td></>)}
                       {/* Analytics: Pricing Impact */}
@@ -929,15 +930,15 @@ export function OwnerReports() {
                       {/* Analytics: Waste Prediction */}
                       {isAnalytics && subTab === 'wastePrediction' && (<><td><div className="admin-table-user"><div className="admin-table-avatar">{(item.product || 'W').charAt(0)}</div><div><div className="admin-table-name">{item.product}</div></div></div></td><td>{item.expiry_date}</td><td style={{ color: (item.days_left ?? 999) <= 7 ? 'rgba(239,68,68,0.9)' : (item.days_left ?? 999) <= 30 ? 'rgba(245,158,11,0.9)' : 'inherit', fontWeight: 700 }}>{item.days_left} days</td><td>{item.stock}</td><td>{item.cost_price}</td><td>{item.selling_price}</td><td style={{ color: 'rgba(239,68,68,0.9)', fontWeight: 700 }}>{item.estimated_loss}</td></>)}
                       {/* Purchase History */}
-                      {isPurchaseHistory && (<><td><div className="admin-table-user"><div className="admin-table-avatar">{item.id.charAt(0)}</div><div><div className="admin-table-name">{item.id}</div><div className="admin-table-muted">{item.date}</div></div></div></td><td>{item.supplier}</td><td><Badge status={item.status} /></td><td>{item.totalAmount}</td><td><div className="admin-table-actions"><IconButton icon={FileSearch} title="View" onClick={() => setViewingItem(item)} className="admin-btn-view" /></div></td></>)}
+                      {isPurchaseHistory && (<><td><div className="admin-table-user"><div className="admin-table-avatar">{item.id.charAt(0)}</div><div><div className="admin-table-name">{item.id}</div><div className="admin-table-muted">#{(page - 1) * TABLE_PAGE_SIZE + idx + 1}</div></div></div></td><td>{item.supplier}</td><td><Badge status={item.status} /></td><td>{item.totalAmount}</td><td><div className="admin-table-actions"><IconButton icon={FileSearch} title="View" onClick={() => setViewingItem(item)} className="admin-btn-view" /></div></td></>)}
                       {/* Payment History */}
-                      {isPaymentHistory && (<><td><div className="admin-table-user"><div className="admin-table-avatar">{item.id.charAt(0)}</div><div><div className="admin-table-name">{item.id}</div><div className="admin-table-muted">{item.date}</div></div></div></td><td>{item.description}</td><td><Badge status={item.status} /></td><td>{item.amount}</td><td><div className="admin-table-actions"><IconButton icon={FileSearch} title="View" onClick={() => setViewingItem(item)} className="admin-btn-view" /></div></td></>)}
+                      {isPaymentHistory && (<><td><div className="admin-table-user"><div className="admin-table-avatar">{item.id.charAt(0)}</div><div><div className="admin-table-name">{item.id}</div><div className="admin-table-muted">#{(page - 1) * TABLE_PAGE_SIZE + idx + 1}</div></div></div></td><td>{item.description}</td><td><Badge status={item.status} /></td><td>{item.amount}</td><td><div className="admin-table-actions"><IconButton icon={FileSearch} title="View" onClick={() => setViewingItem(item)} className="admin-btn-view" /></div></td></>)}
                       {/* Inventory: Stock */}
-                      {isInventory && subTab === 'stock' && (<><td><div className="admin-table-user"><div className="admin-table-avatar">{item.name.charAt(0)}</div><div><div className="admin-table-name">{item.name}</div><div className="admin-table-muted">{item.id}</div></div></div></td><td>{item.category}</td><td><Badge status={item.status === 'In Stock' ? 'Active' : item.status === 'Low Stock' ? 'Pending' : 'Inactive'} /></td><td>{item.quantity}</td><td><div className="admin-table-actions"><IconButton icon={FileSearch} title="View" onClick={() => setViewingItem(item)} className="admin-btn-view" /></div></td></>)}
+                      {isInventory && subTab === 'stock' && (<><td><div className="admin-table-user"><div className="admin-table-avatar">{item.name.charAt(0)}</div><div><div className="admin-table-name">{item.name}</div><div className="admin-table-muted">#{(page - 1) * TABLE_PAGE_SIZE + idx + 1}</div></div></div></td><td>{item.category}</td><td><Badge status={item.status === 'In Stock' ? 'Active' : item.status === 'Low Stock' ? 'Pending' : 'Inactive'} /></td><td>{item.quantity}</td><td><div className="admin-table-actions"><IconButton icon={FileSearch} title="View" onClick={() => setViewingItem(item)} className="admin-btn-view" /></div></td></>)}
                       {/* Inventory: Expiry */}
-                      {isInventory && subTab === 'expiry' && (<><td><div className="admin-table-user"><div className="admin-table-avatar">{item.product.charAt(0)}</div><div><div className="admin-table-name">{item.product}</div><div className="admin-table-muted">{item.id}</div></div></div></td><td>{item.category}</td><td><Badge status={item.status === 'Good' ? 'Active' : item.status === 'Near Expiry' ? 'Pending' : 'Inactive'} /></td><td>{item.expiryDate}</td><td><div className="admin-table-actions"><IconButton icon={FileSearch} title="View" onClick={() => setViewingItem(item)} className="admin-btn-view" /></div></td></>)}
+                      {isInventory && subTab === 'expiry' && (<><td><div className="admin-table-user"><div className="admin-table-avatar">{item.product.charAt(0)}</div><div><div className="admin-table-name">{item.product}</div><div className="admin-table-muted">#{(page - 1) * TABLE_PAGE_SIZE + idx + 1}</div></div></div></td><td>{item.category}</td><td><Badge status={item.status === 'Good' ? 'Active' : item.status === 'Near Expiry' ? 'Pending' : 'Inactive'} /></td><td>{item.expiryDate}</td><td><div className="admin-table-actions"><IconButton icon={FileSearch} title="View" onClick={() => setViewingItem(item)} className="admin-btn-view" /></div></td></>)}
                       {/* Inventory: Waste */}
-                      {isInventory && subTab === 'waste' && (<><td><div className="admin-table-user"><div className="admin-table-avatar">{item.product.charAt(0)}</div><div><div className="admin-table-name">{item.product}</div><div className="admin-table-muted">{item.id}</div></div></div></td><td>{item.reason}</td><td>{item.quantity} {item.unit}</td><td>{item.valueAt}</td><td><div className="admin-table-actions"><IconButton icon={FileSearch} title="View" onClick={() => setViewingItem(item)} className="admin-btn-view" /></div></td></>)}
+                      {isInventory && subTab === 'waste' && (<><td><div className="admin-table-user"><div className="admin-table-avatar">{item.product.charAt(0)}</div><div><div className="admin-table-name">{item.product}</div><div className="admin-table-muted">#{(page - 1) * TABLE_PAGE_SIZE + idx + 1}</div></div></div></td><td>{item.reason}</td><td>{item.quantity} {item.unit}</td><td>{item.valueAt}</td><td><div className="admin-table-actions"><IconButton icon={FileSearch} title="View" onClick={() => setViewingItem(item)} className="admin-btn-view" /></div></td></>)}
                     </tr>
                   )) : (<tr><td colSpan={columns.length + ((isPurchaseHistory || isPaymentHistory || isInventory) ? 1 : 0)} style={{ textAlign: 'center', padding: '40px 0', color: 'rgba(255,255,255,0.5)' }}>No data available.</td></tr>)}
                 </tbody>

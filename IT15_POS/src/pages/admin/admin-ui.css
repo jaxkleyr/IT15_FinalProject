@@ -740,6 +740,18 @@ input[type="text"]::-ms-reveal {
   position: relative;
 }
 
+/* Audit log timestamp cells — ensure high visibility on dark background */
+.admin-audit-ts,
+.admin-table td.admin-audit-ts,
+.admin-audit-card .admin-table td.admin-audit-ts {
+  color: rgba(255, 255, 255, 0.92) !important;
+  font-weight: 600;
+  font-size: 0.85rem;
+  font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
 /* Card base - match admin background #1A1E2F */
 .admin-card {
   background: #1A1E2F;

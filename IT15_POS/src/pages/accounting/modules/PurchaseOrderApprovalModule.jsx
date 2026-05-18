@@ -6,6 +6,7 @@ import { Card, SectionHeader } from '../../admin/AdminComponents'
 import { managerApi } from '../../../services/managerApi'
 import { exportTableToPdf } from '../../../utils/exportPdf'
 import '../../admin/admin-ui.css'
+import { toLocalDateString } from '../../../utils/dateUtils'
 
 function formatCurrency(num) {
   if (num == null) return '—'
@@ -17,7 +18,7 @@ function formatDate(value) {
   if (value == null) return null
   if (typeof value === 'string') return value.slice(0, 10)
   const d = new Date(value)
-  return Number.isFinite(d.getTime()) ? d.toISOString().slice(0, 10) : null
+  return Number.isFinite(d.getTime()) ? toLocalDateString(d) : null
 }
 
 function mapApiToRow(po) {
@@ -37,7 +38,7 @@ function mapApiToRow(po) {
     : (date && date !== '—' ? (() => {
         const d = new Date(date)
         d.setDate(d.getDate() + 7)
-        return d.toISOString().slice(0, 10)
+        return toLocalDateString(d)
       })() : '—')
   return {
     id,

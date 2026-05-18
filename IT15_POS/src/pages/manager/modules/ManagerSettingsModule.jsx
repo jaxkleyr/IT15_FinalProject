@@ -7,9 +7,10 @@
 
 import React, { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { User, Key, Bell, Palette, AlertTriangle, CheckCircle2, Loader2, Save, Mail, Lock, Power, Phone, Eye, EyeOff, AtSign, ImagePlus } from 'lucide-react'
+import { User, Key, Bell, Palette, AlertTriangle, CheckCircle2, Loader2, Save, Mail, Lock, Power, Phone, Eye, EyeOff, AtSign, ImagePlus, Link2, Unlink2 } from 'lucide-react'
 import { Card, SectionHeader } from '../../admin/AdminComponents'
 import { UserPreferences } from '../../../components/UserPreferences'
+import { formatPhoneInput, getPhoneError } from '../../../utils/phoneUtils'
 import { authService } from '../../../services/authService'
 import { notificationsService } from '../../../services/notificationsService'
 import { poseraApiService } from '../../../services/poseraApiService'
@@ -48,6 +49,9 @@ export function ManagerSettingsModule() {
     } catch { return null }
   })
   const [profileUploading, setProfileUploading] = useState(false)
+  const [googleLinked, setGoogleLinked] = useState(false)
+  const [googleEmail, setGoogleEmail] = useState('')
+  const [googleLinkLoading, setGoogleLinkLoading] = useState(false)
 
   const handleProfileImageChange = async (e) => {
     const file = e.target.files?.[0]
@@ -106,6 +110,8 @@ export function ManagerSettingsModule() {
           const me = res.data
           const { first, last } = parseDisplayName(me.fullName)
           setProfile((p) => ({ ...p, first, last, email: me.email || p.email, contactNumber: me.contactNumber || '' }))
+          setGoogleLinked(Boolean(me.googleLinked))
+          setGoogleEmail(me.googleEmail || '')
           if (me.profileImageUrl) {
             setProfileImageUrl(me.profileImageUrl)
             try { window.localStorage.setItem(`posera_profile_image_${userId}`, me.profileImageUrl) } catch { /* ignore */ }
@@ -199,6 +205,34 @@ export function ManagerSettingsModule() {
   const handleSaveNotifications = async () => { setSettingsConfirm(null); setNotificationsSaving(true); notificationsService.saveNotificationPreferences(notifications); await new Promise((r) => setTimeout(r, 400)); setNotificationsSaving(false); setSettingsToast('Notification preferences saved.') }
   const handleConfirmDeactivate = () => { setSettingsConfirm(null); setSettingsToast('Account deactivation request submitted.') }
 
+  const handleLinkGoogle = async () => {
+    setGoogleLinkLoading(true)
+    try {
+      const data = await authService.linkGoogleAccount()
+      setGoogleLinked(true)
+      setGoogleEmail(data.googleEmail || googleEmail)
+      setSettingsToast(data.message || 'Google account linked successfully.')
+    } catch (err) {
+      setSettingsToast(err instanceof Error ? err.message : 'Failed to link Google account.')
+    } finally {
+      setGoogleLinkLoading(false)
+    }
+  }
+
+  const handleUnlinkGoogle = async () => {
+    setGoogleLinkLoading(true)
+    try {
+      const data = await authService.unlinkGoogleAccount()
+      setGoogleLinked(false)
+      setGoogleEmail('')
+      setSettingsToast(data.message || 'Google account unlinked successfully.')
+    } catch (err) {
+      setSettingsToast(err instanceof Error ? err.message : 'Failed to unlink Google account.')
+    } finally {
+      setGoogleLinkLoading(false)
+    }
+  }
+
   return (
     <div className="admin-module admin-settings admin-animate-fade-in">
       {settingsToast && (
@@ -251,12 +285,61 @@ export function ManagerSettingsModule() {
                   </div>
                 </div>
                 <div className="admin-settings-field"><label className="admin-field-label">Email Address</label><div className="admin-input-with-icon"><Mail size={16} className="admin-input-icon-left" /><input type="email" value={profile.email} onChange={(e) => setProfile((p) => ({ ...p, email: e.target.value }))} className="admin-input" disabled={profileSaving} /></div><p className="admin-field-hint">Changes require Admin approval.</p></div>
-                <div className="admin-settings-field"><label className="admin-field-label">Contact Number</label><div className="admin-input-with-icon"><Phone size={16} className="admin-input-icon-left" /><input type="tel" value={profile.contactNumber} onChange={(e) => setProfile((p) => ({ ...p, contactNumber: e.target.value }))} className="admin-input" placeholder="Optional" disabled={profileSaving} /></div></div>
+                <div className="admin-settings-field">
+                  <label className="admin-field-label">Contact Number</label>
+                  <div className="admin-input-with-icon">
+                    <Phone size={16} className="admin-input-icon-left" />
+                    <input 
+                      type="tel" 
+                      inputMode="numeric"
+                      maxLength={11}
+                      value={profile.contactNumber} 
+                      onChange={(e) => {
+                        const formatted = formatPhoneInput(e.target.value)
+                        setProfile((p) => ({ ...p, contactNumber: formatted }))
+                      }} 
+                      className="admin-input" 
+                      placeholder="09171234567 (11 digits)" 
+                      disabled={profileSaving} 
+                    />
+                  </div>
+                  {profile.contactNumber && profile.contactNumber.length > 0 && profile.contactNumber.length < 11 && (
+                    <p className="admin-field-hint" style={{ color: 'rgba(255,200,100,0.8)' }}>
+                      {11 - profile.contactNumber.length} more digit{11 - profile.contactNumber.length !== 1 ? 's' : ''} needed
+                    </p>
+                  )}
+                </div>
               </div>
               <div className="admin-settings-card-actions">
                 <button type="button" className="admin-btn admin-btn-primary admin-btn--loading-wrap" onClick={() => setSettingsConfirm('saveProfile')} disabled={profileSaving}>
                   {profileSaving ? (<><Loader2 size={18} className="admin-btn-loading-spinner" /> Saving...</>) : (<><Save size={16} /> Save Changes</>)}
                 </button>
+              </div>
+            </Card>
+          )}
+          {activeTab === 'profile' && (
+            <Card className="admin-settings-card">
+              <h3 className="admin-settings-card-title"><Mail size={20} className="admin-settings-title-icon" /> Google Account</h3>
+              <p className="admin-settings-card-desc">Link your Google account to sign in with Google on this manager profile.</p>
+              <div className="admin-settings-form">
+                <div className="admin-settings-field">
+                  <label className="admin-field-label">Status</label>
+                  <div className="admin-input-with-icon">
+                    <Mail size={16} className="admin-input-icon-left" />
+                    <input type="text" value={googleLinked ? `Linked: ${googleEmail || 'Google account'}` : 'Not linked'} readOnly className="admin-input" />
+                  </div>
+                </div>
+              </div>
+              <div className="admin-settings-card-actions">
+                {!googleLinked ? (
+                  <button type="button" className="admin-btn admin-btn-primary admin-btn--loading-wrap" onClick={handleLinkGoogle} disabled={googleLinkLoading}>
+                    {googleLinkLoading ? (<><Loader2 size={18} className="admin-btn-loading-spinner" /> Linking...</>) : (<><Link2 size={16} /> Link Google</>)}
+                  </button>
+                ) : (
+                  <button type="button" className="admin-btn admin-btn-danger-outline admin-btn--loading-wrap" onClick={handleUnlinkGoogle} disabled={googleLinkLoading}>
+                    {googleLinkLoading ? (<><Loader2 size={18} className="admin-btn-loading-spinner" /> Unlinking...</>) : (<><Unlink2 size={16} /> Unlink Google</>)}
+                  </button>
+                )}
               </div>
             </Card>
           )}

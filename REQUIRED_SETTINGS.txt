@@ -1,0 +1,73 @@
+========================================
+REQUIRED APPLICATION SETTINGS
+========================================
+
+Add these in RunASP.net Application Settings:
+
+Name: ConnectionStrings__DefaultConnection
+Value: [Your SQL Server connection string from RunASP.net database section]
+Example: Server=sql.runasp.net;Database=posera_db;User Id=site55593;Password=yourpass;Encrypt=True;
+
+Name: Jwt__Key
+Value: [Generate 64-character random string - see below]
+Example: MySecureJwtKey2024!PoseraBackendProductionSecret123456789ABCDEF
+
+Name: Jwt__Issuer
+Value: https://posera-backend.runasp.net
+
+Name: Jwt__Audience
+Value: https://posera.runasp.net
+
+========================================
+OPTIONAL BUT RECOMMENDED
+========================================
+
+Name: Seed__SuperAdminPassword
+Value: [Your super admin password]
+Purpose: Creates superadmin@posera.com account
+
+Name: PasswordReset__FrontendBaseUrl
+Value: https://posera.runasp.net
+
+Name: ASPNETCORE_ENVIRONMENT
+Value: Production
+
+========================================
+GENERATE JWT KEY (PowerShell)
+========================================
+
+Run this command in PowerShell:
+-join ((65..90) + (97..122) + (48..57) | Get-Random -Count 64 | ForEach-Object {[char]$_})
+
+Or use: https://generate-random.org/api-key-generator
+Set length to 64 characters
+
+========================================
+IMPORTANT NOTES
+========================================
+
+1. Use DOUBLE UNDERSCORES (__) not colons (:)
+   ✅ ConnectionStrings__DefaultConnection
+   ❌ ConnectionStrings:DefaultConnection
+
+2. JWT Key must be at least 32 characters (64 recommended)
+
+3. After adding settings, RESTART your site in RunASP.net
+
+4. Wait 60 seconds after restart
+
+5. Test: https://posera-backend.runasp.net/
+   Should show: "Status: API is running successfully!"
+
+========================================
+WHERE TO ADD THESE SETTINGS
+========================================
+
+1. Login to RunASP.net
+2. Go to site: posera-backend (site55593)
+3. Find: "Application Settings" or "Configuration" or "Environment Variables"
+4. Add each setting as a key-value pair
+5. Save
+6. Restart site
+
+========================================

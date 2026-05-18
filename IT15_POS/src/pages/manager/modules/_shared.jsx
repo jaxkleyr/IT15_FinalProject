@@ -16,6 +16,7 @@ import { DateRangePicker } from '../../admin/DateRangePicker'
 import { analyticsEngine } from '../../../services/analyticsEngine'
 import { marketPriceService } from '../../../services/marketPriceService'
 import '../../admin/admin-ui.css'
+import { toLocalDateString } from '../../../utils/dateUtils'
 
 /* ----------------------------------------------------------
    BADGE COMPONENT
@@ -183,7 +184,7 @@ export function useTableToolbar(statusOptions = ['All']) {
   /* Returns current month date range as default (1st of month to today) */
   const getDefaultRange = () => {
     const now = new Date()
-    const start = new Date(now.getFullYear(), now.getMonth(), 1)
+    const start = new Date(now.getFullYear(), 0, 1)
     return { start, end: now }
   }
 
@@ -208,15 +209,15 @@ export function useTableToolbar(statusOptions = ['All']) {
   /* Update date range and applied date strings for filtering */
   const handleDateChange = (range) => {
     setDateRange(range)
-    setAppliedFrom(range.start ? range.start.toISOString().slice(0, 10) : '')
-    setAppliedTo(range.end ? range.end.toISOString().slice(0, 10) : '')
+    setAppliedFrom(range.start ? toLocalDateString(range.start) : '')
+    setAppliedTo(range.end ? toLocalDateString(range.end) : '')
   }
 
   /* Apply current date range and status filter, close dropdown */
   const applyFilters = (range) => {
     const r = range || dateRange
-    setAppliedFrom(r.start ? r.start.toISOString().slice(0, 10) : '')
-    setAppliedTo(r.end ? r.end.toISOString().slice(0, 10) : '')
+    setAppliedFrom(r.start ? toLocalDateString(r.start) : '')
+    setAppliedTo(r.end ? toLocalDateString(r.end) : '')
     setFilterOpen(false)
   }
 

@@ -1,0 +1,14 @@
+{
+  "default_window_seconds": 60,
+  "limits": [
+    { "scope": "ip", "endpoint": "login", "limit": 5, "window_seconds": 900 },
+    { "scope": "user", "endpoint": "login", "limit": 5, "window_seconds": 900 },
+    { "scope": "ip", "endpoint": "api/*", "limit": 1000, "window_seconds": 60 }
+  ],
+  "escalation": [
+    { "violations": 3, "window_seconds": 300, "action": "warn" },
+    { "violations": 5, "window_seconds": 600, "action": "throttle", "cooldown_seconds_range": [300, 900] },
+    { "violations": 10, "window_seconds": 600, "action": "challenge" },
+    { "violations": 15, "window_seconds": 3600, "action": "temporary_ban", "ban_seconds_range": [3600, 86400] }
+  ]
+}

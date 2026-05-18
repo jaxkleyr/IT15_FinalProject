@@ -10,7 +10,7 @@ namespace IT15_Backend.Controllers;
 /// preferences. Notifications are drawn from Refunds, PermissionRequests, SupplierRequests,
 /// Products, PurchaseOrders, SupplierPayments, PettyCashFunds, Users, and Subscriptions.
 /// </summary>
-[Authorize]
+[Authorize(Policy = "StoreOrSuperAdmin")]
 [ApiController]
 [Route("api/notifications")]
 public class NotificationsController(AppDbContext _db) : ControllerBase

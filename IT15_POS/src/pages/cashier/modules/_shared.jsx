@@ -30,7 +30,7 @@ function CashierBadge({ status }) {
 // Returns a default date range covering the current month to "now"
 function getDefaultRange() {
   const now = new Date()
-  const start = new Date(now.getFullYear(), now.getMonth(), 1)
+  const start = new Date(now.getFullYear(), 0, 1)
   return { start, end: now }
 }
 

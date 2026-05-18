@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace IT15_Backend.Controllers;
 
-[Authorize]
+[Authorize(Policy = "StoreOrSuperAdmin")]
 [ApiController]
 [Route("api/subscriptionplans")]
 public class SubscriptionPlansController : ControllerBase
@@ -66,6 +66,7 @@ public class SubscriptionPlansController : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Policy = "SuperAdminOnly")]
     [ProducesResponseType(typeof(SubscriptionPlanListItemDto), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<SubscriptionPlanListItemDto>> Create([FromBody] CreateSubscriptionPlanRequest req, CancellationToken cancellationToken = default)
@@ -99,6 +100,7 @@ public class SubscriptionPlansController : ControllerBase
     }
 
     [HttpPut("{id:int}")]
+    [Authorize(Policy = "SuperAdminOnly")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -130,6 +132,7 @@ public class SubscriptionPlansController : ControllerBase
     }
 
     [HttpPatch("{id:int}/status")]
+    [Authorize(Policy = "SuperAdminOnly")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult> SetStatus(int id, [FromBody] SetPlanStatusRequest req, CancellationToken cancellationToken = default)

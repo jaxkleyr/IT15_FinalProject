@@ -13,6 +13,7 @@ import { EChartsBar } from '../../../components/charts'
 import { managerApi } from '../../../services/managerApi'
 import { useManagerToast } from '../../../contexts/ManagerToastContext'
 import '../../admin/admin-ui.css'
+import { toLocalDateString } from '../../../utils/dateUtils'
 
 export function SalesTrendModule() {
   const { showError } = useManagerToast()
@@ -20,7 +21,7 @@ export function SalesTrendModule() {
 
   const getDefaultRange = () => {
     const now = new Date()
-    return { start: new Date(now.getFullYear(), now.getMonth(), 1), end: now }
+    return { start: new Date(now.getFullYear(), 0, 1), end: now }
   }
   const [dateRange, setDateRange] = useState(() => getDefaultRange())
   const [appliedFrom, setAppliedFrom] = useState('')
@@ -69,8 +70,8 @@ export function SalesTrendModule() {
           value={dateRange}
           onChange={(range) => {
             setDateRange(range)
-            setAppliedFrom(range.start ? range.start.toISOString().slice(0, 10) : '')
-            setAppliedTo(range.end ? range.end.toISOString().slice(0, 10) : '')
+            setAppliedFrom(range.start ? toLocalDateString(range.start) : '')
+            setAppliedTo(range.end ? toLocalDateString(range.end) : '')
           }}
         />
         <div className="manager-toolbar-actions" style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>

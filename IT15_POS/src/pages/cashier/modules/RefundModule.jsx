@@ -24,6 +24,7 @@ import { managerApi } from '../../../services/managerApi'
 import { authService } from '../../../services/authService'
 import { exportTableToPdf } from '../../../utils/exportPdf'
 import '../../admin/admin-ui.css'
+import { toLocalDateString } from '../../../utils/dateUtils'
 
 const REFRESH_INTERVAL_MS = 15000 // Auto-refresh so cashier sees manager approval/rejection quickly
 
@@ -294,8 +295,8 @@ export function RefundModule() {
   const applyFilters = (range) => {
     const r = range || dateRange
     setAppliedRange({
-      from: r.start ? r.start.toISOString().slice(0, 10) : '',
-      to: r.end ? r.end.toISOString().slice(0, 10) : '',
+      from: r.start ? toLocalDateString(r.start) : '',
+      to: r.end ? toLocalDateString(r.end) : '',
     })
   }
 
@@ -387,8 +388,8 @@ export function RefundModule() {
                     onChange={(range) => {
                       setDateRange(range)
                       setAppliedRange({
-                        from: range.start ? range.start.toISOString().slice(0, 10) : '',
-                        to: range.end ? range.end.toISOString().slice(0, 10) : '',
+                        from: range.start ? toLocalDateString(range.start) : '',
+                        to: range.end ? toLocalDateString(range.end) : '',
                       })
                     }}
                     onApply={applyFilters}

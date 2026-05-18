@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace IT15_Backend.Controllers;
 
-[Authorize]
+[Authorize(Policy = "StoreOrSuperAdmin")]
 [ApiController]
 [Route("api/suppliers")]
 public class SuppliersController : ControllerBase
@@ -77,12 +77,20 @@ public class SuppliersController : ControllerBase
             ContactPerson = request.ContactPerson?.Trim(),
             Email = request.Email?.Trim(),
             ContactNumber = request.ContactNumber?.Trim(),
-            Address = (request.Address ?? "").Trim(),
+            Address = string.IsNullOrWhiteSpace(request.Address) ? "N/A" : request.Address.Trim(),
             Status = (request.Status ?? "active").Trim().ToLowerInvariant(),
         };
-        _db.Suppliers.Add(supplier);
-        await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        return StatusCode(StatusCodes.Status201Created, ToDto(supplier));
+        
+        try
+        {
+            _db.Suppliers.Add(supplier);
+            await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            return StatusCode(StatusCodes.Status201Created, ToDto(supplier));
+        }
+        catch (Microsoft.EntityFrameworkCore.DbUpdateException ex)
+        {
+            return StatusCode(500, new { message = "Database error: " + (ex.InnerException?.Message ?? ex.Message) });
+        }
     }
 
     [HttpPut("{id:int}")]

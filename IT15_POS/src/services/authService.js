@@ -10,15 +10,14 @@ import { jwtService } from './jwtService'
 import { activityLogger } from './activityLogger'
 import { tenantService } from './tenantService'
 import { poseraApiService } from './poseraApiService'
+import { googleAuthService } from './googleAuthService'
 
 const AUTH_KEY = 'it15pos_auth_v1'
 const TOKEN_KEY = 'it15pos_tokens_v1'
 const DEFAULT_PW_FLAG_KEY = 'it15pos_default_pw_superadmin'
 
-// --- Hardcoded test account: only Super Admin (development fallback only; disabled in production) ---
-const TEST_ACCOUNTS = import.meta.env.DEV
-  ? [{ email: 'superadmin@posera.com', password: 'SuperAdmin@POSERA2024!', name: 'Super Admin', role: 'superadmin', userId: 'usr_super_001', tenantId: null }]
-  : []
+// Persist login lockouts in sessionStorage so they survive page refresh.
+// REMOVED: Client-side rate limiting - now handled by backend only
 
 // --- Utility functions ---
 function isValidEmail(value) {
@@ -64,44 +63,6 @@ function writeTokens(tokens, rememberMe) {
   }
 }
 
-// --- Track login attempts for rate limiting ---
-let loginAttempts = {}
-const MAX_LOGIN_ATTEMPTS = 5
-const LOCKOUT_DURATION_MS = 5 * 60 * 1000 // 5 minutes
-
-function checkRateLimit(email) {
-  const key = email.toLowerCase()
-  const entry = loginAttempts[key]
-  if (!entry) return { allowed: true, remainingAttempts: MAX_LOGIN_ATTEMPTS }
-
-  if (entry.lockedUntil && Date.now() < entry.lockedUntil) {
-    const remainingSeconds = Math.ceil((entry.lockedUntil - Date.now()) / 1000)
-    return { allowed: false, remainingAttempts: 0, lockedFor: remainingSeconds }
-  }
-
-  if (entry.lockedUntil && Date.now() >= entry.lockedUntil) {
-    delete loginAttempts[key]
-    return { allowed: true, remainingAttempts: MAX_LOGIN_ATTEMPTS }
-  }
-
-  return { allowed: true, remainingAttempts: MAX_LOGIN_ATTEMPTS - (entry.count || 0) }
-}
-
-function recordFailedLogin(email) {
-  const key = email.toLowerCase()
-  if (!loginAttempts[key]) loginAttempts[key] = { count: 0 }
-  loginAttempts[key].count++
-
-  if (loginAttempts[key].count >= MAX_LOGIN_ATTEMPTS) {
-    loginAttempts[key].lockedUntil = Date.now() + LOCKOUT_DURATION_MS
-    activityLogger.logAuth('ACCOUNT_LOCKED', `Account ${email} locked after ${MAX_LOGIN_ATTEMPTS} failed attempts.`)
-  }
-}
-
-function clearFailedLogins(email) {
-  delete loginAttempts[email.toLowerCase()]
-}
-
 // --- Role normalization ---
 // Canonicalize role names so that:
 // - Backend "superadmin" / "Super Admin" / "super_admin" stay as "superadmin"
@@ -126,7 +87,7 @@ export const authService = {
    * Login with email and password.
    * Generates JWT access + refresh tokens on success.
    */
-  async login({ email, password, rememberMe }) {
+  async login({ email, password, rememberMe, captchaToken = '' }) {
     const e = (email || '').trim()
     const p = password || ''
 
@@ -138,22 +99,33 @@ export const authService = {
       throw new Error('Please enter a valid email address.')
     }
 
-    // Rate limiting check
-    const rateCheck = checkRateLimit(e)
-    if (!rateCheck.allowed) {
-      activityLogger.logAuth('LOGIN_RATE_LIMITED', `Login attempt blocked for ${e}. Locked for ${rateCheck.lockedFor}s.`)
-      throw new Error(`Too many login attempts. Please try again in ${rateCheck.lockedFor} seconds.`)
-    }
-
     // Call deployed POSÉRA backend API
     const res = await poseraApiService.post(
       '/api/auth/login',
-      { email: e, password: p },
+      { email: e, password: p, captchaToken: captchaToken || '' },
       { skipAuth: true }
     )
 
+    // Handle rate limiting (429 status)
+    if (res.status === 429) {
+      const data = res.data || {}
+      if (data.hardLocked) {
+        // Hard lock - requires unlock code
+        const error = new Error(data.message || 'Account is locked. Please unlock your account to continue.')
+        error.hardLocked = true
+        error.email = e
+        throw error
+      } else {
+        // Temporary lockout - show countdown
+        const seconds = data.retryAfterSeconds || 60
+        const error = new Error(data.message || `Too many failed login attempts. Please try again in ${seconds} seconds.`)
+        error.retryAfterSeconds = seconds
+        error.isLocked = true
+        throw error
+      }
+    }
+
     if (res.ok && res.data) {
-      clearFailedLogins(e)
       // Backend may return camelCase (ASP.NET default) or PascalCase; accept both
       const d = res.data
       const userId = d.userId ?? d.UserId
@@ -162,7 +134,6 @@ export const authService = {
       const role = d.role ?? d.Role
       const companyId = d.companyId ?? d.CompanyId
       if (!apiEmail || !role) {
-        recordFailedLogin(e)
         throw new Error('Invalid login response from server. Please try again.')
       }
       const normalizedRole = normalizeRole(role)
@@ -212,8 +183,7 @@ export const authService = {
       return { ok: true, role: userPayload.role, accessToken, refreshToken }
     }
 
-    // API returned error (401, 404, or network/CORS)
-    recordFailedLogin(e)
+    // API returned error (401, 404, or network/CORS) — not 429 (handled above)
     let msg = res.message || 'Invalid email or password.'
     if (res.status === 404) {
       msg = 'Login endpoint not found (404). The backend may not be deployed at this URL, or it may be under a different path. Set VITE_POSERA_API_URL to your backend (e.g. http://localhost:5019 for local, or the full URL including path if hosted in a subfolder).'
@@ -225,15 +195,171 @@ export const authService = {
   },
 
   /**
-   * "Continue with Google" helper.
-   * For now this signs in with a demo account that exists on the backend,
-   * reusing the standard login flow so tokens and permissions are identical.
+   * Continue with Google Sign-In using GIS ID token and backend verification.
    */
-  async loginWithGoogle({ rememberMe = true } = {}) {
-    // Demo: uses Super Admin account on backend
-    const demoEmail = 'superadmin@posera.com'
-    const demoPassword = 'SuperAdmin@POSERA2024!'
-    return this.login({ email: demoEmail, password: demoPassword, rememberMe })
+  async loginWithGoogle({ rememberMe = true, captchaToken = '' } = {}) {
+    // Use account selection flow (shows captcha + account picker)
+    const googleAccessToken = await googleAuthService.getAccessTokenWithAccountSelection()
+
+    const res = await poseraApiService.post(
+      '/api/auth/google-login',
+      { accessToken: googleAccessToken, captchaToken: captchaToken || '' },
+      { skipAuth: true }
+    )
+
+    if (!res.ok || !res.data) {
+      throw new Error(res.message || 'Google login failed.')
+    }
+
+    const d = res.data
+    const userId = d.userId ?? d.UserId
+    const apiEmail = d.email ?? d.Email
+    const fullName = d.fullName ?? d.FullName ?? apiEmail
+    const role = d.role ?? d.Role
+    const companyId = d.companyId ?? d.CompanyId
+
+    if (!apiEmail || !role) {
+      throw new Error('Invalid Google login response from server. Please try again.')
+    }
+
+    const normalizedRole = normalizeRole(role)
+    const userPayload = {
+      userId: String(userId ?? ''),
+      email: apiEmail,
+      name: fullName || apiEmail,
+      role: normalizedRole,
+      tenantId: companyId != null ? `tenant_${companyId}` : null,
+    }
+
+    const accessToken = d.accessToken ?? d.AccessToken ?? jwtService.generateAccessToken(userPayload)
+    const refreshToken = jwtService.generateRefreshToken(userPayload)
+
+    writeAuth({
+      user: {
+        userId: userId != null && userId !== '' ? (Number(userId) || undefined) : undefined,
+        email: userPayload.email,
+        name: userPayload.name,
+        role: userPayload.role,
+        companyId: companyId != null ? companyId : undefined,
+      },
+      ts: Date.now(),
+    }, rememberMe)
+
+    writeTokens({ accessToken, refreshToken }, rememberMe)
+
+    tenantService.initialize(userPayload.role)
+    activityLogger.logAuth('LOGIN_SUCCESS', `Google login for ${apiEmail} as ${normalizedRole}.`)
+
+    return { ok: true, role: userPayload.role, accessToken, refreshToken }
+  },
+
+  async linkGoogleAccount() {
+    let payload
+    try {
+      const accessToken = await googleAuthService.getAccessTokenWithAccountSelection()
+      payload = { accessToken }
+    } catch {
+      // Fallback for browsers/environments where OAuth token client is blocked.
+      const idToken = await googleAuthService.getIdToken()
+      payload = { idToken }
+    }
+
+    const res = await poseraApiService.post('/api/auth/google-link', payload, { redirectOnUnauthorized: false })
+    if (!res.ok) {
+      throw new Error(res.message || 'Failed to link Google account.')
+    }
+    return res.data || { message: 'Google account linked successfully.' }
+  },
+
+  async unlinkGoogleAccount() {
+    const res = await poseraApiService.post('/api/auth/google-unlink', {}, { redirectOnUnauthorized: false })
+    if (!res.ok) {
+      throw new Error(res.message || 'Failed to unlink Google account.')
+    }
+    return res.data || { message: 'Google account unlinked successfully.' }
+  },
+
+  /**
+   * Request a password reset link for an email address.
+   */
+  async requestPasswordReset({ email, captchaToken }) {
+    const e = (email || '').trim()
+    if (!isValidEmail(e)) {
+      throw new Error('Please enter a valid email address.')
+    }
+
+    const res = await poseraApiService.post(
+      '/api/auth/forgot-password',
+      { email: e, captchaToken: captchaToken || '' },
+      { skipAuth: true },
+    )
+
+    if (!res.ok) {
+      throw new Error(res.message || 'Unable to send reset link right now.')
+    }
+
+    return res.data || { message: 'If that email exists in our system, we sent a password reset link.' }
+  },
+
+  /**
+   * Complete password reset using token from email.
+   */
+  async resetPassword({ email, token, newPassword, captchaToken }) {
+    const e = (email || '').trim()
+    if (!isValidEmail(e)) {
+      throw new Error('Please enter a valid email address.')
+    }
+    if (!token || !String(token).trim()) {
+      throw new Error('Reset token is required.')
+    }
+    if (!newPassword || newPassword.length < 12) {
+      throw new Error('New password must be at least 12 characters.')
+    }
+
+    const res = await poseraApiService.post(
+      '/api/auth/reset-password',
+      {
+        email: e,
+        token: String(token).trim(),
+        newPassword,
+        captchaToken: captchaToken || '',
+      },
+      { skipAuth: true },
+    )
+
+    if (!res.ok) {
+      throw new Error(res.message || 'Unable to reset password.')
+    }
+
+    return res.data || { message: 'Password reset successful.' }
+  },
+
+  /**
+   * Validate reset token from email link before allowing password change.
+   */
+  async validateResetToken({ email, token }) {
+    const e = (email || '').trim()
+    if (!isValidEmail(e)) {
+      throw new Error('Please enter a valid email address.')
+    }
+    if (!token || !String(token).trim()) {
+      throw new Error('Reset token is required.')
+    }
+
+    const res = await poseraApiService.post(
+      '/api/auth/validate-reset-token',
+      {
+        email: e,
+        token: String(token).trim(),
+      },
+      { skipAuth: true },
+    )
+
+    if (!res.ok) {
+      throw new Error(res.message || 'Invalid or expired reset link.')
+    }
+
+    return res.data || { valid: true, message: 'Reset link is valid.' }
   },
 
   /**
@@ -252,7 +378,12 @@ export const authService = {
     window.localStorage.removeItem('it15pos_remember_me')
     window.localStorage.removeItem('it15pos_remembered_email')
 
+    // REMOVED: Client-side rate limiting cleared
+
     tenantService.clear()
+
+    // Navigate to login page (full reload ensures clean React state)
+    window.location.replace('/login')
   },
 
   /**
@@ -382,9 +513,20 @@ export const authService = {
   getCompanyId() {
     const auth = readAuth()
     const fromAuth = auth?.user?.companyId
-    if (fromAuth != null && typeof fromAuth === 'number' && !Number.isNaN(fromAuth)) return fromAuth
+    // Handle both number and string types (backend may serialize as either)
+    if (fromAuth != null) {
+      const num = Number(fromAuth)
+      if (Number.isFinite(num) && num > 0) return num
+    }
     const tenantId = this.getTenantId()
-    if (!tenantId || typeof tenantId !== 'string' || !tenantId.startsWith('tenant_')) return null
+    if (!tenantId || typeof tenantId !== 'string' || !tenantId.startsWith('tenant_')) {
+      // Debug: warn if non-superadmin user has no company context
+      const role = auth?.user?.role
+      if (role && role !== 'superadmin') {
+        console.warn('[authService] No companyId found for role:', role, '— dashboard will show platform-wide data. User may need to log out and back in.')
+      }
+      return null
+    }
     const num = parseInt(tenantId.replace(/^tenant_/, ''), 10)
     return Number.isNaN(num) ? null : num
   },
@@ -452,6 +594,85 @@ export const authService = {
     const role = this.getUserRole()
     const permissions = ROLE_PERMISSIONS[role] || []
     return permissions.includes(permission) || permissions.includes('*')
+  },
+
+  // ==========================================
+  // Rate Limiting Methods
+  // ==========================================
+
+  /**
+   * Check lock status for an email address
+   */
+  async checkLockStatus(email) {
+    const e = (email || '').trim()
+    if (!e) {
+      throw new Error('Email is required.')
+    }
+
+    const res = await poseraApiService.get(
+      `/api/auth/check-lock-status/${encodeURIComponent(e)}`,
+      { skipAuth: true }
+    )
+
+    if (!res.ok) {
+      throw new Error(res.message || 'Failed to check lock status.')
+    }
+
+    return res.data || { isLocked: false, secondsRemaining: null, isHardLocked: false }
+  },
+
+  /**
+   * Request an unlock code to be sent to the email address
+   */
+  async requestUnlockCode(email) {
+    const e = (email || '').trim()
+    if (!e) {
+      throw new Error('Email is required.')
+    }
+
+    if (!isValidEmail(e)) {
+      throw new Error('Please enter a valid email address.')
+    }
+
+    const res = await poseraApiService.post(
+      '/api/auth/request-unlock-code',
+      { email: e },
+      { skipAuth: true }
+    )
+
+    if (!res.ok) {
+      throw new Error(res.message || 'Failed to request unlock code.')
+    }
+
+    return res.data || { message: 'Unlock code has been sent to your email.' }
+  },
+
+  /**
+   * Validate unlock code and unlock the account
+   */
+  async validateUnlockCode(email, code) {
+    const e = (email || '').trim()
+    const c = (code || '').trim()
+
+    if (!e || !c) {
+      throw new Error('Email and code are required.')
+    }
+
+    if (!isValidEmail(e)) {
+      throw new Error('Please enter a valid email address.')
+    }
+
+    const res = await poseraApiService.post(
+      '/api/auth/validate-unlock-code',
+      { email: e, code: c },
+      { skipAuth: true }
+    )
+
+    if (!res.ok) {
+      throw new Error(res.message || 'Invalid unlock code.')
+    }
+
+    return res.data || { success: true, message: 'Account unlocked successfully.' }
   },
 }
 

@@ -29,6 +29,8 @@ import { authService } from '../../services/authService'
 import { exportTableToPdf } from '../../utils/exportPdf'
 // Base admin/owner styles
 import '../admin/admin-ui.css'
+import { toLocalDateString } from '../../utils/dateUtils'
+import { formatPhoneInput, getPhoneError } from '../../utils/phoneUtils'
 
 // Constant: rows per page in the payment history table
 const TABLE_PAGE_SIZE = 10
@@ -66,7 +68,7 @@ export function SubscriptionBilling() {
   const filterRef = useRef(null)
   const [appliedDateFrom, setAppliedDateFrom] = useState('')
   const [appliedDateTo, setAppliedDateTo] = useState('')
-  const getDefaultRange = () => { const now = new Date(); return { start: new Date(now.getFullYear(), now.getMonth(), 1), end: now } }
+  const getDefaultRange = () => { const now = new Date(); return { start: new Date(now.getFullYear(), 0, 1), end: now } }
   const [tableDateRange, setTableDateRange] = useState(() => getDefaultRange())
   const [viewingPayment, setViewingPayment] = useState(null)
 
@@ -278,7 +280,7 @@ export function SubscriptionBilling() {
       d = d.filter((i) => {
         const itemDate = new Date(i.date)
         if (isNaN(itemDate.getTime())) return true
-        const ds = itemDate.toISOString().slice(0, 10)
+        const ds = toLocalDateString(itemDate)
         if (appliedDateFrom && ds < appliedDateFrom) return false
         if (appliedDateTo && ds > appliedDateTo) return false
         return true
@@ -455,12 +457,27 @@ export function SubscriptionBilling() {
                             <label style={{ fontSize: '0.8rem', color: 'rgba(255,255,255,0.6)' }}>GCash Mobile Number</label>
                             <input
                               type="tel"
+                              inputMode="numeric"
+                              maxLength={11}
                               value={paymongoGcashNumber}
-                              onChange={(e) => setPaymongoGcashNumber(e.target.value)}
+                              onChange={(e) => {
+                                const formatted = formatPhoneInput(e.target.value)
+                                setPaymongoGcashNumber(formatted)
+                              }}
                               className="admin-input"
-                              placeholder="09XXXXXXXXX"
+                              placeholder="09171234567 (11 digits)"
                               style={{ marginTop: 6 }}
                             />
+                            {paymongoGcashNumber && paymongoGcashNumber.length < 11 && (
+                              <div style={{ fontSize: '0.7rem', color: 'rgba(255,200,100,0.8)', marginTop: 4 }}>
+                                {11 - paymongoGcashNumber.length} more digit{11 - paymongoGcashNumber.length !== 1 ? 's' : ''} needed
+                              </div>
+                            )}
+                            {paymongoGcashNumber && paymongoGcashNumber.length === 11 && !paymongoGcashNumber.startsWith('09') && (
+                              <div style={{ fontSize: '0.7rem', color: 'rgba(255,100,100,0.8)', marginTop: 4 }}>
+                                Must start with 09
+                              </div>
+                            )}
                           </div>
                         </div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6, justifyContent: 'center', marginBottom: 8 }}>
@@ -598,7 +615,7 @@ export function SubscriptionBilling() {
                 <div className="admin-date-filters admin-date-filters--drp">
                   <label className="admin-toolbar-status-label">Date range</label>
                   <div className="admin-drp-and-reset">
-                    <DateRangePicker value={tableDateRange} onChange={(range) => { setTableDateRange(range); setAppliedDateFrom(range.start ? range.start.toISOString().slice(0, 10) : ''); setAppliedDateTo(range.end ? range.end.toISOString().slice(0, 10) : '') }} onApply={() => {}} placeholder="Select date range" />
+                    <DateRangePicker value={tableDateRange} onChange={(range) => { setTableDateRange(range); setAppliedDateFrom(range.start ? toLocalDateString(range.start) : ''); setAppliedDateTo(range.end ? toLocalDateString(range.end) : '') }} onApply={() => {}} placeholder="Select date range" />
                     <button type="button" className="admin-btn admin-btn-secondary admin-toolbar-reset admin-toolbar-reset--icon" onClick={resetTableDate}><RefreshCcw size={18} /></button>
                     <div className="admin-toolbar-filter-dropdown-wrap" ref={filterRef}>
                       <button type="button" className="admin-btn admin-btn-apply-filter admin-btn-apply-filter--icon-only" onClick={() => setFilterOpen((o) => !o)}><Filter size={18} /></button>

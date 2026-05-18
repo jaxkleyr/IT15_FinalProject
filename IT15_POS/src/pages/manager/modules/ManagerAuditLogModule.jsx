@@ -81,7 +81,7 @@ export function ManagerAuditLogModule() {
                 <tr><td colSpan={4} className="admin-table-empty">No audit log entries found.</td></tr>
               ) : pg.slice(filtered).map((log) => (
                 <tr key={log.audit_log_id ?? log.auditLogId ?? log.created_at}>
-                  <td className="admin-table-cell" style={{ fontFamily: 'monospace', fontSize: 13, color: 'rgba(255,255,255,0.5)' }}>{log.created_at ? new Date(log.created_at).toLocaleString() : '—'}</td>
+                  <td className="admin-audit-ts">{log.created_at ? new Date(log.created_at).toLocaleString() : '—'}</td>
                   <td className="admin-table-cell" style={{ color: 'rgba(167,139,250,0.95)', fontWeight: 600 }}>{log.module_name ?? '—'}</td>
                   <td className="admin-table-cell">{log.action_type ?? '—'}</td>
                   <td className="admin-table-cell">{log.details ?? '—'}</td>

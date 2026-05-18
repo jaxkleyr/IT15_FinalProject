@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace IT15_Backend.Controllers;
 
-[Authorize]
+[Authorize(Policy = "StoreOrSuperAdmin")]
 [ApiController]
 [Route("api/products")]
 public class ProductsController : ControllerBase

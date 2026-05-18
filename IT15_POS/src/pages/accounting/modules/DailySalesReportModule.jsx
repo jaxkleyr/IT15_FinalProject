@@ -10,6 +10,7 @@ import { managerApi } from '../../../services/managerApi'
 import { exportTableToPdf } from '../../../utils/exportPdf'
 import { Loader2 } from 'lucide-react'
 import '../../admin/admin-ui.css'
+import { toLocalDateString } from '../../../utils/dateUtils'
 
 function formatCurrency(num) {
   if (num == null || num === '') return '₱0.00'
@@ -21,7 +22,7 @@ function formatDate(val) {
   if (val == null) return '—'
   if (typeof val === 'string') return val.slice(0, 10)
   const d = new Date(val)
-  return Number.isFinite(d.getTime()) ? d.toISOString().slice(0, 10) : '—'
+  return Number.isFinite(d.getTime()) ? toLocalDateString(d) : '—'
 }
 
 /** Map API row (date, totalSales, returns, netSales) or existing UI row to full table row so no column is empty. */

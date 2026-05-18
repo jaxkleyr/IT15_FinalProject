@@ -42,7 +42,6 @@ import { poseraApiService } from '../../services/poseraApiService'
 import { themeService } from '../../services/themeService'
 // Manager toast and server health
 import { ManagerToastProvider, useManagerToast } from '../../contexts/ManagerToastContext'
-import { managerApi } from '../../services/managerApi'
 import { notificationsService } from '../../services/notificationsService'
 
 // Manager dashboard and modules rendered inside this frame

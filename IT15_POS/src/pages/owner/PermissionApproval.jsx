@@ -25,6 +25,7 @@ import { usePagination, PaginationBar } from '../admin/Pagination'
 import { ownerApiService } from '../../services/ownerApiService'
 import { exportTableToPdf } from '../../utils/exportPdf'
 import '../admin/admin-ui.css'
+import { toLocalDateString } from '../../utils/dateUtils'
 
 // Number of rows per table page
 const TABLE_PAGE_SIZE = 10
@@ -77,7 +78,7 @@ export function PermissionApproval() {
   // Date range filter state
   const [appliedDateFrom, setAppliedDateFrom] = useState('')
   const [appliedDateTo, setAppliedDateTo] = useState('')
-  const getDefaultRange = () => { const now = new Date(); return { start: new Date(now.getFullYear(), now.getMonth(), 1), end: now } }
+  const getDefaultRange = () => { const now = new Date(); return { start: new Date(now.getFullYear(), 0, 1), end: now } }
   const [tableDateRange, setTableDateRange] = useState(() => getDefaultRange())
 
   // Modal and toast (same rule as Super Admin: View = detail modal with Close only; Approve/Reject = direct action, then refetch)
@@ -183,7 +184,7 @@ export function PermissionApproval() {
     if (statusFilter !== 'All') d = d.filter((i) => i.status === statusFilter)
     if (searchQuery.trim()) { const q = searchQuery.toLowerCase(); d = d.filter((i) => Object.values(i).some((v) => typeof v === 'string' && v.toLowerCase().includes(q))) }
     if (appliedDateFrom || appliedDateTo) {
-      d = d.filter((i) => { const itemDate = new Date(i.date); if (isNaN(itemDate.getTime())) return true; const ds = itemDate.toISOString().slice(0, 10); if (appliedDateFrom && ds < appliedDateFrom) return false; if (appliedDateTo && ds > appliedDateTo) return false; return true })
+      d = d.filter((i) => { const itemDate = new Date(i.date); if (isNaN(itemDate.getTime())) return true; const ds = toLocalDateString(itemDate); if (appliedDateFrom && ds < appliedDateFrom) return false; if (appliedDateTo && ds > appliedDateTo) return false; return true })
     }
     return d
   })()
@@ -234,7 +235,7 @@ export function PermissionApproval() {
                 <div className="admin-date-filters admin-date-filters--drp">
                   <label className="admin-toolbar-status-label">Date range</label>
                   <div className="admin-drp-and-reset">
-                    <DateRangePicker value={tableDateRange} onChange={(range) => { setTableDateRange(range); setAppliedDateFrom(range.start ? range.start.toISOString().slice(0, 10) : ''); setAppliedDateTo(range.end ? range.end.toISOString().slice(0, 10) : '') }} onApply={() => {}} placeholder="Select date range" />
+                    <DateRangePicker value={tableDateRange} onChange={(range) => { setTableDateRange(range); setAppliedDateFrom(range.start ? toLocalDateString(range.start) : ''); setAppliedDateTo(range.end ? toLocalDateString(range.end) : '') }} onApply={() => {}} placeholder="Select date range" />
                     <button type="button" className="admin-btn admin-btn-secondary admin-toolbar-reset admin-toolbar-reset--icon" onClick={resetTableDate}><RefreshCcw size={18} /></button>
                     <div className="admin-toolbar-filter-dropdown-wrap" ref={filterRef}>
                       <button type="button" className="admin-btn admin-btn-apply-filter admin-btn-apply-filter--icon-only" onClick={() => setFilterOpen((o) => !o)}><Filter size={18} /></button>
@@ -278,7 +279,7 @@ export function PermissionApproval() {
                         <div className="admin-table-avatar">{(item.product || item.transaction || 'R').charAt(0)}</div>
                         <div>
                           <div className="admin-table-name">{item.product}</div>
-                          <div className="admin-table-muted">{item.id}</div>
+                          <div className="admin-table-muted">#{(page - 1) * TABLE_PAGE_SIZE + idx + 1}</div>
                         </div>
                       </div>
                     </td>

@@ -23,6 +23,12 @@ public partial class User
 
     public string? ProfileImageUrl { get; set; }
 
+    public string? GoogleSubject { get; set; }
+
+    public string? GoogleEmail { get; set; }
+
+    public DateTime? GoogleLinkedAt { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     public virtual ICollection<AuditLog> AuditLogs { get; set; } = new List<AuditLog>();

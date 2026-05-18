@@ -11,20 +11,21 @@
 
 import { authService } from './authService'
 
-// Use same-origin when VITE_POSERA_API_URL is '' (e.g. when SPA is served from backend); else use env or remote default.
-// Use HTTPS to avoid HTTP→HTTPS redirect (redirect responses often lack CORS headers and cause CORS errors).
-const BASE_URL = import.meta.env.VITE_POSERA_API_URL === '' ? '' : (import.meta.env.VITE_POSERA_API_URL || 'https://posera-backend.runasp.net')
+// Always use explicit backend URL from env; fallback is deployed backend.
+// This keeps local dev and deployed frontend consistently pointed at the same backend unless env is intentionally changed.
+const BASE_URL = import.meta.env.VITE_POSERA_API_URL || 'https://posera-backend.runasp.net'
 const DEFAULT_TIMEOUT = 30000
 
 /**
  * Performs a request to the POSÉRA backend API.
- * @param {string} method - GET, POST, PUT, PATCH, DELETE
  * @param {string} path - Path (e.g. '/api/auth/login'), no base URL
- * @param {{ body?: object, headers?: Record<string,string>, timeout?: number, skipAuth?: boolean }} options
+ * @param {{ body?: object, headers?: Record<string,string>, timeout?: number, skipAuth?: boolean, redirectOnUnauthorized?: boolean }} options
  * @returns {Promise<{ ok: boolean, status: number, data?: any, message?: string }>}
  */
-async function request(method, path, { body, headers = {}, timeout = DEFAULT_TIMEOUT, skipAuth = false } = {}) {
-  const url = path.startsWith('http') ? path : `${BASE_URL.replace(/\/$/, '')}${path.startsWith('/') ? path : `/${path}`}`
+async function request(method, path, { body, headers = {}, timeout = DEFAULT_TIMEOUT, skipAuth = false, redirectOnUnauthorized = true } = {}) {
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`
+  const url = path.startsWith('http') ? path : `${BASE_URL.replace(/\/$/, '')}${normalizedPath}`
+  const fallbackUrl = normalizedPath
   const controller = new AbortController()
   const timeoutId = setTimeout(() => controller.abort(), timeout)
 
@@ -46,15 +47,13 @@ async function request(method, path, { body, headers = {}, timeout = DEFAULT_TIM
       requestHeaders['X-User-Id'] = String(userId)
   }
 
-  try {
-    const response = await fetch(url, {
+  async function executeRequest(targetUrl) {
+    const response = await fetch(targetUrl, {
       method,
       headers: requestHeaders,
       body: body != null ? JSON.stringify(body) : undefined,
       signal: controller.signal,
     })
-    clearTimeout(timeoutId)
-
     let data = null
     const contentType = response.headers.get('content-type')
     if (contentType && contentType.includes('application/json')) {
@@ -66,6 +65,21 @@ async function request(method, path, { body, headers = {}, timeout = DEFAULT_TIM
     }
 
     if (!response.ok) {
+      let retryAfterSeconds
+      if (response.status === 429) {
+        const ra = response.headers.get('Retry-After') || response.headers.get('retry-after')
+        if (ra != null && ra !== '') {
+          const n = parseInt(String(ra).trim(), 10)
+          if (Number.isFinite(n) && n >= 0) retryAfterSeconds = n
+        }
+        if (retryAfterSeconds == null && data && typeof data === 'object') {
+          const raw =
+            data.retry_after_seconds ?? data.RetryAfterSeconds ?? data.retryAfterSeconds
+          const parsed = typeof raw === 'number' ? raw : parseInt(String(raw || ''), 10)
+          if (Number.isFinite(parsed) && parsed >= 0) retryAfterSeconds = parsed
+        }
+      }
+
       let message = data?.message ?? data?.title ?? data?.detail
       if (!message && data?.errors && typeof data.errors === 'object') {
         const firstKey = Object.keys(data.errors)[0]
@@ -74,24 +88,50 @@ async function request(method, path, { body, headers = {}, timeout = DEFAULT_TIM
       }
       if (!message) message = `Request failed (${response.status})`
 
-      // 401 means our token is expired or invalid — clear auth state and force re-login
-      if (response.status === 401 && !options?.skipAuth) {
+      // 401 usually means token/session invalid; some flows (e.g. Google link popup) should handle it inline.
+      if (response.status === 401 && !skipAuth && redirectOnUnauthorized) {
         try { authService.logout() } catch { /* ignore */ }
         if (typeof window !== 'undefined' && !window.location.pathname.includes('/login')) {
           window.location.href = '/login'
         }
       }
 
-      return { ok: false, status: response.status, data, message }
+      return {
+        ok: false,
+        status: response.status,
+        data,
+        message,
+        ...(retryAfterSeconds != null ? { retryAfterSeconds } : {}),
+      }
     }
 
     return { ok: true, status: response.status, data }
+  }
+
+  try {
+    const result = await executeRequest(url)
+    clearTimeout(timeoutId)
+    return result
   } catch (err) {
+    const isAbort = err?.name === 'AbortError'
+    const isNetworkFailure = !err?.message || err.message === 'Failed to fetch' || err.message === 'NetworkError when attempting to fetch resource.'
+
+    // Dev resilience: if direct absolute-backend call fails (often CORS/origin mismatch),
+    // retry once via same-origin /api so Vite proxy can forward the request.
+    if (!isAbort && isNetworkFailure && !path.startsWith('http') && typeof window !== 'undefined' && BASE_URL) {
+      try {
+        const proxied = await executeRequest(fallbackUrl)
+        clearTimeout(timeoutId)
+        return proxied
+      } catch {
+        // fall through to original error mapping
+      }
+    }
+
     clearTimeout(timeoutId)
     if (err.name === 'AbortError') {
       return { ok: false, status: 0, message: 'Request timeout.' }
     }
-    const isNetworkFailure = !err.message || err.message === 'Failed to fetch' || err.message === 'NetworkError when attempting to fetch resource.'
     const hint = isNetworkFailure
       ? ` Cannot reach the server. Make sure the backend is running (e.g. start IT15_Backend at ${BASE_URL || window.location.origin}).`
       : ''

@@ -28,19 +28,8 @@ import { managerApi } from '../../../services/managerApi'
 import { paymongoService } from '../../../services/paymongoService'
 import { notifySaleCompleted } from '../../../hooks/useDashboardRefresh'
 import { useNavigate } from 'react-router-dom'
+import { formatPhoneInput, getPhoneError } from '../../../utils/phoneUtils'
 import '../../admin/admin-ui.css'
-
-function mapApiProductToPos(r) {
-  const category = r.category_name || ''
-  return {
-    product_id: r.product_id,
-    product_name: r.product_name || '',
-    selling_price: Number(r.selling_price) || 0,
-    category,
-    brand: r.brand_name || '',
-    stock: Number(r.current_stock) ?? 0,
-  }
-}
 
 // --- Receipt Modal: shown after every successful payment ---
 function ReceiptModal({ receipt, onClose }) {
@@ -355,12 +344,27 @@ function PaymentModal({ isOpen, onClose, total, onConfirm, isSubmitting = false,
                   <label style={{ fontSize: '0.8rem', color: 'rgba(255,255,255,0.6)' }}>GCash Mobile Number</label>
                   <input
                     type="tel"
+                    inputMode="numeric"
+                    maxLength={11}
                     value={gcashNumber}
-                    onChange={(e) => setGcashNumber(e.target.value)}
+                    onChange={(e) => {
+                      const formatted = formatPhoneInput(e.target.value)
+                      setGcashNumber(formatted)
+                    }}
                     className="admin-input"
-                    placeholder="09XXXXXXXXX"
+                    placeholder="09171234567 (11 digits)"
                     style={{ marginTop: 6 }}
                   />
+                  {gcashNumber && gcashNumber.length < 11 && (
+                    <div style={{ fontSize: '0.7rem', color: 'rgba(255,200,100,0.8)', marginTop: 4 }}>
+                      {11 - gcashNumber.length} more digit{11 - gcashNumber.length !== 1 ? 's' : ''} needed
+                    </div>
+                  )}
+                  {gcashNumber && gcashNumber.length === 11 && !gcashNumber.startsWith('09') && (
+                    <div style={{ fontSize: '0.7rem', color: 'rgba(255,100,100,0.8)', marginTop: 4 }}>
+                      Must start with 09
+                    </div>
+                  )}
                 </div>
                 <ul style={{ margin: '0 0 0 18px', padding: 0, fontSize: '0.75rem', color: 'rgba(255,255,255,0.6)' }}>
                   <li>When the new window opens, use the PayMongo sandbox controls to authorize the test payment.</li>
@@ -542,7 +546,7 @@ export function POSModule() {
                 selling_price: Number(r.selling_price) || 0,
                 category: r.category_name || '',
                 brand: r.brand_name || '',
-                stock: Number(r.current_stock) ?? 0,
+                stock: Number(r.current_stock) || 0,
                 image_url: r.image_url || null,
               }))
           : []

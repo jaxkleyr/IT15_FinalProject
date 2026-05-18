@@ -35,6 +35,7 @@ import '../admin-ui.css'
 import { uploadImageToCloudinary } from '../../../services/cloudinaryService'
 
 import { TABLE_PAGE_SIZE } from './_shared'
+import { toLocalDateString } from '../../../utils/dateUtils'
 
 const defaultCreateAdminForm = () => ({
   lastname: '',
@@ -92,7 +93,7 @@ export function UserTableModule({
    
   const getDefaultTableRange = () => {
     const now = new Date()
-    const start = new Date(now.getFullYear(), now.getMonth(), 1)
+    const start = new Date(now.getFullYear(), 0, 1)
     return { start, end: now }
   }
    
@@ -147,7 +148,7 @@ export function UserTableModule({
       if (!dateStr) return true
       const itemDate = new Date(dateStr)
       if (isNaN(itemDate.getTime())) return true
-      const d = itemDate.toISOString().slice(0, 10)
+      const d = toLocalDateString(itemDate)
       if (appliedDateFrom && d < appliedDateFrom) return false
       if (appliedDateTo && d > appliedDateTo) return false
       return true
@@ -370,8 +371,8 @@ export function UserTableModule({
      }
    
   const applyTableFilters = () => {
-    setAppliedDateFrom(tableDateRange.start ? tableDateRange.start.toISOString().slice(0, 10) : '')
-    setAppliedDateTo(tableDateRange.end ? tableDateRange.end.toISOString().slice(0, 10) : '')
+    setAppliedDateFrom(tableDateRange.start ? toLocalDateString(tableDateRange.start) : '')
+    setAppliedDateTo(tableDateRange.end ? toLocalDateString(tableDateRange.end) : '')
   }
    
   const resetTableDate = () => {
@@ -461,8 +462,8 @@ export function UserTableModule({
                     value={tableDateRange}
                     onChange={(range) => {
                       setTableDateRange(range)
-                      setAppliedDateFrom(range.start ? range.start.toISOString().slice(0, 10) : '')
-                      setAppliedDateTo(range.end ? range.end.toISOString().slice(0, 10) : '')
+                      setAppliedDateFrom(range.start ? toLocalDateString(range.start) : '')
+                      setAppliedDateTo(range.end ? toLocalDateString(range.end) : '')
                     }}
                     onApply={applyTableFilters}
                   />
@@ -539,7 +540,7 @@ export function UserTableModule({
                             </div>
                             <div>
                               <div className="admin-table-name">{item.name || item.req}</div>
-                              <div className="admin-table-muted">{item.email || item.store || item.user}</div>
+                              <div className="admin-table-muted">#{(page - 1) * TABLE_PAGE_SIZE + idx + 1}</div>
                             </div>
                           </div>
                         )}

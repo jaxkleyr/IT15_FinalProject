@@ -33,9 +33,7 @@ public class GlobalExceptionMiddleware
             var body = JsonSerializer.Serialize(new
             {
                 message = "An error occurred. Please try again later.",
-                detail = ex.Message,
-                inner = ex.InnerException?.Message,
-                path = context.Request.Path.Value,
+                traceId = context.TraceIdentifier,
             });
             await context.Response.WriteAsync(body).ConfigureAwait(false);
         }

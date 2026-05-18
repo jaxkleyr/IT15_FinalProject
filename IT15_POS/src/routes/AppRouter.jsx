@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { DashboardPage } from '../pages/DashboardPage'
 import { LoginPage } from '../pages/LoginPage'
+import { ForgotPasswordPage } from '../pages/ForgotPasswordPage'
 import { RegisterPage } from '../pages/RegisterPage'
 import { AdminApp } from '../pages/admin/AdminApp'
 import { CashierApp } from '../pages/cashier/CashierApp'
@@ -16,33 +17,24 @@ import { OwnerProtectedRoute } from './OwnerProtectedRoute'
 import { AccountingProtectedRoute } from './AccountingProtectedRoute'
 
 export function AppRouter() {
+  // Check if this is a fresh app load (not a navigation within the app)
+  const isInitialLoad = !window.sessionStorage.getItem('app_initialized')
+  
+  // Mark app as initialized for this browser session
+  if (isInitialLoad) {
+    window.sessionStorage.setItem('app_initialized', 'true')
+    // Clear any stale auth data on fresh app load
+    authService.logout()
+  }
+
   return (
     <Routes>
-      {/* Root: redirect authenticated users by role (superadmin→admin, owner→owner, manager, accounting, cashier→respective dashboards) */}
-      <Route
-        path="/"
-        element={
-          authService.isAuthenticated() ? (
-            authService.isAdmin() ? (
-              <Navigate to="/admin/dashboard" replace />
-            ) : authService.isOwner() ? (
-              <Navigate to="/owner/dashboard" replace />
-            ) : authService.isManager() ? (
-              <Navigate to="/manager/dashboard" replace />
-            ) : authService.isAccounting() ? (
-              <Navigate to="/accounting/dashboard" replace />
-            ) : authService.isCashier() ? (
-              <Navigate to="/cashier/dashboard" replace />
-            ) : (
-              <Navigate to="/dashboard" replace />
-            )
-          ) : (
-            <Navigate to="/login" replace />
-          )
-        }
-      />
+      {/* Root: always redirect to login page */}
+      <Route path="/" element={<Navigate to="/login" replace />} />
 
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password" element={<ForgotPasswordPage />} />
       <Route path="/register" element={<RegisterPage />} />
 
       {/* /dashboard: redirect each role to their own dashboard so all roles stay connected to the right app */}

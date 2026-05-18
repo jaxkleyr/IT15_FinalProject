@@ -10,4 +10,6 @@ public class LoginRequest
 
     [Required(ErrorMessage = "Password is required")]
     public string Password { get; set; } = null!;
+
+    public string? CaptchaToken { get; set; }
 }

@@ -5,10 +5,11 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
 
 namespace IT15_Backend.Controllers;
 
-[Authorize]
+[Authorize(Policy = "StoreOrSuperAdmin")]
 [ApiController]
 [Route("api/permissionrequests")]
 public class PermissionRequestsController : ControllerBase
@@ -475,8 +476,10 @@ public class PermissionRequestsController : ControllerBase
         }
         catch (Microsoft.EntityFrameworkCore.DbUpdateException dbEx)
         {
-            var inner = dbEx.InnerException?.Message ?? dbEx.Message;
-            return StatusCode(StatusCodes.Status400BadRequest, new { message = $"Could not save changes: {inner}" });
+            // Do not expose DB internals to clients. Log server-side and return a safe message.
+            HttpContext.RequestServices.GetRequiredService<ILogger<PermissionRequestsController>>()
+                .LogWarning(dbEx, "Could not save permission request changes. RequestId={RequestId}", id);
+            return StatusCode(StatusCodes.Status400BadRequest, new { message = "Could not save changes." });
         }
         return Ok();
     }

@@ -11,11 +11,12 @@ import { exportTableToPdf } from '../../../utils/exportPdf'
 import { Loader2, ImageIcon, X } from 'lucide-react'
 import '../../admin/admin-ui.css'
 import { usePagination, PaginationBar } from '../../admin/Pagination'
+import { toLocalDateString } from '../../../utils/dateUtils'
 
 function toDateStr(d) {
   if (!d) return ''
   if (typeof d === 'string') return d.slice(0, 10)
-  return d.toISOString ? d.toISOString().slice(0, 10) : String(d).slice(0, 10)
+  return d.toISOString ? toLocalDateString(d) : String(d).slice(0, 10)
 }
 
 export function ExpenseReportsModule() {

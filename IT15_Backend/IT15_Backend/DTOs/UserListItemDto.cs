@@ -9,5 +9,8 @@ public class UserListItemDto
     public string Role { get; set; } = null!;
     public bool IsActive { get; set; }
     public string? ProfileImageUrl { get; set; }
+    public bool GoogleLinked { get; set; }
+    public string? GoogleEmail { get; set; }
+    public DateTime? GoogleLinkedAt { get; set; }
     public DateTime CreatedAt { get; set; }
 }

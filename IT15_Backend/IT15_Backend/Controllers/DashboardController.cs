@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace IT15_Backend.Controllers;
 
-[Authorize]
+[Authorize(Policy = "StoreOrSuperAdmin")]
 [ApiController]
 [Route("api/dashboard")]
 public class DashboardController : ControllerBase
@@ -28,6 +28,24 @@ public class DashboardController : ControllerBase
         CancellationToken cancellationToken = default)
     {
         var now = DateTime.UtcNow;
+
+        // Resolve companyId: prefer query param, fall back to X-Company-Id header (set from JWT by middleware)
+        var effectiveCompanyId = companyId;
+        if (!effectiveCompanyId.HasValue || effectiveCompanyId.Value <= 0)
+        {
+            if (Request.Headers.TryGetValue("X-Company-Id", out var headerCompanyId) &&
+                int.TryParse(headerCompanyId.ToString(), out var hcid) && hcid > 0)
+            {
+                effectiveCompanyId = hcid;
+            }
+        }
+
+        // Non-superadmin users MUST have a company context; block platform-wide access
+        var userRole = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? "";
+        if (!effectiveCompanyId.HasValue && !userRole.Equals("superadmin", StringComparison.OrdinalIgnoreCase))
+        {
+            return Forbid();
+        }
         // When from/to are provided, scope revenue to that range; otherwise default to current month.
         var rangeEnd = to.HasValue ? DateTime.SpecifyKind(to.Value.Date.AddDays(1), DateTimeKind.Utc) : now;
         var monthStart = from.HasValue
@@ -41,45 +59,31 @@ public class DashboardController : ControllerBase
         var monthStartDate = DateOnly.FromDateTime(monthStart);
         var lastMonthStartDate = DateOnly.FromDateTime(lastMonthStart);
 
-        if (companyId.HasValue && companyId.Value > 0)
+        if (effectiveCompanyId.HasValue && effectiveCompanyId.Value > 0)
         {
-            var cid = companyId.Value;
+            var cid = effectiveCompanyId.Value;
 
-            // This period's completed sales revenue
+            // Store-scoped revenue = POS sales ONLY (subscription cost is an expense, not income)
             var salesRevenue = await _db.Sales
                 .Where(s => s.CompanyId == cid && s.SaleDate >= monthStart && s.SaleDate < rangeEnd && s.Status == "completed")
                 .SumAsync(s => s.TotalAmount, cancellationToken)
                 .ConfigureAwait(false);
 
-            // All active subscriptions contribute to monthly recurring revenue
-            var subscriptionRevenue = await _db.Subscriptions
-                .AsNoTracking()
-                .Where(s => s.CompanyId == cid && s.Status == "active")
-                .Join(_db.SubscriptionPlans.AsNoTracking(), s => s.PlanId, p => p.PlanId, (s, p) => p.Price)
-                .SumAsync(cancellationToken)
-                .ConfigureAwait(false);
-
-            var monthlyRevenue = salesRevenue + subscriptionRevenue;
+            var monthlyRevenue = salesRevenue;
 
             var activeSubs = await _db.Subscriptions
-                .CountAsync(s => s.CompanyId == cid && s.Status == "active", cancellationToken)
+                .CountAsync(s => s.CompanyId == cid && (s.Status == "active" || s.Status == "trialing"), cancellationToken)
                 .ConfigureAwait(false);
 
             // Delta: new active subscriptions started this month
             var newSubsThisMonth = await _db.Subscriptions
-                .CountAsync(s => s.CompanyId == cid && s.Status == "active" && s.StartDate >= monthStartDate, cancellationToken)
+                .CountAsync(s => s.CompanyId == cid && (s.Status == "active" || s.Status == "trialing") && s.StartDate >= monthStartDate, cancellationToken)
                 .ConfigureAwait(false);
 
-            // Last period revenue for delta
+            // Last period sales revenue for delta comparison
             var lastMonthSales = await _db.Sales
                 .Where(s => s.CompanyId == cid && s.SaleDate >= lastMonthStart && s.SaleDate < monthStart && s.Status == "completed")
                 .SumAsync(s => s.TotalAmount, cancellationToken)
-                .ConfigureAwait(false);
-            var lastMonthSubRevenue = await _db.Subscriptions
-                .AsNoTracking()
-                .Where(s => s.CompanyId == cid && s.StartDate < monthStartDate && s.EndDate >= lastMonthStartDate)
-                .Join(_db.SubscriptionPlans.AsNoTracking(), s => s.PlanId, p => p.PlanId, (s, p) => p.Price)
-                .SumAsync(cancellationToken)
                 .ConfigureAwait(false);
 
             // Low stock: active products at or below minimum level
@@ -114,7 +118,7 @@ public class DashboardController : ControllerBase
                 SystemAlertsCount = lowStockCount + nearExpiryCount,
                 TotalStoresDelta = 0,
                 ActiveSubscriptionsDelta = newSubsThisMonth,
-                MonthlyRevenueDelta = monthlyRevenue - (lastMonthSales + lastMonthSubRevenue),
+                MonthlyRevenueDelta = monthlyRevenue - lastMonthSales,
                 LowStockCount = lowStockCount,
                 NearExpiryCount = nearExpiryCount,
                 PendingRequestsCount = pendingRequestsCount,
@@ -185,7 +189,26 @@ public class DashboardController : ControllerBase
     {
         var end = to ?? DateTime.UtcNow;
         var start = from ?? end.AddMonths(-6);
-        var cid = companyId.HasValue && companyId.Value > 0 ? companyId : null;
+
+        // Resolve companyId: prefer query param, fall back to X-Company-Id header (set from JWT by middleware)
+        var effectiveCompanyId = companyId;
+        if (!effectiveCompanyId.HasValue || effectiveCompanyId.Value <= 0)
+        {
+            if (Request.Headers.TryGetValue("X-Company-Id", out var headerCompanyId) &&
+                int.TryParse(headerCompanyId.ToString(), out var hcid) && hcid > 0)
+            {
+                effectiveCompanyId = hcid;
+            }
+        }
+
+        // Non-superadmin users MUST have a company context; block platform-wide access
+        var userRole = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? "";
+        if (!effectiveCompanyId.HasValue && !userRole.Equals("superadmin", StringComparison.OrdinalIgnoreCase))
+        {
+            return Forbid();
+        }
+
+        var cid = effectiveCompanyId.HasValue && effectiveCompanyId.Value > 0 ? effectiveCompanyId : null;
 
         var labels = new List<string>();
         var revenueSeries = new List<decimal>();
@@ -203,13 +226,17 @@ public class DashboardController : ControllerBase
                 var salesQuery = _db.Sales.Where(s => s.SaleDate >= dayStart && s.SaleDate < dayEnd && s.Status == "completed");
                 if (cid.HasValue) salesQuery = salesQuery.Where(s => s.CompanyId == cid.Value);
                 var salesRev = await salesQuery.SumAsync(s => s.TotalAmount, cancellationToken).ConfigureAwait(false);
-                var subQuery = _db.Subscriptions.AsNoTracking()
-                    .Where(s => s.Status == "active" && s.StartDate >= dayStartDate && s.StartDate < dayEndDate);
-                if (cid.HasValue) subQuery = subQuery.Where(s => s.CompanyId == cid.Value);
-                var subRev = await subQuery
-                    .Join(_db.SubscriptionPlans.AsNoTracking(), s => s.PlanId, p => p.PlanId, (s, p) => p.Price)
-                    .SumAsync(cancellationToken)
-                    .ConfigureAwait(false);
+                // Only include subscription revenue for platform-wide (superadmin) view
+                decimal subRev = 0;
+                if (!cid.HasValue)
+                {
+                    var subQuery = _db.Subscriptions.AsNoTracking()
+                        .Where(s => s.Status == "active" && s.StartDate >= dayStartDate && s.StartDate < dayEndDate);
+                    subRev = await subQuery
+                        .Join(_db.SubscriptionPlans.AsNoTracking(), s => s.PlanId, p => p.PlanId, (s, p) => p.Price)
+                        .SumAsync(cancellationToken)
+                        .ConfigureAwait(false);
+                }
                 revenueSeries.Add(salesRev + subRev);
                 if (cid.HasValue)
                     signupSeries.Add(0);
@@ -228,13 +255,17 @@ public class DashboardController : ControllerBase
                 var salesQuery = _db.Sales.Where(s => s.SaleDate >= m && s.SaleDate < monthEnd && s.Status == "completed");
                 if (cid.HasValue) salesQuery = salesQuery.Where(s => s.CompanyId == cid.Value);
                 var salesRev = await salesQuery.SumAsync(s => s.TotalAmount, cancellationToken).ConfigureAwait(false);
-                var subQuery = _db.Subscriptions.AsNoTracking()
-                    .Where(s => s.Status == "active" && s.StartDate >= mDate && s.StartDate < monthEndDate);
-                if (cid.HasValue) subQuery = subQuery.Where(s => s.CompanyId == cid.Value);
-                var subRev = await subQuery
-                    .Join(_db.SubscriptionPlans.AsNoTracking(), s => s.PlanId, p => p.PlanId, (s, p) => p.Price)
-                    .SumAsync(cancellationToken)
-                    .ConfigureAwait(false);
+                // Only include subscription revenue for platform-wide (superadmin) view
+                decimal subRev = 0;
+                if (!cid.HasValue)
+                {
+                    var subQuery = _db.Subscriptions.AsNoTracking()
+                        .Where(s => s.Status == "active" && s.StartDate >= mDate && s.StartDate < monthEndDate);
+                    subRev = await subQuery
+                        .Join(_db.SubscriptionPlans.AsNoTracking(), s => s.PlanId, p => p.PlanId, (s, p) => p.Price)
+                        .SumAsync(cancellationToken)
+                        .ConfigureAwait(false);
+                }
                 revenueSeries.Add(salesRev + subRev);
                 if (cid.HasValue)
                     signupSeries.Add(0);

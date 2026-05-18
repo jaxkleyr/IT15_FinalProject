@@ -16,6 +16,7 @@ import { managerApi } from '../../../services/managerApi'
 import { useManagerToast } from '../../../contexts/ManagerToastContext'
 import { useDashboardRefresh, POS_SALE_COMPLETED_EVENT } from '../../../hooks/useDashboardRefresh'
 import '../../admin/admin-ui.css'
+import { toLocalDateString } from '../../../utils/dateUtils'
 
 export function ManagerDashboardModule() {
   const { showError } = useManagerToast()
@@ -30,15 +31,15 @@ export function ManagerDashboardModule() {
 
   const getDefaultRange = () => {
     const now = new Date()
-    const start = new Date(now.getFullYear(), now.getMonth(), 1)
+    const start = new Date(now.getFullYear(), 0, 1)
     return { start, end: now }
   }
   const [dateRange, setDateRange] = useState(() => getDefaultRange())
   const [appliedRange, setAppliedRange] = useState(() => {
     const def = getDefaultRange()
     return {
-      from: def.start.toISOString().slice(0, 10),
-      to: def.end.toISOString().slice(0, 10),
+      from: toLocalDateString(def.start),
+      to: toLocalDateString(def.end),
     }
   })
 
@@ -64,8 +65,8 @@ export function ManagerDashboardModule() {
   const applyFilters = (range) => {
     const r = range || dateRange
     setAppliedRange({
-      from: r.start ? r.start.toISOString().slice(0, 10) : '',
-      to: r.end ? r.end.toISOString().slice(0, 10) : '',
+      from: r.start ? toLocalDateString(r.start) : '',
+      to: r.end ? toLocalDateString(r.end) : '',
     })
   }
 
@@ -73,8 +74,8 @@ export function ManagerDashboardModule() {
     const def = getDefaultRange()
     setDateRange(def)
     setAppliedRange({
-      from: def.start.toISOString().slice(0, 10),
-      to: def.end.toISOString().slice(0, 10),
+      from: toLocalDateString(def.start),
+      to: toLocalDateString(def.end),
     })
   }
 

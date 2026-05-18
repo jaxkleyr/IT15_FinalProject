@@ -95,7 +95,7 @@ export function CashierAuditLogModule() {
               ) : (
                 paged.map((log) => (
                   <tr key={log.audit_log_id ?? log.auditLogId ?? log.created_at ?? log.details}>
-                    <td className="admin-table-cell" style={{ fontFamily: 'monospace', fontSize: 13, color: 'var(--muted, rgba(255,255,255,0.5))' }}>{formatTs(log.created_at)}</td>
+                    <td className="admin-audit-ts">{formatTs(log.created_at)}</td>
                     <td className="admin-table-cell" style={{ color: 'var(--accent, rgba(167,139,250,0.95))', fontWeight: 600 }}>{log.module_name ?? '—'}</td>
                     <td className="admin-table-cell">{log.action_type ?? '—'}</td>
                     <td className="admin-table-cell">{log.details ?? '—'}</td>

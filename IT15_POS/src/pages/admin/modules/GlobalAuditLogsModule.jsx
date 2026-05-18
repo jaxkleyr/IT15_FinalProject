@@ -23,6 +23,7 @@ import { poseraApiService } from '../../../services/poseraApiService'
 import { authService } from '../../../services/authService'
 import { exportTableToPdf } from '../../../utils/exportPdf'
 import '../admin-ui.css'
+import { toLocalDateString } from '../../../utils/dateUtils'
 
 function mapLogFromApi(a) {
   const ts = a.createdAt ? new Date(a.createdAt).toISOString().slice(0, 16).replace('T', ' ') : ''
@@ -44,7 +45,7 @@ function mapLogFromApi(a) {
 export function GlobalAuditLogsModule({ type = 'system' }) {
   const getDefaultAuditRange = () => {
     const now = new Date()
-    const start = new Date(now.getFullYear(), now.getMonth(), 1)
+    const start = new Date(now.getFullYear(), 0, 1)
     return { start, end: now }
   }
   const [dateRange, setDateRange] = useState(() => getDefaultAuditRange())
@@ -158,12 +159,12 @@ export function GlobalAuditLogsModule({ type = 'system' }) {
                       value={dateRange}
                       onChange={(range) => {
                         setDateRange(range)
-                        if (range.start) setAppliedDateFrom(range.start.toISOString().slice(0, 10))
-                        if (range.end) setAppliedDateTo(range.end.toISOString().slice(0, 10))
+                        if (range.start) setAppliedDateFrom(toLocalDateString(range.start))
+                        if (range.end) setAppliedDateTo(toLocalDateString(range.end))
                       }}
                       onApply={() => {
-                        if (dateRange.start) setAppliedDateFrom(dateRange.start.toISOString().slice(0, 10))
-                        if (dateRange.end) setAppliedDateTo(dateRange.end.toISOString().slice(0, 10))
+                        if (dateRange.start) setAppliedDateFrom(toLocalDateString(dateRange.start))
+                        if (dateRange.end) setAppliedDateTo(toLocalDateString(dateRange.end))
                         setTimeout(fetchLogs, 0)
                       }}
                       placeholder="Select date range"
@@ -268,7 +269,7 @@ export function GlobalAuditLogsModule({ type = 'system' }) {
                     <td><span className="admin-table-cell">{type === 'personal' ? 'You' : log.user}</span></td>
                     {type === 'system' && <td><span className="admin-table-cell">{log.companyName}</span></td>}
                     <td><span className="admin-table-cell">{log.entity}</span></td>
-                    <td><span className="admin-table-cell">{formatTsDDMMYYYY(log.ts)}</span></td>
+                    <td><span className="admin-audit-ts">{formatTsDDMMYYYY(log.ts)}</span></td>
                     <td>
                       <div className="admin-table-actions">
                         <IconButton icon={FileSearch} title="View" onClick={() => setViewingLog(log)} className="admin-btn-view" />

@@ -7,6 +7,7 @@
 
 import { poseraApiService } from './poseraApiService'
 import { authService } from './authService'
+import { toLocalDateString } from '../utils/dateUtils'
 
 function getCompanyId() {
   return authService.getCompanyId()
@@ -20,7 +21,7 @@ function qs(params) {
 /** Normalize date to YYYY-MM-DD for API query params (backend expects this, not Date.toString()) */
 function toDateOnly(d) {
   if (d == null) return null
-  if (d instanceof Date) return d.toISOString().slice(0, 10)
+  if (d instanceof Date) return toLocalDateString(d)
   if (typeof d === 'string') return d.slice(0, 10)
   return d
 }

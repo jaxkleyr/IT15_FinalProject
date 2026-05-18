@@ -21,6 +21,7 @@ const PRESETS = [
   { id: 'last30', label: 'Last 30 Days' },
   { id: 'thisMonth', label: 'This Month' },
   { id: 'lastMonth', label: 'Last Month' },
+  { id: 'thisYear', label: 'This Year' },
   { id: 'custom', label: 'Custom Range' },
 ]
 
@@ -47,14 +48,12 @@ function getPresetRange(presetId) {
       break
     case 'last7':
       end = new Date(today)
-      end.setDate(end.getDate() - 1)
-      start = new Date(end)
+      start = new Date(today)
       start.setDate(start.getDate() - 6)
       break
     case 'last30':
       end = new Date(today)
-      end.setDate(end.getDate() - 1)
-      start = new Date(end)
+      start = new Date(today)
       start.setDate(start.getDate() - 29)
       break
     case 'thisMonth':
@@ -65,9 +64,13 @@ function getPresetRange(presetId) {
       start = new Date(today.getFullYear(), today.getMonth() - 1, 1)
       end = new Date(today.getFullYear(), today.getMonth(), 0)
       break
+    case 'thisYear':
+      start = new Date(today.getFullYear(), 0, 1)
+      end = new Date(today)
+      break
     default:
-      start = new Date(today.getFullYear(), today.getMonth() - 1, 19)
-      end = new Date(today.getFullYear(), today.getMonth(), 25)
+      start = new Date(today.getFullYear(), today.getMonth() - 6, 1)
+      end = new Date(today)
   }
   return { start, end }
 }

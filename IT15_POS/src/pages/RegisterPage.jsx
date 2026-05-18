@@ -14,6 +14,7 @@ import { validationService } from '../services/validationService'
 import { activityLogger } from '../services/activityLogger'
 import { poseraApiService } from '../services/poseraApiService'
 import { uploadImageToCloudinary } from '../services/cloudinaryService'
+import { formatPhoneInput, getPhoneError } from '../utils/phoneUtils'
 
 // ── Reuse login page visual styles for layout/inputs ──
 import './LoginPage.css'
@@ -296,8 +297,10 @@ export function RegisterPage() {
         ? 'Enter a valid business email address.'
         : ''
 
-  // Phone is optional, so we don't show an error for it
-  const phoneError = ''
+  // Phone is optional, but if provided must be valid
+  const phoneError = !touched.phone || !phone.trim() 
+    ? '' 
+    : getPhoneError(phone, false)
 
   const ownerNameError =
     !touched.ownerName || ownerName.trim().length > 0 ? '' : 'Contact person is required.'
@@ -760,7 +763,12 @@ export function RegisterPage() {
                       placeholder="e.g. Jane Dela Cruz"
                       value={ownerName}
                       onChange={(e) => {
-                        setOwnerName(e.target.value)
+                        // Only allow letters, spaces, hyphens, and periods
+                        const value = e.target.value
+                        const filtered = value.replace(/[^a-zA-Z\s\-\.]/g, '')
+                        // Auto-capitalize first letter of each word
+                        const capitalized = filtered.replace(/\b\w/g, (char) => char.toUpperCase())
+                        setOwnerName(capitalized)
                         setMessage('')
                         setMessageKind('')
                       }}
@@ -777,16 +785,23 @@ export function RegisterPage() {
                       className={`field-input ${touched.phone && phoneError ? 'invalid' : ''}`}
                       type="tel"
                       autoComplete="tel"
-                      inputMode="tel"
-                      maxLength={20}
-                      placeholder="e.g. +63 917 123 4567"
+                      inputMode="numeric"
+                      maxLength={11}
+                      placeholder="09171234567 (11 digits)"
                       value={phone}
                       onChange={(e) => {
-                        setPhone(e.target.value)
+                        // Only allow digits, max 11 characters
+                        const formatted = formatPhoneInput(e.target.value)
+                        setPhone(formatted)
                         setMessage('')
                         setMessageKind('')
                       }}
+                      onBlur={() => setTouched((t) => ({ ...t, phone: true }))}
                     />
+                    {phoneError && <div className="field-error">{phoneError}</div>}
+                    {!phoneError && phone.length > 0 && phone.length < 11 && (
+                      <div className="field-hint">{11 - phone.length} more digit{11 - phone.length !== 1 ? 's' : ''} needed</div>
+                    )}
                   </label>
 
                   <label className="field">
@@ -828,7 +843,10 @@ export function RegisterPage() {
                       placeholder="Registered business name as it should appear in reports"
                       value={storeName}
                       onChange={(e) => {
-                        setStoreName(e.target.value)
+                        const value = e.target.value
+                        // Auto-capitalize first letter
+                        const capitalized = value.charAt(0).toUpperCase() + value.slice(1)
+                        setStoreName(capitalized)
                         setMessage('')
                         setMessageKind('')
                       }}
@@ -861,7 +879,12 @@ export function RegisterPage() {
                       maxLength={60}
                       placeholder="Street / Building / Unit"
                       value={street}
-                      onChange={(e) => setStreet(e.target.value)}
+                      onChange={(e) => {
+                        const value = e.target.value
+                        // Auto-capitalize first letter
+                        const capitalized = value.charAt(0).toUpperCase() + value.slice(1)
+                        setStreet(capitalized)
+                      }}
                     />
                   </label>
 
@@ -1006,10 +1029,16 @@ export function RegisterPage() {
                       className="field-input"
                       type="text"
                       autoComplete="postal-code"
-                      maxLength={20}
+                      inputMode="numeric"
+                      maxLength={10}
                       placeholder="e.g. 1100"
                       value={zipCode}
-                      onChange={(e) => setZipCode(e.target.value)}
+                      onChange={(e) => {
+                        // Only allow numbers
+                        const value = e.target.value
+                        const filtered = value.replace(/[^0-9]/g, '')
+                        setZipCode(filtered)
+                      }}
                     />
                   </label>
                 </div>
@@ -1021,19 +1050,26 @@ export function RegisterPage() {
                 </p>
                 <div className="panel-section">
                   <label className="field">
-                    <span className="field-label">Store contact number</span>
+                    <span className="field-label">Store contact number (optional)</span>
                     <input
                       id="register-store-contact-number"
                       name="storeContactNumber"
                       className="field-input"
                       type="tel"
                       autoComplete="off"
-                      inputMode="tel"
-                      maxLength={20}
-                      placeholder="e.g. +63 2 8123 4567"
+                      inputMode="numeric"
+                      maxLength={11}
+                      placeholder="09171234567 (11 digits)"
                       value={storeContactNumber}
-                      onChange={(e) => setStoreContactNumber(e.target.value)}
+                      onChange={(e) => {
+                        // Only allow digits, max 11 characters
+                        const formatted = formatPhoneInput(e.target.value)
+                        setStoreContactNumber(formatted)
+                      }}
                     />
+                    {storeContactNumber.length > 0 && storeContactNumber.length < 11 && (
+                      <div className="field-hint">{11 - storeContactNumber.length} more digit{11 - storeContactNumber.length !== 1 ? 's' : ''} needed</div>
+                    )}
                   </label>
                   <label className="field">
                     <span className="field-label">Store email</span>
@@ -1094,7 +1130,12 @@ export function RegisterPage() {
                       type="text"
                       placeholder="Overrides store name on receipts"
                       value={receiptDisplayName}
-                      onChange={(e) => setReceiptDisplayName(e.target.value)}
+                      onChange={(e) => {
+                        const value = e.target.value
+                        // Auto-capitalize first letter
+                        const capitalized = value.charAt(0).toUpperCase() + value.slice(1)
+                        setReceiptDisplayName(capitalized)
+                      }}
                     />
                   </label>
                 </div>

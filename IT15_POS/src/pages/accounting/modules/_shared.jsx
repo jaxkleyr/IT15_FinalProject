@@ -153,7 +153,7 @@ function useTableToolbar(statusOptions = ['All'], periodOpts = null, defaultPeri
   // Compute initial date range (first day of current month to today)
   const getDefaultRange = () => {
     const now = new Date()
-    const start = new Date(now.getFullYear(), now.getMonth(), 1)
+    const start = new Date(now.getFullYear(), 0, 1)
     return { start, end: now }
   }
 

@@ -11,11 +11,12 @@ import { managerApi } from '../../../services/managerApi'
 import { exportTableToPdf } from '../../../utils/exportPdf'
 import { Loader2 } from 'lucide-react'
 import '../../admin/admin-ui.css'
+import { toLocalDateString } from '../../../utils/dateUtils'
 
 function toDateStr(d) {
   if (!d) return ''
   if (typeof d === 'string') return d.slice(0, 10)
-  return d.toISOString ? d.toISOString().slice(0, 10) : String(d).slice(0, 10)
+  return d.toISOString ? toLocalDateString(d) : String(d).slice(0, 10)
 }
 
 export function ProfitLossModule() {

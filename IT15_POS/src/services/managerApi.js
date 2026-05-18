@@ -5,6 +5,7 @@
  */
 import { authService } from './authService'
 import { poseraApiService } from './poseraApiService'
+import { toLocalDateString } from '../utils/dateUtils'
 
 function qs(params) {
   const cid = authService.getCompanyId()
@@ -507,7 +508,7 @@ export const managerApi = {
         amount,
         description: t.description,
         justification: t.justification || '',
-        date: created ? created.toISOString().slice(0, 10) : '',
+        date: created ? toLocalDateString(created) : '',
         time: created ? created.toLocaleTimeString() : '',
         authorizedBy: t.authorizedBy || t.authorized_by || '—',
         status: t.status ? (t.status.charAt(0).toUpperCase() + t.status.slice(1).toLowerCase()) : 'Approved',
@@ -548,7 +549,7 @@ export const managerApi = {
     const list = Array.isArray(data) ? data : []
     return list.map((p) => {
       const created = p.created_at ? new Date(p.created_at) : null
-      const date = p.date || (created ? created.toISOString().slice(0, 10) : '')
+      const date = p.date || (created ? toLocalDateString(created) : '')
       const amountNumber = Number(p.amount) || 0
       const amount = `₱${amountNumber.toLocaleString('en-PH', { minimumFractionDigits: 2 })}`
       const rawStatus = p.status || 'pending'
@@ -606,7 +607,7 @@ export const managerApi = {
 
   getDashboard: async (from, to, period) => {
     const todayDate = to ? (typeof to === 'string' ? new Date(to) : new Date(to)) : new Date()
-    const today = todayDate.toISOString().slice(0, 10)
+    const today = toLocalDateString(todayDate)
     const fromTx = typeof from === 'string' && from ? from : today
     const toTx = typeof to === 'string' && to ? to : today
     const defaultMovementsFrom = new Date(todayDate.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)

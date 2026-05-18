@@ -15,6 +15,7 @@ import { exportTableToPdf } from '../../../utils/exportPdf'
 import { useDashboardRefresh } from '../../../hooks/useDashboardRefresh'
 import '../admin-ui.css'
 import '../Reports.css'
+import { toLocalDateString } from '../../../utils/dateUtils'
 
 // Report type to display title mapping
 const REPORT_TITLES = {
@@ -25,7 +26,7 @@ const REPORT_TITLES = {
 
 const getDefaultRange = () => {
   const now = new Date()
-  return { start: new Date(now.getFullYear(), now.getMonth(), 1), end: now }
+  return { start: new Date(now.getFullYear(), 0, 1), end: now }
 }
 
 /* ----------------------------------------------------------
@@ -49,8 +50,8 @@ export function ReportsModule({ type: reportTypeProp = 'rep-financial' }) {
   const chartRefFinancial = useRef(null)
   const chartRefGrowth = useRef(null)
 
-  const from = dateRange.start ? dateRange.start.toISOString().slice(0, 10) : ''
-  const to = dateRange.end ? dateRange.end.toISOString().slice(0, 10) : ''
+  const from = dateRange.start ? toLocalDateString(dateRange.start) : ''
+  const to = dateRange.end ? toLocalDateString(dateRange.end) : ''
 
   const resetFilters = () => {
     setDateRange(getDefaultRange())

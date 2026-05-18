@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace IT15_Backend.Controllers;
 
-[Authorize]
+[Authorize(Policy = "StoreOrSuperAdmin")]
 [ApiController]
 [Route("api/manager")]
 public class ManagerController : ControllerBase
@@ -106,6 +106,8 @@ public class ManagerController : ControllerBase
         var cid = await GetCompanyIdForReportsAsync(cancellationToken);
         if (!cid.HasValue) return BadRequest(new { message = "Company is required." });
         if (request == null) return BadRequest(new { message = "Body is required." });
+        if (request.ProductId <= 0) return BadRequest(new { message = "ProductId is required." });
+        if (request.QuantityChange == 0) return BadRequest(new { message = "Quantity change must not be zero." });
 
         var product = await _db.Products
             .FirstOrDefaultAsync(p => p.ProductId == request.ProductId && p.CompanyId == cid, cancellationToken)
@@ -193,6 +195,9 @@ public class ManagerController : ControllerBase
         var cid = GetCompanyId();
         if (!cid.HasValue) return BadRequest(new { message = "Company is required." });
         if (request == null) return BadRequest(new { message = "Body is required." });
+        if (string.IsNullOrWhiteSpace(request.ProductName)) return BadRequest(new { message = "Product name is required." });
+        if (request.RequestedPrice <= 0) return BadRequest(new { message = "Requested price must be greater than zero." });
+        if (request.CurrentPrice < 0) return BadRequest(new { message = "Current price must not be negative." });
 
         int? productId = null;
         var productName = (request.ProductName ?? "").Trim();
@@ -244,7 +249,9 @@ public class ManagerController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult> ApprovePriceRequest(int id, CancellationToken cancellationToken = default)
     {
-        var pr = await _db.PermissionRequests.FirstOrDefaultAsync(pr => pr.RequestId == id && (pr.RequestType == "PRICE_CHANGE" || pr.RequestType == "price_change"), cancellationToken).ConfigureAwait(false);
+        var cid = GetCompanyId();
+        if (!cid.HasValue) return BadRequest(new { message = "Company is required." });
+        var pr = await _db.PermissionRequests.FirstOrDefaultAsync(pr => pr.RequestId == id && pr.CompanyId == cid && (pr.RequestType == "PRICE_CHANGE" || pr.RequestType == "price_change"), cancellationToken).ConfigureAwait(false);
         if (pr == null) return NotFound();
         if (!string.IsNullOrEmpty(pr.Notes))
         {
@@ -275,7 +282,9 @@ public class ManagerController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult> RejectPriceRequest(int id, CancellationToken cancellationToken = default)
     {
-        var pr = await _db.PermissionRequests.FirstOrDefaultAsync(pr => pr.RequestId == id && (pr.RequestType == "PRICE_CHANGE" || pr.RequestType == "price_change"), cancellationToken).ConfigureAwait(false);
+        var cid = GetCompanyId();
+        if (!cid.HasValue) return BadRequest(new { message = "Company is required." });
+        var pr = await _db.PermissionRequests.FirstOrDefaultAsync(pr => pr.RequestId == id && pr.CompanyId == cid && (pr.RequestType == "PRICE_CHANGE" || pr.RequestType == "price_change"), cancellationToken).ConfigureAwait(false);
         if (pr == null) return NotFound();
         pr.Status = "rejected";
         await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
@@ -342,6 +351,9 @@ public class ManagerController : ControllerBase
         var cid = GetCompanyId();
         if (!cid.HasValue) return BadRequest(new { message = "Company is required." });
         if (request == null) return BadRequest(new { message = "Body is required." });
+        if (string.IsNullOrWhiteSpace(request.ProductName)) return BadRequest(new { message = "Product name is required." });
+        if (request.RequestedPrice <= 0) return BadRequest(new { message = "Requested price must be greater than zero." });
+        if (request.CurrentPrice < 0) return BadRequest(new { message = "Current price must not be negative." });
 
         int? productId = null;
         var productName = (request.ProductName ?? "").Trim();
@@ -392,7 +404,9 @@ public class ManagerController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult> ApproveDiscountRequest(int id, CancellationToken cancellationToken = default)
     {
-        var pr = await _db.PermissionRequests.FirstOrDefaultAsync(pr => pr.RequestId == id && (pr.RequestType == "discount_request" || pr.RequestType == "DISCOUNT_REQUEST"), cancellationToken).ConfigureAwait(false);
+        var cid = GetCompanyId();
+        if (!cid.HasValue) return BadRequest(new { message = "Company is required." });
+        var pr = await _db.PermissionRequests.FirstOrDefaultAsync(pr => pr.RequestId == id && pr.CompanyId == cid && (pr.RequestType == "discount_request" || pr.RequestType == "DISCOUNT_REQUEST"), cancellationToken).ConfigureAwait(false);
         if (pr == null) return NotFound();
         if (!string.IsNullOrEmpty(pr.Notes))
         {
@@ -423,7 +437,9 @@ public class ManagerController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult> RejectDiscountRequest(int id, CancellationToken cancellationToken = default)
     {
-        var pr = await _db.PermissionRequests.FirstOrDefaultAsync(pr => pr.RequestId == id && (pr.RequestType == "discount_request" || pr.RequestType == "DISCOUNT_REQUEST"), cancellationToken).ConfigureAwait(false);
+        var cid = GetCompanyId();
+        if (!cid.HasValue) return BadRequest(new { message = "Company is required." });
+        var pr = await _db.PermissionRequests.FirstOrDefaultAsync(pr => pr.RequestId == id && pr.CompanyId == cid && (pr.RequestType == "discount_request" || pr.RequestType == "DISCOUNT_REQUEST"), cancellationToken).ConfigureAwait(false);
         if (pr == null) return NotFound();
         pr.Status = "rejected";
         await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
@@ -592,6 +608,7 @@ public class ManagerController : ControllerBase
         var cid = await GetCompanyIdForReportsAsync(cancellationToken);
         if (!cid.HasValue) return BadRequest(new { message = "Company is required." });
         if (request == null) return BadRequest(new { message = "Body is required." });
+        if (string.IsNullOrWhiteSpace(request.SupplierName)) return BadRequest(new { message = "Supplier name is required." });
         var userId = GetUserId() ?? 1;
 
         _db.SupplierRequests.Add(new SupplierRequest
@@ -699,6 +716,8 @@ public class ManagerController : ControllerBase
         var cid = GetCompanyId();
         if (!cid.HasValue) return BadRequest(new { message = "Company is required." });
         if (request == null) return BadRequest(new { message = "Body is required." });
+        if (request.SaleId <= 0) return BadRequest(new { message = "Sale ID is required." });
+        if (request.Amount <= 0) return BadRequest(new { message = "Refund amount must be greater than zero." });
 
         var sale = await _db.Sales.FirstOrDefaultAsync(s => s.SaleId == request.SaleId && s.CompanyId == cid, cancellationToken).ConfigureAwait(false);
         if (sale == null) return NotFound(new { message = "Sale not found for this company" });
@@ -1424,6 +1443,8 @@ public class ManagerController : ControllerBase
         var uid = GetUserId();
         if (!cid.HasValue) return BadRequest(new { message = "Company is required." });
         if (request == null) return BadRequest(new { message = "Body is required." });
+        if (request.amount <= 0)
+            return BadRequest(new { message = "Amount must be greater than zero." });
         var expenseDate = request.expense_date ?? DateOnly.FromDateTime(DateTime.UtcNow);
         var entity = new Expense
         {
@@ -1452,6 +1473,8 @@ public class ManagerController : ControllerBase
         var cid = GetCompanyId();
         if (!cid.HasValue) return BadRequest(new { message = "Company is required." });
         if (request == null) return BadRequest(new { message = "Body is required." });
+        if (request.amount <= 0)
+            return BadRequest(new { message = "Amount must be greater than zero." });
         var entity = await _db.Expenses.FirstOrDefaultAsync(e => e.ExpenseId == id && e.CompanyId == cid, cancellationToken).ConfigureAwait(false);
         if (entity == null) return NotFound(new { message = "Expense not found." });
         entity.Category = request.category ?? entity.Category;
@@ -1818,6 +1841,8 @@ public class ManagerController : ControllerBase
         var uid = GetUserId();
         if (!cid.HasValue) return BadRequest(new { message = "Company is required." });
         if (request == null) return BadRequest(new { message = "Body is required." });
+        if (request.amount <= 0)
+            return BadRequest(new { message = "Amount must be greater than zero." });
         // Resolve authorized_by: use explicit value, or fall back to the logged-in user's full name
         string? authorizedBy = request.authorized_by;
         if (string.IsNullOrWhiteSpace(authorizedBy) && uid.HasValue)
@@ -1965,6 +1990,8 @@ public class ManagerController : ControllerBase
         var uid = GetUserId();
         if (!cid.HasValue) return BadRequest(new { message = "Company is required." });
         if (request == null) return BadRequest(new { message = "Body is required." });
+        if (request.amount <= 0)
+            return BadRequest(new { message = "Amount must be greater than zero." });
         var entity = new PettyCashTransaction
         {
             CompanyId = cid.Value,
@@ -2047,101 +2074,148 @@ public class ManagerController : ControllerBase
 
 public class CreateAdjustmentRequest
 {
+    [System.ComponentModel.DataAnnotations.Range(1, int.MaxValue)]
     public int ProductId { get; set; }
+    [System.ComponentModel.DataAnnotations.Range(-1000000, 1000000)]
     public int QuantityChange { get; set; }
+    [System.ComponentModel.DataAnnotations.MaxLength(20)]
     public string? Type { get; set; }
+    [System.ComponentModel.DataAnnotations.MaxLength(255)]
     public string? Reason { get; set; }
+    [System.ComponentModel.DataAnnotations.Range(0, int.MaxValue)]
     public int CreatedBy { get; set; }
 }
 
 public class CreatePriceRequestRequest
 {
+    [System.ComponentModel.DataAnnotations.MaxLength(50)]
     [System.Text.Json.Serialization.JsonPropertyName("product_name")]
     public string? ProductName { get; set; }
+    [System.ComponentModel.DataAnnotations.Range(0, 9999999)]
     [System.Text.Json.Serialization.JsonPropertyName("current_price")]
     public decimal CurrentPrice { get; set; }
+    [System.ComponentModel.DataAnnotations.Range(0, 9999999)]
     [System.Text.Json.Serialization.JsonPropertyName("requested_price")]
     public decimal RequestedPrice { get; set; }
+    [System.ComponentModel.DataAnnotations.MaxLength(255)]
     [System.Text.Json.Serialization.JsonPropertyName("reason")]
     public string? Reason { get; set; }
+    [System.ComponentModel.DataAnnotations.MaxLength(40)]
     [System.Text.Json.Serialization.JsonPropertyName("source")]
     public string? Source { get; set; }
     /// <summary>Optional. Logged-in user ID so "Requested By" shows the correct name in admin. If 0 or invalid, falls back to 1.</summary>
     [System.Text.Json.Serialization.JsonPropertyName("requested_by")]
+    [System.ComponentModel.DataAnnotations.Range(0, int.MaxValue)]
     public int RequestedBy { get; set; }
 }
 
 public class CreateSupplierRequestRequest
 {
+    [System.ComponentModel.DataAnnotations.MaxLength(60)]
     [System.Text.Json.Serialization.JsonPropertyName("supplier_name")]
     public string? SupplierName { get; set; }
+    [System.ComponentModel.DataAnnotations.MaxLength(80)]
     [System.Text.Json.Serialization.JsonPropertyName("contact_info")]
     public string? ContactInfo { get; set; }
+    [System.ComponentModel.DataAnnotations.MaxLength(100)]
     [System.Text.Json.Serialization.JsonPropertyName("address")]
     public string? Address { get; set; }
+    [System.ComponentModel.DataAnnotations.MaxLength(255)]
     [System.Text.Json.Serialization.JsonPropertyName("reason")]
     public string? Reason { get; set; }
 }
 
 public class CreateRefundRequestRequest
 {
+    [System.ComponentModel.DataAnnotations.Range(1, int.MaxValue)]
     [System.Text.Json.Serialization.JsonPropertyName("sale_id")]
     public int SaleId { get; set; }
+    [System.ComponentModel.DataAnnotations.Range(0, 9999999)]
     public decimal Amount { get; set; }
+    [System.ComponentModel.DataAnnotations.MaxLength(150)]
     public string? Reason { get; set; }
+    [System.ComponentModel.DataAnnotations.MaxLength(30)]
     [System.Text.Json.Serialization.JsonPropertyName("request_type")]
     public string? RequestType { get; set; }
 }
 
 public class CreateExpenseRequest
 {
+    [System.ComponentModel.DataAnnotations.MaxLength(40)]
     public string? category { get; set; }
+    [System.ComponentModel.DataAnnotations.MaxLength(255)]
     public string? description { get; set; }
+    [System.ComponentModel.DataAnnotations.Range(0, 9999999)]
     public decimal amount { get; set; }
+    [System.ComponentModel.DataAnnotations.MaxLength(20)]
     public string? payment_method { get; set; }
+    [System.ComponentModel.DataAnnotations.MaxLength(255)]
     public string? receipt { get; set; }
     public bool? receipt_attached { get; set; }
+    [System.ComponentModel.DataAnnotations.MaxLength(20)]
     public string? status { get; set; }
     public DateOnly? expense_date { get; set; }
+    [System.ComponentModel.DataAnnotations.MaxLength(500)]
     public string? receipt_url { get; set; }
 }
 
 public class UpdateExpenseRequest
 {
+    [System.ComponentModel.DataAnnotations.MaxLength(40)]
     public string? category { get; set; }
+    [System.ComponentModel.DataAnnotations.MaxLength(255)]
     public string? description { get; set; }
+    [System.ComponentModel.DataAnnotations.Range(0, 9999999)]
     public decimal amount { get; set; }
+    [System.ComponentModel.DataAnnotations.MaxLength(20)]
     public string? payment_method { get; set; }
     public bool? receipt_attached { get; set; }
+    [System.ComponentModel.DataAnnotations.MaxLength(20)]
     public string? status { get; set; }
     public DateOnly? expense_date { get; set; }
+    [System.ComponentModel.DataAnnotations.MaxLength(500)]
     public string? receipt_url { get; set; }
 }
 
 public class CreateCashFlowAuditRequest
 {
+    [System.ComponentModel.DataAnnotations.MaxLength(20)]
     public string? type { get; set; }
+    [System.ComponentModel.DataAnnotations.Range(0, 9999999)]
     public decimal amount { get; set; }
+    [System.ComponentModel.DataAnnotations.MaxLength(500)]
     public string? description { get; set; }
+    [System.ComponentModel.DataAnnotations.MaxLength(1000)]
     public string? justification { get; set; }
+    [System.ComponentModel.DataAnnotations.MaxLength(100)]
     public string? authorized_by { get; set; }
 }
 
 public class CreatePettyCashRequest
 {
+    [System.ComponentModel.DataAnnotations.MaxLength(20)]
     public string? type { get; set; }
+    [System.ComponentModel.DataAnnotations.Range(0, 9999999)]
     public decimal amount { get; set; }
+    [System.ComponentModel.DataAnnotations.MaxLength(255)]
     public string? description { get; set; }
+    [System.ComponentModel.DataAnnotations.MaxLength(255)]
     public string? receipt { get; set; }
     public bool? receipt_available { get; set; }
+    [System.ComponentModel.DataAnnotations.MaxLength(500)]
     public string? receipt_url { get; set; }
+    [System.ComponentModel.DataAnnotations.MaxLength(40)]
     public string? source { get; set; }
+    [System.ComponentModel.DataAnnotations.MaxLength(255)]
     public string? note { get; set; }
 }
 
 public class UpdatePettyCashRequest
 {
+    [System.ComponentModel.DataAnnotations.MaxLength(255)]
     public string? description { get; set; }
+    [System.ComponentModel.DataAnnotations.Range(0, 9999999)]
     public decimal amount { get; set; }
+    [System.ComponentModel.DataAnnotations.MaxLength(500)]
     public string? receipt_url { get; set; }
 }

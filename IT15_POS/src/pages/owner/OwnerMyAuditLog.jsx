@@ -23,6 +23,7 @@ import { authService } from '../../services/authService'
 import { exportTableToPdf } from '../../utils/exportPdf'
 // Shared admin/owner styles
 import '../admin/admin-ui.css'
+import { toLocalDateString } from '../../utils/dateUtils'
 
 // Constant: maximum number of audit rows per page
 const TABLE_PAGE_SIZE = 10
@@ -57,7 +58,7 @@ export function OwnerMyAuditLog() {
   // Helper: default audit range is the current month
   const getDefaultAuditRange = () => {
     const now = new Date()
-    const start = new Date(now.getFullYear(), now.getMonth(), 1)
+    const start = new Date(now.getFullYear(), 0, 1)
     return { start, end: now }
   }
   // Date range state and applied range strings used for filtering logs
@@ -180,12 +181,12 @@ export function OwnerMyAuditLog() {
                 value={dateRange}
                 onChange={(range) => {
                   setDateRange(range)
-                  if (range.start) setAppliedDateFrom(range.start.toISOString().slice(0, 10))
-                  if (range.end) setAppliedDateTo(range.end.toISOString().slice(0, 10))
+                  if (range.start) setAppliedDateFrom(toLocalDateString(range.start))
+                  if (range.end) setAppliedDateTo(toLocalDateString(range.end))
                 }}
                 onApply={() => {
-                  if (dateRange.start) setAppliedDateFrom(dateRange.start.toISOString().slice(0, 10))
-                  if (dateRange.end) setAppliedDateTo(dateRange.end.toISOString().slice(0, 10))
+                  if (dateRange.start) setAppliedDateFrom(toLocalDateString(dateRange.start))
+                  if (dateRange.end) setAppliedDateTo(toLocalDateString(dateRange.end))
                 }}
                 placeholder="Select date range"
               />

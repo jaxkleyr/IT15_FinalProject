@@ -27,6 +27,7 @@ import { exportTableToPdf } from '../../../utils/exportPdf'
 import { CashierBadge, getDefaultRange } from './_shared'
 import { POS_SALE_COMPLETED_EVENT } from '../../../hooks/useDashboardRefresh'
 import '../../admin/admin-ui.css'
+import { toLocalDateString } from '../../../utils/dateUtils'
 
 // --- Transaction Details Modal ---
 // Shows a read-only summary of a single completed transaction in a small dialog
@@ -213,7 +214,13 @@ ${lineItems.map(item => {
     win.print()
     win.onafterprint = () => win.close()
   }
-  setTimeout(() => { try { win.print() } catch (e) {} }, 300)
+  setTimeout(() => {
+    try {
+      win.print()
+    } catch {
+      // Best-effort print fallback; some browsers block duplicate print calls.
+    }
+  }, 300)
 }
 
 // Map backend transaction-oversight row to UI shape (sale_id, sale_date, total_amount, payment_method, line_items with original_price when discounted)
@@ -259,7 +266,7 @@ export function TransactionsModule() {
   const [dateRange, setDateRange] = useState(getDefaultRange)
   const [appliedRange, setAppliedRange] = useState(() => {
     const r = getDefaultRange()
-    return { from: r.start ? r.start.toISOString().slice(0, 10) : '', to: r.end ? r.end.toISOString().slice(0, 10) : '' }
+    return { from: r.start ? toLocalDateString(r.start) : '', to: r.end ? toLocalDateString(r.end) : '' }
   })
   const [trxPage, setTrxPage] = useState(1)
   const navigate = useNavigate()
@@ -296,8 +303,8 @@ export function TransactionsModule() {
   // Commit the currently selected date range into simple string bounds and refetch
   const applyFilters = (range) => {
     const r = range || dateRange
-    const from = r.start ? r.start.toISOString().slice(0, 10) : ''
-    const to = r.end ? r.end.toISOString().slice(0, 10) : ''
+    const from = r.start ? toLocalDateString(r.start) : ''
+    const to = r.end ? toLocalDateString(r.end) : ''
     setAppliedRange({ from, to })
   }
 
@@ -307,8 +314,8 @@ export function TransactionsModule() {
     const def = getDefaultRange()
     setDateRange(def)
     setAppliedRange({
-      from: def.start ? def.start.toISOString().slice(0, 10) : '',
-      to: def.end ? def.end.toISOString().slice(0, 10) : '',
+      from: def.start ? toLocalDateString(def.start) : '',
+      to: def.end ? toLocalDateString(def.end) : '',
     })
   }
 
@@ -367,8 +374,8 @@ export function TransactionsModule() {
                     onChange={(range) => {
                       setDateRange(range)
                       setAppliedRange({
-                        from: range.start ? range.start.toISOString().slice(0, 10) : '',
-                        to: range.end ? range.end.toISOString().slice(0, 10) : '',
+                        from: range.start ? toLocalDateString(range.start) : '',
+                        to: range.end ? toLocalDateString(range.end) : '',
                       })
                     }}
                     onApply={applyFilters}

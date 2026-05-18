@@ -27,6 +27,7 @@ import { activityLogger } from '../../services/activityLogger'
 import { exportTableToPdf } from '../../utils/exportPdf'
 // Base admin/owner styles
 import '../admin/admin-ui.css'
+import { toLocalDateString } from '../../utils/dateUtils'
 
 // Constant: number of rows per page in the employee table
 const TABLE_PAGE_SIZE = 10
@@ -103,7 +104,7 @@ export function EmployeeManagement() {
   const filterRef = useRef(null)
   const [appliedDateFrom, setAppliedDateFrom] = useState('')
   const [appliedDateTo, setAppliedDateTo] = useState('')
-  const getDefaultRange = () => { const now = new Date(); return { start: new Date(now.getFullYear(), now.getMonth(), 1), end: now } }
+  const getDefaultRange = () => { const now = new Date(); return { start: new Date(now.getFullYear(), 0, 1), end: now } }
   const [tableDateRange, setTableDateRange] = useState(() => getDefaultRange())
 
   // Modal & dialog state for create/edit/archive and permission flows
@@ -215,9 +216,9 @@ export function EmployeeManagement() {
   // Filter data based on archive, status, search text, and applied date range
   const filteredData = (() => {
     let d = [...rawData]
-    if (!isPermissions && showArchived) d = d.filter((i) => i.status === 'Archived')
-    else if (!isPermissions) d = d.filter((i) => i.status !== 'Archived')
     if (statusFilter !== 'All') d = d.filter((i) => i.status === statusFilter)
+    else if (!isPermissions && showArchived) d = d.filter((i) => i.status === 'Archived')
+    else if (!isPermissions) d = d.filter((i) => i.status !== 'Archived')
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase()
       d = d.filter((i) => Object.values(i).some((v) => typeof v === 'string' && v.toLowerCase().includes(q)))
@@ -228,7 +229,7 @@ export function EmployeeManagement() {
         if (!dateStr) return true
         const itemDate = new Date(dateStr)
         if (isNaN(itemDate.getTime())) return true
-        const ds = itemDate.toISOString().slice(0, 10)
+        const ds = toLocalDateString(itemDate)
         if (appliedDateFrom && ds < appliedDateFrom) return false
         if (appliedDateTo && ds > appliedDateTo) return false
         return true
@@ -515,8 +516,8 @@ export function EmployeeManagement() {
                   <div className="admin-drp-and-reset">
                     <DateRangePicker
                       value={tableDateRange}
-                      onChange={(range) => { setTableDateRange(range); setAppliedDateFrom(range.start ? range.start.toISOString().slice(0, 10) : ''); setAppliedDateTo(range.end ? range.end.toISOString().slice(0, 10) : '') }}
-                      onApply={() => { setAppliedDateFrom(tableDateRange.start ? tableDateRange.start.toISOString().slice(0, 10) : ''); setAppliedDateTo(tableDateRange.end ? tableDateRange.end.toISOString().slice(0, 10) : '') }}
+                      onChange={(range) => { setTableDateRange(range); setAppliedDateFrom(range.start ? toLocalDateString(range.start) : ''); setAppliedDateTo(range.end ? toLocalDateString(range.end) : '') }}
+                      onApply={() => { setAppliedDateFrom(tableDateRange.start ? toLocalDateString(tableDateRange.start) : ''); setAppliedDateTo(tableDateRange.end ? toLocalDateString(tableDateRange.end) : '') }}
                       placeholder="Select date range"
                     />
                     <button type="button" className="admin-btn admin-btn-secondary admin-toolbar-reset admin-toolbar-reset--icon" onClick={resetTableDate} title="Reset" aria-label="Reset date"><RefreshCcw size={18} /></button>
@@ -581,7 +582,7 @@ export function EmployeeManagement() {
                         <div className="admin-table-avatar">{(item.name || item.req || 'U').charAt(0)}</div>
                         <div>
                           <div className="admin-table-name">{item.name || item.req}</div>
-                          <div className="admin-table-muted">{item.email || item.user}</div>
+                          <div className="admin-table-muted">#{(page - 1) * TABLE_PAGE_SIZE + idx + 1}</div>
                         </div>
                       </div>
                     </td>

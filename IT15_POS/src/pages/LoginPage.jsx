@@ -14,12 +14,15 @@ import { authService } from '../services/authService'
 import { validationService } from '../services/validationService'
 import { activityLogger } from '../services/activityLogger'
 import { themeService } from '../services/themeService'
+import { captchaService } from '../services/captchaService'
 
 // ── Page-specific styles ──
 import './LoginPage.css'
 
 // Admin dashboard route: same path used by AdminApp → AdminLayout → AdminDashboard
 const ADMIN_DASHBOARD_PATH = '/admin/dashboard'
+
+// REMOVED: formatLockoutCountdown function - no longer needed
 
 /**
  * LoginPage component.
@@ -29,6 +32,8 @@ const ADMIN_DASHBOARD_PATH = '/admin/dashboard'
 export function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
+  const captchaRuntime = captchaService.getRuntimeInfo()
+  const captchaConfigured = captchaRuntime.enabled
 
   // Show registration success message when redirected from register page
   useEffect(() => {
@@ -41,20 +46,39 @@ export function LoginPage() {
     }
   }, [location.state, location.pathname, navigate])
 
-  // Check if the user previously opted into "Remember Me"
-  const savedRemember = localStorage.getItem('it15pos_remember_me') === 'true'
-  const savedEmail = savedRemember ? (localStorage.getItem('it15pos_remembered_email') || '') : ''
-
-  const [email, setEmail] = useState(savedEmail)
+  const [email, setEmail] = useState(() => {
+    try {
+      const remember = localStorage.getItem('it15pos_remember_me') === 'true'
+      const saved = remember ? (localStorage.getItem('it15pos_remembered_email') || '') : ''
+      return saved.trim() || ''
+    } catch {
+      return ''
+    }
+  })
   const [password, setPassword] = useState('')
-  const [rememberMe, setRememberMe] = useState(savedRemember)
+  const [rememberMe, setRememberMe] = useState(() => {
+    try {
+      return localStorage.getItem('it15pos_remember_me') === 'true'
+    } catch {
+      return false
+    }
+  })
   const [showPassword, setShowPassword] = useState(false)
   const [emailTouched, setEmailTouched] = useState(false)
   const [passwordTouched, setPasswordTouched] = useState(false)
 
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isModalSubmitting, setIsModalSubmitting] = useState(false)
   const [message, setMessage] = useState('')
   const [messageKind, setMessageKind] = useState('') // 'danger' | 'success' | ''
+  const [hardLocked, setHardLocked] = useState(false)
+  const [unlockCodeSent, setUnlockCodeSent] = useState(false)
+  const [unlockCode, setUnlockCode] = useState('')
+  const [showUnlockModal, setShowUnlockModal] = useState(false)
+  const [unlockEmail, setUnlockEmail] = useState('')
+  const [captchaReady, setCaptchaReady] = useState(!captchaConfigured)
+  const [captchaInitError, setCaptchaInitError] = useState('')
+  const [lockoutSeconds, setLockoutSeconds] = useState(0) // Countdown timer for temporary lockout
 
   const isMountedRef = useRef(true)
 
@@ -63,6 +87,45 @@ export function LoginPage() {
       isMountedRef.current = false
     }
   }, [])
+
+  // Countdown timer for temporary lockout
+  useEffect(() => {
+    if (lockoutSeconds <= 0) return
+
+    const interval = setInterval(() => {
+      setLockoutSeconds((prev) => {
+        if (prev <= 1) {
+          setMessage('')
+          setMessageKind('')
+          return 0
+        }
+        return prev - 1
+      })
+    }, 1000)
+
+    return () => clearInterval(interval)
+  }, [lockoutSeconds])
+
+  useEffect(() => {
+    let cancelled = false
+    if (!captchaConfigured) {
+      setCaptchaReady(true)
+      setCaptchaInitError('')
+      return () => { cancelled = true }
+    }
+    captchaService.preload()
+      .then(() => {
+        if (cancelled) return
+        setCaptchaReady(true)
+        setCaptchaInitError('')
+      })
+      .catch(() => {
+        if (cancelled) return
+        setCaptchaReady(false)
+        setCaptchaInitError('Security check is unavailable right now. Please disable blockers/VPN and refresh.')
+      })
+    return () => { cancelled = true }
+  }, [captchaConfigured])
 
   const emailTrimmed = useMemo(() => email.trim(), [email])
   const emailIsValid = useMemo(() => {
@@ -91,9 +154,17 @@ export function LoginPage() {
   const showEmailError = Boolean(emailError)
   const showPasswordError = Boolean(passwordError)
 
+  // REMOVED: lockStatus and loginLocked - no more client-side rate limiting
+
   const canSubmit = useMemo(() => {
-    return emailIsValid && passwordIsValid && !isSubmitting
-  }, [emailIsValid, passwordIsValid, isSubmitting])
+    return emailIsValid && passwordIsValid && !isSubmitting && captchaReady && lockoutSeconds === 0 && !hardLocked
+  }, [emailIsValid, passwordIsValid, isSubmitting, captchaReady, lockoutSeconds, hardLocked])
+
+  const canUseGoogleLogin = useMemo(() => {
+    return !isSubmitting && !hardLocked && captchaReady
+  }, [isSubmitting, hardLocked, captchaReady])
+
+  // REMOVED: lockoutTick interval - no more countdown timer
 
   async function onSubmit(e) {
     e.preventDefault()
@@ -101,6 +172,11 @@ export function LoginPage() {
     setMessageKind('')
     setEmailTouched(true)
     setPasswordTouched(true)
+
+    // Prevent login submission when hard locked
+    if (hardLocked) {
+      return
+    }
 
     if (!emailIsValid || !passwordIsValid) {
       setMessage('Please fix the highlighted fields and try again.')
@@ -111,9 +187,30 @@ export function LoginPage() {
     setIsSubmitting(true)
 
     try {
+      // Get reCAPTCHA v3 token invisibly right before submission.
+      // If captcha fails (e.g. domain not whitelisted), proceed with empty token
+      // and let the backend decide whether to accept or reject.
+      let captchaToken = ''
+      if (captchaService.isEnabled()) {
+        try {
+          captchaToken = await captchaService.execute('login')
+        } catch {
+          setCaptchaReady(false)
+          setCaptchaInitError('Security check failed to initialize. Please refresh and try again.')
+          setMessage('Security check failed to initialize. Please refresh and try again.')
+          setMessageKind('danger')
+          setIsSubmitting(false)
+          return
+        }
+      }
+
       // Sanitize inputs before submission
       const sanitizedEmail = validationService.sanitizeText(email)
-      const result = await authService.login({ email: sanitizedEmail, password, rememberMe })
+      const result = await authService.login({ email: sanitizedEmail, password, rememberMe, captchaToken })
+      setHardLocked(false)
+      setUnlockCode('')
+      setUnlockCodeSent(false)
+      setLockoutSeconds(0)
 
       // Save or clear "Remember Me" preference and email in localStorage
       if (rememberMe) {
@@ -153,23 +250,110 @@ export function LoginPage() {
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Login failed.'
-      setMessage(msg)
-      setMessageKind('danger')
+      
+      // Handle rate limiting errors
+      if (err?.hardLocked) {
+        setHardLocked(true)
+        setUnlockCodeSent(false)
+        setUnlockCode('')
+        setLockoutSeconds(0)
+        setMessage(msg)
+        setMessageKind('danger')
+      } else if (err?.retryAfterSeconds) {
+        setLockoutSeconds(err.retryAfterSeconds)
+        setHardLocked(false)
+        setMessage(msg)
+        setMessageKind('danger')
+      } else {
+        // Regular login error
+        setMessage(msg)
+        setMessageKind('danger')
+      }
+      
       setPassword('')
-      setEmail('')
-      setEmailTouched(false)
-      setPasswordTouched(false)
-      setIsSubmitting(false)
       activityLogger.logAuth('LOGIN_FAILED', `Failed login attempt for ${validationService.sanitizeText(email)}`)
     } finally {
-      if (isMountedRef.current) setIsSubmitting(false)
+      setIsSubmitting(false)
     }
+  }
+
+  async function onUnlockAction() {
+    // Open modal when user clicks "Unlock Account" button
+    setShowUnlockModal(true)
+    setUnlockEmail(emailTrimmed)
+  }
+
+  async function onSendUnlockCode() {
+    setMessage('')
+    setMessageKind('')
+    
+    const emailToUse = unlockEmail.trim()
+    if (!emailToUse || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailToUse)) {
+      setMessage('Please enter a valid email address.')
+      setMessageKind('danger')
+      return
+    }
+
+    setIsModalSubmitting(true)
+    try {
+      await authService.requestUnlockCode(emailToUse)
+      setUnlockCodeSent(true)
+      setMessage('Verification code sent. Check your email.')
+      setMessageKind('success')
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : 'Failed to send unlock code.')
+      setMessageKind('danger')
+    } finally {
+      setIsModalSubmitting(false)
+    }
+  }
+
+  async function onVerifyUnlockCode() {
+    setMessage('')
+    setMessageKind('')
+    
+    const emailToUse = unlockEmail.trim()
+    const codeToUse = unlockCode.trim()
+    
+    if (!codeToUse || codeToUse.length !== 6) {
+      setMessage('Please enter the 6-digit code.')
+      setMessageKind('danger')
+      return
+    }
+
+    setIsModalSubmitting(true)
+    try {
+      await authService.validateUnlockCode(emailToUse, codeToUse)
+      setHardLocked(false)
+      setUnlockCodeSent(false)
+      setUnlockCode('')
+      setUnlockEmail('')
+      setShowUnlockModal(false)
+      setLockoutSeconds(0)
+      setIsSubmitting(false) // Reset main form submitting state
+      setMessage('Account unlocked. You can now sign in.')
+      setMessageKind('success')
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : 'Invalid unlock code.')
+      setMessageKind('danger')
+    } finally {
+      setIsModalSubmitting(false)
+    }
+  }
+
+  function onCloseUnlockModal() {
+    setShowUnlockModal(false)
+    setUnlockCodeSent(false)
+    setUnlockCode('')
+    setMessage('')
+    setMessageKind('')
+    setIsSubmitting(false) // Reset main form submitting state
+    setIsModalSubmitting(false) // Reset modal submitting state
   }
 
   function onForgotPassword(e) {
     e.preventDefault()
-    setMessage('Password reset is not set up yet.')
-    setMessageKind('danger')
+    navigate('/forgot-password')
   }
 
   function onRegister(e) {
@@ -182,13 +366,28 @@ export function LoginPage() {
     setMessageKind('')
     setIsSubmitting(true)
     try {
-      // Use a demo Google-linked account via authService
-      const result = await authService.loginWithGoogle({ rememberMe: true })
+      // Get reCAPTCHA v3 token invisibly — non-blocking
+      let captchaToken = ''
+      if (captchaService.isEnabled()) {
+        try {
+          captchaToken = await captchaService.execute('google_login')
+        } catch {
+          setCaptchaReady(false)
+          setCaptchaInitError('Security check failed to initialize. Please refresh and try again.')
+          setMessage('Security check failed to initialize. Please refresh and try again.')
+          setMessageKind('danger')
+          setIsSubmitting(false)
+          return
+        }
+      }
 
-      // Persist "remember me" and email for the demo Google account
+      // Real Google Sign-In flow via GIS + backend token verification
+      const result = await authService.loginWithGoogle({ rememberMe: true, captchaToken })
+
+      // Persist "remember me" and email for the authenticated Google account
       try {
         const user = authService.getUser()
-        const emailForRemember = user?.email || 'superadmin@posera.com'
+        const emailForRemember = user?.email || email || ''
         localStorage.setItem('it15pos_remember_me', 'true')
         localStorage.setItem('it15pos_remembered_email', emailForRemember)
         themeService.setUser(emailForRemember)
@@ -219,9 +418,8 @@ export function LoginPage() {
       setEmail('')
       setEmailTouched(false)
       setPasswordTouched(false)
-      setIsSubmitting(false)
     } finally {
-      if (isMountedRef.current) setIsSubmitting(false)
+      setIsSubmitting(false)
     }
   }
 
@@ -279,6 +477,7 @@ export function LoginPage() {
                   setMessageKind('')
                 }}
                 onBlur={() => setEmailTouched(true)}
+                disabled={hardLocked}
                 aria-invalid={showEmailError ? 'true' : undefined}
                 aria-describedby={showEmailError ? 'email-error' : undefined}
               />
@@ -310,6 +509,7 @@ export function LoginPage() {
                     setMessageKind('')
                   }}
                   onBlur={() => setPasswordTouched(true)}
+                  disabled={hardLocked}
                   aria-invalid={showPasswordError ? 'true' : undefined}
                   aria-describedby={showPasswordError ? 'password-error' : undefined}
                 />
@@ -350,6 +550,8 @@ export function LoginPage() {
               ) : null}
             </label>
 
+
+
             <div className="row-between">
               <label className="checkbox">
                 <input
@@ -365,7 +567,15 @@ export function LoginPage() {
             </div>
 
             <div className="message-slot">
-              {message ? (
+              {lockoutSeconds > 0 ? (
+                <div className="message danger" role="alert" aria-live="polite">
+                  Too many failed attempts. Try again in {Math.floor(lockoutSeconds / 60)}:{String(lockoutSeconds % 60).padStart(2, '0')}
+                </div>
+              ) : captchaInitError ? (
+                <div className="message danger" role="alert" aria-live="polite">
+                  {captchaInitError}
+                </div>
+              ) : message ? (
                 <div
                   className={`message ${messageKind}`}
                   role={messageKind === 'danger' ? 'alert' : 'status'}
@@ -378,13 +588,16 @@ export function LoginPage() {
 
             <button
               className="btn-primary"
-              type="submit"
-              disabled={!canSubmit || isSubmitting}
+              type={hardLocked ? 'button' : 'submit'}
+              onClick={hardLocked ? onUnlockAction : undefined}
+              disabled={hardLocked ? false : (!canSubmit || isSubmitting)}
               aria-busy={isSubmitting ? 'true' : undefined}
             >
-              {isSubmitting && <span className="btn-spinner" aria-hidden="true" />}
+              {isSubmitting && !hardLocked && <span className="btn-spinner" aria-hidden="true" />}
               <span className="btn-label">
-                {isSubmitting ? 'Signing you in…' : 'Sign In'}
+                {hardLocked
+                  ? 'Unlock Account'
+                  : (isSubmitting ? 'Signing you in…' : lockoutSeconds > 0 ? 'Locked' : 'Sign In')}
               </span>
             </button>
 
@@ -405,7 +618,13 @@ export function LoginPage() {
             </div>
 
             <div className="social-grid">
-              <button type="button" className="btn-social" onClick={onGoogleLogin}>
+              <button
+                type="button"
+                className="btn-social"
+                onClick={onGoogleLogin}
+                disabled={!canUseGoogleLogin}
+                aria-disabled={!canUseGoogleLogin ? 'true' : undefined}
+              >
                 <span className="social-icon" aria-hidden="true">
                   <svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
                     <path
@@ -439,7 +658,119 @@ export function LoginPage() {
           </form>
         </main>
       </div>
+
+      {/* Unlock Account Modal */}
+      {showUnlockModal && (
+        <div className="modal-overlay" onClick={onCloseUnlockModal}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h2 className="modal-title">Unlock Account</h2>
+              <button className="modal-close" onClick={onCloseUnlockModal} aria-label="Close modal">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M18 6L6 18M6 6l12 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                </svg>
+              </button>
+            </div>
+
+            <div className="modal-body">
+              {!unlockCodeSent ? (
+                <>
+                  <p className="modal-description">
+                    Your account has been locked due to multiple failed login attempts. 
+                    Enter your email address to receive a verification code.
+                  </p>
+                  
+                  <label className="field">
+                    <span className="field-label">Email Address</span>
+                    <input
+                      className="field-input"
+                      type="email"
+                      inputMode="email"
+                      placeholder="e.g. user@example.com"
+                      value={unlockEmail}
+                      onChange={(e) => setUnlockEmail(e.target.value)}
+                      autoFocus
+                    />
+                  </label>
+
+                  {message && (
+                    <div className={`message ${messageKind}`} role="alert">
+                      {message}
+                    </div>
+                  )}
+
+                  <button
+                    className="btn-primary"
+                    type="button"
+                    onClick={onSendUnlockCode}
+                    disabled={isModalSubmitting}
+                  >
+                    {isModalSubmitting && <span className="btn-spinner" aria-hidden="true" />}
+                    <span className="btn-label">
+                      {isModalSubmitting ? 'Sending...' : 'Send Verification Code'}
+                    </span>
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p className="modal-description">
+                    A 6-digit verification code has been sent to <strong>{unlockEmail}</strong>. 
+                    Please check your email and enter the code below.
+                  </p>
+                  
+                  <label className="field">
+                    <span className="field-label">Verification Code</span>
+                    <input
+                      className="field-input"
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      placeholder="Enter 6-digit code"
+                      value={unlockCode}
+                      onChange={(e) => setUnlockCode(e.target.value.replace(/\D/g, ''))}
+                      autoFocus
+                      style={{ fontSize: '24px', letterSpacing: '8px', textAlign: 'center' }}
+                    />
+                  </label>
+
+                  {message && (
+                    <div className={`message ${messageKind}`} role="alert">
+                      {message}
+                    </div>
+                  )}
+
+                  <button
+                    className="btn-primary"
+                    type="button"
+                    onClick={onVerifyUnlockCode}
+                    disabled={isModalSubmitting || unlockCode.length !== 6}
+                  >
+                    {isModalSubmitting && <span className="btn-spinner" aria-hidden="true" />}
+                    <span className="btn-label">
+                      {isModalSubmitting ? 'Verifying...' : 'Verify Code'}
+                    </span>
+                  </button>
+
+                  <button
+                    className="btn-secondary"
+                    type="button"
+                    onClick={() => {
+                      setUnlockCodeSent(false)
+                      setUnlockCode('')
+                      setMessage('')
+                      setMessageKind('')
+                    }}
+                    disabled={isModalSubmitting}
+                    style={{ marginTop: '10px' }}
+                  >
+                    Resend Code
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
-

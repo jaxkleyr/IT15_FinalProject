@@ -38,7 +38,11 @@ public partial class AppDbContext : DbContext
 
     public virtual DbSet<InventoryMovement> InventoryMovements { get; set; }
 
+    public virtual DbSet<LoginAttempt> LoginAttempts { get; set; }
+
     public virtual DbSet<PermissionRequest> PermissionRequests { get; set; }
+
+    public virtual DbSet<PasswordResetToken> PasswordResetTokens { get; set; }
 
     public virtual DbSet<PettyCashFund> PettyCashFunds { get; set; }
 
@@ -382,6 +386,45 @@ public partial class AppDbContext : DbContext
                 .HasConstraintName("FK__Inventory__produ__45BE5BA9");
         });
 
+        modelBuilder.Entity<LoginAttempt>(entity =>
+        {
+            entity.HasKey(e => e.LoginAttemptId).HasName("PK__Login_At__login_attempt_id");
+
+            entity.ToTable("Login_Attempts");
+
+            entity.HasIndex(e => e.Email, "IX_Login_Attempts_Email");
+
+            entity.Property(e => e.LoginAttemptId).HasColumnName("login_attempt_id");
+            entity.Property(e => e.Email)
+                .HasMaxLength(120)
+                .HasColumnName("email");
+            entity.Property(e => e.FailedAttempts)
+                .HasColumnName("failed_attempts")
+                .HasDefaultValue(0);
+            entity.Property(e => e.FirstLockoutAt).HasColumnName("first_lockout_at");
+            entity.Property(e => e.HardLocked)
+                .HasColumnName("hard_locked")
+                .HasDefaultValue(false);
+            entity.Property(e => e.UnlockCode)
+                .HasMaxLength(6)
+                .HasColumnName("unlock_code");
+            entity.Property(e => e.UnlockCodeExpiresAt).HasColumnName("unlock_code_expires_at");
+            entity.Property(e => e.UnlockCodeAttempts)
+                .HasColumnName("unlock_code_attempts")
+                .HasDefaultValue(0);
+            entity.Property(e => e.LastAttemptAt)
+                .HasColumnName("last_attempt_at")
+                .HasDefaultValueSql("(getutcdate())");
+            entity.Property(e => e.CreatedAt)
+                .HasColumnName("created_at")
+                .HasDefaultValueSql("(getutcdate())");
+            entity.Property(e => e.UpdatedAt)
+                .HasColumnName("updated_at")
+                .HasDefaultValueSql("(getutcdate())");
+        });
+
+        // REMOVED: LoginAttemptState entity configuration - rate limiting removed
+
         modelBuilder.Entity<PermissionRequest>(entity =>
         {
             entity.HasKey(e => e.RequestId).HasName("PK__Permissi__18D3B90F135802FB");
@@ -411,6 +454,39 @@ public partial class AppDbContext : DbContext
                 .HasForeignKey(d => d.RequestedBy)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK__Permissio__reque__489AC854");
+        });
+
+        modelBuilder.Entity<PasswordResetToken>(entity =>
+        {
+            entity.HasKey(e => e.PasswordResetTokenId).HasName("PK_Password_Reset_Tokens");
+
+            entity.ToTable("Password_Reset_Tokens");
+
+            entity.HasIndex(e => e.TokenHash, "UX_Password_Reset_Tokens_Token_Hash").IsUnique();
+            entity.HasIndex(e => new { e.UserId, e.ExpiresAt }, "IX_Password_Reset_Tokens_User_Expiry");
+
+            entity.Property(e => e.PasswordResetTokenId).HasColumnName("password_reset_token_id");
+            entity.Property(e => e.UserId).HasColumnName("user_id");
+            entity.Property(e => e.TokenHash)
+                .HasMaxLength(128)
+                .HasColumnName("token_hash");
+            entity.Property(e => e.ExpiresAt).HasColumnName("expires_at");
+            entity.Property(e => e.UsedAt).HasColumnName("used_at");
+            entity.Property(e => e.CreatedAt)
+                .HasDefaultValueSql("(getutcdate())")
+                .HasColumnName("created_at");
+            entity.Property(e => e.RequestedIp)
+                .HasMaxLength(64)
+                .HasColumnName("requested_ip");
+            entity.Property(e => e.RequestedUserAgent)
+                .HasMaxLength(255)
+                .HasColumnName("requested_user_agent");
+
+            entity.HasOne<User>()
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("FK_Password_Reset_Tokens_Users");
         });
 
         modelBuilder.Entity<PettyCashFund>(entity =>
@@ -871,6 +947,14 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.FullName)
                 .HasMaxLength(60)
                 .HasColumnName("full_name");
+            entity.Property(e => e.GoogleEmail)
+                .HasMaxLength(120)
+                .HasColumnName("GoogleEmail");
+            entity.Property(e => e.GoogleLinkedAt)
+                .HasColumnName("GoogleLinkedAt");
+            entity.Property(e => e.GoogleSubject)
+                .HasMaxLength(128)
+                .HasColumnName("GoogleSubject");
             entity.Property(e => e.IsActive)
                 .HasDefaultValue(true)
                 .HasColumnName("is_active");

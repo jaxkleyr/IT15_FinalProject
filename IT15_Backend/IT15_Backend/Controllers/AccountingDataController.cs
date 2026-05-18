@@ -3,6 +3,7 @@ using IT15_Backend.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace IT15_Backend.Controllers;
 
@@ -13,7 +14,7 @@ namespace IT15_Backend.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/accounting-data")]
-[Authorize]
+[Authorize(Policy = "StoreOrSuperAdmin")]
 public class AccountingDataController : ControllerBase
 {
     private readonly AppDbContext _db;
@@ -80,8 +81,10 @@ public class AccountingDataController : ControllerBase
         }
         catch (DbUpdateException dbEx)
         {
-            var inner = dbEx.InnerException?.Message ?? dbEx.Message;
-            return StatusCode(StatusCodes.Status400BadRequest, new { message = $"Could not save accounting data: {inner}" });
+            // Do not expose DB internals to clients. Log server-side and return a safe message.
+            HttpContext.RequestServices.GetRequiredService<ILogger<AccountingDataController>>()
+                .LogWarning(dbEx, "Could not save accounting data. CompanyId={CompanyId} Key={Key}", companyId, key);
+            return StatusCode(StatusCodes.Status400BadRequest, new { message = "Could not save accounting data." });
         }
 
         return Ok();

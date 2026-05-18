@@ -26,6 +26,7 @@ import { activityLogger } from '../../services/activityLogger'
 import { exportTableToPdf } from '../../utils/exportPdf'
 // Base admin/owner layout and component styles
 import '../admin/admin-ui.css'
+import { toLocalDateString } from '../../utils/dateUtils'
 
 // Constant: max records per page in the category/brand table
 const TABLE_PAGE_SIZE = 10
@@ -78,7 +79,7 @@ export function ProductManagement() {
   const filterRef = useRef(null)
   const [appliedDateFrom, setAppliedDateFrom] = useState('')
   const [appliedDateTo, setAppliedDateTo] = useState('')
-  const getDefaultRange = () => { const now = new Date(); return { start: new Date(now.getFullYear(), now.getMonth(), 1), end: now } }
+  const getDefaultRange = () => { const now = new Date(); return { start: new Date(now.getFullYear(), 0, 1), end: now } }
   const [tableDateRange, setTableDateRange] = useState(() => getDefaultRange())
 
   // Modal and form states for create/edit/archive operations
@@ -141,9 +142,9 @@ export function ProductManagement() {
   // Derived dataset after applying archive, status, search, and date filters
   const filteredData = (() => {
     let d = [...rawData]
-    if (showArchived) d = d.filter((i) => i.status === 'Archived')
-    else d = d.filter((i) => i.status !== 'Archived')
     if (statusFilter !== 'All') d = d.filter((i) => i.status === statusFilter)
+    else if (showArchived) d = d.filter((i) => i.status === 'Archived')
+    else d = d.filter((i) => i.status !== 'Archived')
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase()
       d = d.filter((i) => Object.values(i).some((v) => typeof v === 'string' && v.toLowerCase().includes(q)))
@@ -153,7 +154,7 @@ export function ProductManagement() {
         if (!i.created) return true
         const parsed = new Date(i.created)
         if (isNaN(parsed.getTime())) return true
-        const ds = parsed.toISOString().slice(0, 10)
+        const ds = toLocalDateString(parsed)
         if (appliedDateFrom && ds < appliedDateFrom) return false
         if (appliedDateTo && ds > appliedDateTo) return false
         return true
@@ -305,7 +306,7 @@ export function ProductManagement() {
                 <div className="admin-date-filters admin-date-filters--drp">
                   <label className="admin-toolbar-status-label">Date range</label>
                   <div className="admin-drp-and-reset">
-                    <DateRangePicker value={tableDateRange} onChange={(range) => { setTableDateRange(range); setAppliedDateFrom(range.start ? range.start.toISOString().slice(0, 10) : ''); setAppliedDateTo(range.end ? range.end.toISOString().slice(0, 10) : '') }} onApply={() => {}} placeholder="Select date range" />
+                    <DateRangePicker value={tableDateRange} onChange={(range) => { setTableDateRange(range); setAppliedDateFrom(range.start ? toLocalDateString(range.start) : ''); setAppliedDateTo(range.end ? toLocalDateString(range.end) : '') }} onApply={() => {}} placeholder="Select date range" />
                     <button type="button" className="admin-btn admin-btn-secondary admin-toolbar-reset admin-toolbar-reset--icon" onClick={resetTableDate} title="Reset"><RefreshCcw size={18} /></button>
                     <div className="admin-toolbar-filter-dropdown-wrap" ref={filterRef}>
                       <button type="button" className="admin-btn admin-btn-apply-filter admin-btn-apply-filter--icon-only" onClick={() => setFilterOpen((o) => !o)} title="Filter"><Filter size={18} /></button>
@@ -357,7 +358,7 @@ export function ProductManagement() {
                     <td>
                       <div className="admin-table-user">
                         <div className="admin-table-avatar">{item.name.charAt(0)}</div>
-                        <div><div className="admin-table-name">{item.name}</div><div className="admin-table-muted">{item.id}</div></div>
+                        <div><div className="admin-table-name">{item.name}</div><div className="admin-table-muted">#{(page - 1) * 10 + idx + 1}</div></div>
                       </div>
                     </td>
                     {isCategories && <td><span className="admin-table-cell">{item.description || '—'}</span></td>}

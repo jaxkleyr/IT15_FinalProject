@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace IT15_Backend.Controllers;
 
-[Authorize]
+[Authorize(Policy = "StoreOrSuperAdmin")]
 [ApiController]
 [Route("api/reports")]
 public class ReportsController : ControllerBase
@@ -21,6 +21,7 @@ public class ReportsController : ControllerBase
     private static bool HasCompany(int? companyId) => companyId.HasValue && companyId.Value > 0;
 
     [HttpGet("owner/stock-in")]
+    [Authorize(Policy = "StoreOrSuperAdmin")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<object>> GetOwnerStockIn(
@@ -58,6 +59,7 @@ public class ReportsController : ControllerBase
     }
 
     [HttpGet("owner/stock-out")]
+    [Authorize(Policy = "StoreOrSuperAdmin")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<object>> GetOwnerStockOut(
@@ -92,6 +94,7 @@ public class ReportsController : ControllerBase
     }
 
     [HttpGet("owner/transactions")]
+    [Authorize(Policy = "StoreOrSuperAdmin")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<object>> GetOwnerTransactions(
@@ -127,6 +130,7 @@ public class ReportsController : ControllerBase
     }
 
     [HttpGet("owner/refunds")]
+    [Authorize(Policy = "StoreOrSuperAdmin")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<object>> GetOwnerRefunds(
@@ -161,6 +165,7 @@ public class ReportsController : ControllerBase
     }
 
     [HttpGet("owner/daily-sales")]
+    [Authorize(Policy = "StoreOrSuperAdmin")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<object>> GetOwnerDailySales(
@@ -203,6 +208,7 @@ public class ReportsController : ControllerBase
     }
 
     [HttpGet("owner/tax-report")]
+    [Authorize(Policy = "StoreOrSuperAdmin")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<object>> GetOwnerTaxReport(
@@ -232,6 +238,7 @@ public class ReportsController : ControllerBase
     }
 
     [HttpGet("owner/profit-loss")]
+    [Authorize(Policy = "StoreOrSuperAdmin")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<object>> GetOwnerProfitLoss(
@@ -281,6 +288,7 @@ public class ReportsController : ControllerBase
     }
 
     [HttpGet("owner/expenses")]
+    [Authorize(Policy = "StoreOrSuperAdmin")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<object>> GetOwnerExpenses(
@@ -314,6 +322,7 @@ public class ReportsController : ControllerBase
     }
 
     [HttpGet("owner/stock-overview")]
+    [Authorize(Policy = "StoreOrSuperAdmin")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<object>> GetOwnerStockOverview(
@@ -349,6 +358,7 @@ public class ReportsController : ControllerBase
     }
 
     [HttpGet("owner/expiry")]
+    [Authorize(Policy = "StoreOrSuperAdmin")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<object>> GetOwnerExpiry(
@@ -381,6 +391,7 @@ public class ReportsController : ControllerBase
     }
 
     [HttpGet("owner/waste")]
+    [Authorize(Policy = "StoreOrSuperAdmin")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<object>> GetOwnerWaste(
@@ -418,6 +429,7 @@ public class ReportsController : ControllerBase
     }
 
     [HttpGet("owner/transaction-oversight")]
+    [Authorize(Policy = "StoreOrSuperAdmin")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<object>> GetOwnerTransactionOversight(
@@ -507,6 +519,7 @@ public class ReportsController : ControllerBase
     }
 
     [HttpGet("owner/best-sellers")]
+    [Authorize(Policy = "StoreOrSuperAdmin")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<object>> GetOwnerBestSellers(
@@ -538,6 +551,7 @@ public class ReportsController : ControllerBase
     }
 
     [HttpGet("owner/worst-sellers")]
+    [Authorize(Policy = "StoreOrSuperAdmin")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<object>> GetOwnerWorstSellers(
@@ -570,6 +584,7 @@ public class ReportsController : ControllerBase
 
     /// <summary>Platform-wide financial report. Tax (12% VAT) is automatically deducted from gross revenue to produce net revenue.</summary>
     [HttpGet("financial")]
+    [Authorize(Policy = "SuperAdminOnly")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<ActionResult<object>> GetFinancial(
         [FromQuery] DateTime? from,
@@ -629,6 +644,7 @@ public class ReportsController : ControllerBase
     }
 
     [HttpGet("growth")]
+    [Authorize(Policy = "SuperAdminOnly")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<ActionResult<object>> GetGrowth(
         [FromQuery] DateTime? from,
@@ -661,6 +677,7 @@ public class ReportsController : ControllerBase
     }
 
     [HttpGet("health")]
+    [Authorize(Policy = "SuperAdminOnly")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<ActionResult<object>> GetHealth(CancellationToken cancellationToken = default)
     {

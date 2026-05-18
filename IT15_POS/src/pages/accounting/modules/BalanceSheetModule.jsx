@@ -13,11 +13,12 @@ import { Card, SectionHeader } from '../../admin/AdminComponents'
 import { managerApi } from '../../../services/managerApi'
 import { exportTableToPdf } from '../../../utils/exportPdf'
 import '../../admin/admin-ui.css'
+import { toLocalDateString } from '../../../utils/dateUtils'
 
 function toDateStr(d) {
   if (!d) return ''
   if (typeof d === 'string') return d.slice(0, 10)
-  return d.toISOString ? d.toISOString().slice(0, 10) : String(d)
+  return d.toISOString ? toLocalDateString(d) : String(d)
 }
 
 /** Balance sheet line row */

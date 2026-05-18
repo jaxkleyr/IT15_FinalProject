@@ -21,6 +21,7 @@ import { usePagination, PaginationBar } from '../admin/Pagination'
 import { ownerApiService } from '../../services/ownerApiService'
 import { exportTableToPdf } from '../../utils/exportPdf'
 import '../admin/admin-ui.css'
+import { toLocalDateString } from '../../utils/dateUtils'
 
 // Number of rows per table page
 const TABLE_PAGE_SIZE = 10
@@ -55,7 +56,7 @@ export function OwnerAuditLogs() {
   const filterRef = useRef(null)
   const [appliedDateFrom, setAppliedDateFrom] = useState('')
   const [appliedDateTo, setAppliedDateTo] = useState('')
-  const getDefaultRange = () => { const now = new Date(); return { start: new Date(now.getFullYear(), now.getMonth(), 1), end: now } }
+  const getDefaultRange = () => { const now = new Date(); return { start: new Date(now.getFullYear(), 0, 1), end: now } }
   const [tableDateRange, setTableDateRange] = useState(() => getDefaultRange())
   const [viewingLog, setViewingLog] = useState(null)
 
@@ -85,7 +86,7 @@ export function OwnerAuditLogs() {
       d = d.filter((i) => {
         const itemDate = new Date(i.timestamp)
         if (isNaN(itemDate.getTime())) return true
-        const ds = itemDate.toISOString().slice(0, 10)
+        const ds = toLocalDateString(itemDate)
         if (appliedDateFrom && ds < appliedDateFrom) return false
         if (appliedDateTo && ds > appliedDateTo) return false
         return true
@@ -116,7 +117,7 @@ export function OwnerAuditLogs() {
                 <div className="admin-date-filters admin-date-filters--drp">
                   <label className="admin-toolbar-status-label">Date range</label>
                   <div className="admin-drp-and-reset">
-                    <DateRangePicker value={tableDateRange} onChange={(range) => { setTableDateRange(range); setAppliedDateFrom(range.start ? range.start.toISOString().slice(0, 10) : ''); setAppliedDateTo(range.end ? range.end.toISOString().slice(0, 10) : '') }} onApply={() => {}} placeholder="Select date range" />
+                    <DateRangePicker value={tableDateRange} onChange={(range) => { setTableDateRange(range); setAppliedDateFrom(range.start ? toLocalDateString(range.start) : ''); setAppliedDateTo(range.end ? toLocalDateString(range.end) : '') }} onApply={() => {}} placeholder="Select date range" />
                     <button type="button" className="admin-btn admin-btn-secondary admin-toolbar-reset admin-toolbar-reset--icon" onClick={resetTableDate}><RefreshCcw size={18} /></button>
                     <div className="admin-toolbar-filter-dropdown-wrap" ref={filterRef}>
                       <button type="button" className="admin-btn admin-btn-apply-filter admin-btn-apply-filter--icon-only" onClick={() => setFilterOpen((o) => !o)}><Filter size={18} /></button>
@@ -160,12 +161,12 @@ export function OwnerAuditLogs() {
                     <td>
                       <div className="admin-table-user">
                         <div className="admin-table-avatar">{item.action.charAt(0)}</div>
-                        <div><div className="admin-table-name">{item.action}</div><div className="admin-table-muted">{item.id}</div></div>
+                        <div><div className="admin-table-name">{item.action}</div><div className="admin-table-muted">#{(page - 1) * TABLE_PAGE_SIZE + idx + 1}</div></div>
                       </div>
                     </td>
                     <td><span className="admin-table-cell">{item.user} ({item.role})</span></td>
                     <td><Badge status={item.category === 'Auth' ? 'Active' : item.category === 'Transaction' ? 'Pending' : 'Active'} /></td>
-                    <td><span className="admin-table-cell">{item.timestamp}</span></td>
+                    <td><span className="admin-audit-ts">{item.timestamp}</span></td>
                     <td>
                       <div className="admin-table-actions"><IconButton icon={FileSearch} title="View" onClick={() => setViewingLog(item)} className="admin-btn-view" /></div>
                     </td>

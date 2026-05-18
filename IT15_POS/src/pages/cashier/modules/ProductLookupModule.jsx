@@ -16,11 +16,11 @@ import { usePagination, PaginationBar } from '../../admin/Pagination'
 function mapProduct(p) {
   return {
     product_id: p.product_id ?? p.productId,
-    product_name: p.product_name ?? p.productName ?? '',
-    selling_price: Number(p.selling_price ?? p.sellingPrice) ?? 0,
-    category: p.category_name ?? p.category ?? '',
-    brand: p.brand_name ?? p.brand ?? '',
-    stock: Number(p.current_stock ?? p.currentStock) ?? 0,
+    product_name: p.product_name || p.productName || '',
+    selling_price: Number(p.selling_price ?? p.sellingPrice) || 0,
+    category: p.category_name || p.category || '',
+    brand: p.brand_name || p.brand || '',
+    stock: Number(p.current_stock ?? p.currentStock) || 0,
     status: p.status ?? 'Active',
   }
 }
